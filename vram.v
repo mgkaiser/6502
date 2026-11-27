@@ -2,30 +2,33 @@
 `define VRAM_H
 
 /*
- * VRAM: 64 KB of independent video memory.
+ * 64 KB dual-port video RAM.
  *
- * $0000-$EFFF and $F000-$FCFF are available for pixel/other video data.
- * The visible 256x240 8bpp framebuffer occupies $0000-$EFFF:
- *   pixel address = (y * 256) + x = {y[7:0], x[7:0]}
+ * Display port:
+ *   256x240 8bpp framebuffer at $0000-$EFFF, addressed as {y,x}.
+ *   Palette at $FD00-$FFFF: 256 RGB entries, three bytes per entry.
  *
- * $FD00-$FFFF is a 768-byte, 256-entry RGB palette:
- *   palette entry N: $FD00 + (N * 3) = red
- *                    $FD01 + (N * 3) = green
- *                    $FD02 + (N * 3) = blue
- *
- * Pixel and palette reads are asynchronous so the color corresponds
- * directly to the current hsync_generator hpos/vpos coordinates.
- * The memory is initialized for simulation; a CPU write port can be
- * added when the VRAM address map is defined.
+ * CPU port:
+ *   Independent byte-wide read/write port addressed by cpu_addr.
+ *   Reads are synchronous; writes occur on the rising clock edge.
  */
-module VRAM(pixel_x, pixel_y, rgb);
+module VRAM(clk, pixel_x, pixel_y, rgb,
+            cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re);
 
+  input clk;
   input [7:0] pixel_x;
   input [7:0] pixel_y;
   output [23:0] rgb;
 
+  input [15:0] cpu_addr;
+  input [7:0] cpu_din;
+  output reg [7:0] cpu_dout;
+  input cpu_we;
+  input cpu_re;
+
   reg [7:0] mem [0:65535];
 
+  // Asynchronous display read port.
   wire [15:0] pixel_addr = {pixel_y, pixel_x};
   wire [7:0] pixel_index = mem[pixel_addr];
   wire [15:0] palette_addr =
@@ -35,6 +38,14 @@ module VRAM(pixel_x, pixel_y, rgb);
   assign rgb[15:8]  = mem[palette_addr + 16'd1];
   assign rgb[7:0]   = mem[palette_addr + 16'd2];
 
+  // Synchronous CPU access port. The display port remains independent.
+  always @(posedge clk) begin
+    if (cpu_we)
+      mem[cpu_addr] <= cpu_din;
+    if (cpu_re)
+      cpu_dout <= mem[cpu_addr];
+  end
+
   integer i;
   integer red;
   integer green;
@@ -42,9 +53,7 @@ module VRAM(pixel_x, pixel_y, rgb);
   reg [31:0] lfsr;
 
   initial begin
-    // Fill all non-palette VRAM with deterministic pseudo-random bytes.
-    // This covers the visible framebuffer and leaves the remaining
-    // lower-address space initialized for future video features.
+    // Deterministic pseudo-random contents below the palette.
     lfsr = 32'h1ACE_B00C;
     for (i = 0; i < 16'hFD00; i = i + 1) begin
       lfsr = {lfsr[30:0],
@@ -52,8 +61,8 @@ module VRAM(pixel_x, pixel_y, rgb);
       mem[i] = lfsr[31:24];
     end
 
-    // Smooth six-stage color wheel: red -> yellow -> green -> cyan
-    // -> blue -> magenta -> red. Palette bytes are stored RGB-interleaved.
+    // Six-stage color wheel: red -> yellow -> green -> cyan ->
+    // blue -> magenta -> red. Palette bytes are RGB-interleaved.
     for (i = 0; i < 256; i = i + 1) begin
       if (i < 43) begin
         red   = 255;

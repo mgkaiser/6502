@@ -2,26 +2,50 @@
 
 ## Program memory map
 
-The 65C02 has a 64 KB program address space split evenly between RAM and ROM:
+The 65C02 program address space is split between RAM, I/O, and ROM:
 
 | CPU address range | Size | Device | Access |
 |---|---:|---|---|
-| `$0000-$7FFF` | 32 KB | `RAM_sync` | Read/write |
-| `$8000-$FFFF` | 32 KB | `ROM_sync` | Read-only |
+| `$0000-$7FEF` | 32,752 bytes | Program RAM | Read/write |
+| `$7FF0-$7FF4` | 5 bytes | VRAM I/O registers | Read/write |
+| `$7FF5-$7FFF` | 11 bytes | Program RAM | Read/write |
+| `$8000-$FFFF` | 32 KB | Program ROM | Read-only |
 
-The top-level module decodes program memory using `addr_bus[15]`. The lower
-15 address bits select a byte within either memory device.
+The five I/O registers overlay the corresponding locations in the RAM
+address window; accesses to those addresses go to the I/O registers instead
+of the underlying RAM.
 
-## Video memory
+## VRAM I/O registers
 
-Video RAM is a separate 64 KB memory in `vram.v`; it is not currently mapped
-into the 65C02 program address space. The video timing generator supplies
-`hpos` and `vpos`, which directly address the 8bpp framebuffer.
+The 65C02 accesses the independent 64 KB VRAM through a 16-bit address
+pointer and a byte-wide data port:
+
+| CPU address | Register | Meaning |
+|---|---|---|
+| `$7FF0` | Address L | VRAM address bits 7:0 |
+| `$7FF1` | Address M | VRAM address bits 15:8 |
+| `$7FF2` | Address H | Reserved; reads as zero, writes ignored |
+| `$7FF3` | Data | Read or write VRAM at the current pointer |
+| `$7FF4` | Advance | Pointer increment after each data access |
+
+Write the low and middle address bytes before accessing the data register.
+A data-port read or write accesses the byte at the current VRAM pointer and
+then advances the pointer by the advance register. An advance value of zero
+means 256 bytes. The address registers always report the current pointer,
+including the value after an automatic advance. The pointer wraps at 64 KB.
+
+The advance register resets to 1. The address pointer resets to zero.
+
+## Video memory layout
+
+VRAM is a separate 64 KB dual-port memory in `vram.v`. The video timing
+generator supplies `hpos` and `vpos`, which address the framebuffer
+directly.
 
 | VRAM address range | Size | Purpose |
 |---|---:|---|
 | `$0000-$EFFF` | 61,440 bytes | 256 x 240 visible pixels, 8bpp |
-| `$F000-$FCFF` | 3,328 bytes | Reserved for future video use |
+| `$F000-$FCFF` | 3,328 bytes | Reserved |
 | `$FD00-$FFFF` | 768 bytes | 256-entry RGB palette |
 
 The pixel address is row-major: `{vpos[7:0], hpos[7:0]}`. Each pixel byte is
@@ -34,12 +58,10 @@ red/green/blue order, with 8 bits per channel:
 
 The palette is preloaded with a six-stage color-wheel gradient. The
 non-palette VRAM region is preloaded with deterministic pseudo-random data.
-The top-level `rgb` output is 24 bits wide (8 bits each for red, green, and
-blue) and is forced to black during horizontal/vertical blanking.
+The top-level `rgb` output is 24 bits wide and is black during blanking.
 
-The video RAM currently has a display read path only. A CPU write/access port
-can be added when the desired VRAM mapping in the 65C02 address space is
-defined.
+The display read port is asynchronous. The CPU read port is synchronous and
+the CPU write port updates VRAM on the clock edge.
 
 ## ROM image
 
