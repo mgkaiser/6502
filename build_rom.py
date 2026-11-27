@@ -63,7 +63,7 @@ def parse_source():
             pc += 2 * len(values)
             continue
 
-        match = re.match(r"^([A-Za-z]+)(?:\\s+(.*))?$", line)
+        match = re.match(r"^([A-Za-z]+)(?:\s+(.*))?$", line)
         if not match:
             raise ValueError("line {}: cannot parse {!r}".format(line_no, raw))
         mnemonic = match.group(1).upper()
