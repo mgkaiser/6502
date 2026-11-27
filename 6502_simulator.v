@@ -8,7 +8,6 @@
 module top(clk, reset, hsync, vsync, rgb);
 
   parameter ROM_LOAD_FILE = 1;
-  parameter ROM_INIT_FILE = "rom.hex";
 
   input clk, reset;
   output hsync, vsync;
@@ -66,8 +65,7 @@ module top(clk, reset, hsync, vsync, rgb);
   ROM_sync #(
     .A(15),
     .D(8),
-    .LOAD_FILE(ROM_LOAD_FILE),
-    .INIT_FILE(ROM_INIT_FILE)
+    .LOAD_FILE(ROM_LOAD_FILE)
   ) rom (
     .clk(clk),
     .addr(addr_bus[14:0]),
