@@ -5,11 +5,9 @@
 .org $8000
 
 ; Zero-page working variables:
-; $00 = current palette index for this row
-; $01 = row offset within the current 30-row colour band
-; $02 = number of framebuffer rows left
-; $03 = first colour band (0..7)
-; $04 = first row within that band (0..29)
+; $00 = current row palette index
+; $02 = rows remaining
+; $03 = scrolling palette offset
 
 start:
         ; Set VRAM auto-increment to one byte.
@@ -32,67 +30,34 @@ palette_loop:
         inx
         bne palette_loop
 
-        ; Begin with red at the top and draw all 240 rows.
+        ; Start at palette index zero.
         lda #$00
         sta $03
-        sta $04
 
 frame_loop:
-        ; Reset VRAM pointer to the first framebuffer byte.
         lda #$00
         sta $7FF0
         sta $7FF1
-
-        ; The top row starts at (first_band, first_row).
         lda $03
-        asl a
-        asl a
-        asl a
-        asl a
-        asl a
         sta $00
-        lda $04
-        sta $01
         lda #$F0
-        sta $02                 ; 240 rows
+        sta $02
 
 row_loop:
-        ; Fill one 256-pixel row with its current palette index.
         lda $00
         ldx #$00
 pixel_loop:
         sta $7FF3
         inx
-        bne pixel_loop          ; 256 writes (X wraps to zero)
+        bne pixel_loop
 
-        ; Advance to the next source row, changing colour every 30 rows.
-        inc $01
-        lda $01
-        cmp #$1E
-        bne row_done
-        lda #$00
-        sta $01
-        lda $00
-        clc
-        adc #$20
-        sta $00                 ; next band, palette index + 32
-row_done:
+        ; Each scanline uses the next palette entry.
+        inc $00
         dec $02
         bne row_loop
 
-        ; Advance the software scroll by one source row.
-        inc $04
-        lda $04
-        cmp #$1E
-        bne frame_loop
-        lda #$00
-        sta $04
+        ; Scroll one colour step per redraw, wrapping at 256.
         inc $03
-        lda $03
-        cmp #$08
-        bne frame_loop
-        lda #$00
-        sta $03
         jmp frame_loop
 
 ; Tables are placed after the executable code in the ROM image.
