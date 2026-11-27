@@ -57,9 +57,9 @@ red/green/blue order, with 8 bits per channel:
 - Blue: `$FD02 + (index * 3)`
 
 The 6502 program initializes the 256-entry RGB palette and fills the
-framebuffer with eight horizontal colour bands. It then redraws the 240-row
-framebuffer with a one-row offset on each pass, creating a software-driven
-upward scroll. The palette uses a smooth six-stage RGB colour-wheel gradient.
+framebuffer with one successive palette index per scanline. It then redraws the
+240-row framebuffer with a one-index offset on each pass, creating a software-driven
+upward scroll that wraps through all 256 palette entries. The palette uses a smooth six-stage RGB colour-wheel gradient.
 The top-level `rgb` output is 32-bit ABGR (`0xFFBBGGRR`), with alpha
 always $FF (fully opaque), including black during blanking.
 
