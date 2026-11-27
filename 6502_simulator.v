@@ -86,6 +86,7 @@ module top(clk, reset, hsync, vsync, rgb);
         16'h7FF0: vram_address[7:0]  <= data_bus_out;
         16'h7FF1: vram_address[15:8] <= data_bus_out;
         16'h7FF2: ; // Reserved high byte; always reads as zero.
+        16'h7FF3: vram_address      <= vram_address + vram_increment;
         16'h7FF4: vram_advance       <= data_bus_out;
         default: ;
       endcase
