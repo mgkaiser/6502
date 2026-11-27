@@ -1,7 +1,8 @@
-; Eightbit Studio 6502 source for the custom 65C02 video simulator.
+.arch 6502
+
+; Eightbit Studio source for the custom 65C02 video simulator.
 ; Assemble this file for the 6502 architecture and load the resulting
 ; image at $8000. Only NMOS 6502 instructions are used.
-.arch 6502
 
 .org $8000
 
