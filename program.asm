@@ -1,4 +1,5 @@
 .arch 6502
+.module 6502_simulator.v
 
 ; 8bitworkshop NANOASM source for the custom 65C02 video simulator.
 ; Assemble this file for the 6502 architecture and load the resulting
@@ -157,8 +158,14 @@ blue_table:
         .data $60 $5A $54 $4E $48 $42 $3C $36 $30 $2A $24 $1E $18 $12 $0C $06
 
 
-; NMI, RESET, and IRQ/BRK vectors.
-.org $FFFA
+; Dummy interrupt handlers immediately return to interrupted code.
+.org $FFF8
+nmi_handler:
+        rti
+irq_handler:
+        rti
+
+; NMI, RESET, and IRQ/BRK vectors (little endian).
+        .data $F8 $FF
         .data $00 $80
-        .data $00 $80
-        .data $00 $80
+        .data $F9 $FF
