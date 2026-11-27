@@ -9,7 +9,7 @@ module top(clk, reset, hsync, vsync, rgb);
 
   input clk, reset;
   output hsync, vsync;
-  output [23:0] rgb;
+  output [31:0] rgb;
 
   wire display_on;
   wire [8:0] hpos;
@@ -138,6 +138,9 @@ module top(clk, reset, hsync, vsync, rgb);
     .cpu_re(vram_cpu_read)
   );
 
-  assign rgb = display_on ? vram_rgb : 24'h000000;
+  // Browser pixel format: opaque ABGR (0xFFBBGGRR).
+  assign rgb = display_on
+      ? {8'hFF, vram_rgb[7:0], vram_rgb[15:8], vram_rgb[23:16]}
+      : 32'hFF000000;
 
 endmodule
