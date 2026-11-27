@@ -65,31 +65,8 @@ The top-level `rgb` output is 24 bits wide and is black during blanking.
 The display read port is asynchronous. The CPU read port is synchronous and
 the CPU write port updates VRAM on the clock edge.
 
-## ROM image
+## Building the demo in 8bitworkshop
 
-`ROM_sync` is a 32 KB synchronous ROM. By default it is filled with 65C02
-NOP (`$EA`) instructions, with the NMI, reset, and IRQ/BRK vectors pointing
-to `$8000`.
+Select `program.asm` as the main file on the Verilog platform. Its `.arch 6502` directive loads `6502.json` and `.module 6502_simulator.v` links the hardware. The 32 KB assembled image is intended to populate the ROM array directly, without `$readmemh`.
 
-To load a program, provide a 32 KB `$readmemh`-format file and set the top
-module parameters:
-
-- `ROM_LOAD_FILE = 1`
-- `ROM_INIT_FILE = "your_image.hex"`
-
-The first byte in the file is mapped to CPU address `$8000`; the final six
-bytes contain the vectors at `$FFFA-$FFFF`. The reset vector at `$FFFC/$FFFD`
-should contain the little-endian address at which execution should begin.
-
-
-## Building the demo with Eightbit Studio
-
-Open `program.asm` in Eightbit Studio's 6502 assembler and build it for the
-6502 architecture. The source begins with `.arch 6502`, places executable
-code at `$8000`, palette lookup tables at `$8200-$84FF`, and the interrupt
-vectors at `$FFFA-$FFFF`. Load the assembled image into the simulator ROM
-starting at CPU address `$8000`.
-
-The demo uses software only for palette setup, framebuffer drawing, and
-scrolling. The Verilog VRAM is a plain framebuffer/palette memory; it does
-not initialize the display or perform scrolling.
+Reset enters `$8000`. NMI and IRQ/BRK point to separate RTI instructions at `$FFF8` and `$FFF9` respectively. The palette and software scrolling demo are unchanged.
