@@ -75,20 +75,20 @@ module VRAM(clk, pixel_x, pixel_y, frame_start, rgb,
   initial begin
     scroll_y = 8'd0;
 
-    // Deterministic initialization of the complete framebuffer.
-    // Eight horizontal rainbow bands, each 30 pixels high.
-    for (y = 0; y < 240; y = y + 1) begin
-      band = y / 30;
-      for (x = 0; x < 256; x = x + 1)
-        mem[(y * 256) + x] = band * 32;
-    end
-
     // Fill the unused region with deterministic data.
     lfsr = 32'h1ACE_B00C;
     for (i = 0; i < 16'hFD00; i = i + 1) begin
       lfsr = {lfsr[30:0],
               lfsr[31] ^ lfsr[21] ^ lfsr[1] ^ lfsr[0]};
       mem[i] = lfsr[31:24];
+    end
+
+    // Deterministic initialization of the complete framebuffer.
+    // Eight horizontal rainbow bands, each 30 pixels high.
+    for (y = 0; y < 240; y = y + 1) begin
+      band = y / 30;
+      for (x = 0; x < 256; x = x + 1)
+        mem[(y * 256) + x] = band * 32;
     end
 
     // Six-stage color wheel: red -> yellow -> green -> cyan ->
