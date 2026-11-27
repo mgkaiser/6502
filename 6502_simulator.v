@@ -65,7 +65,8 @@ module top(clk, reset, hsync, vsync, rgb);
 
   ROM_sync #(
     .A(15),
-    .D(8)
+    .D(8),
+    .LOAD_FILE(ROM_LOAD_FILE)
   ) rom (
     .clk(clk),
     .addr(addr_bus[14:0]),
