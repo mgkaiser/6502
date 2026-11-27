@@ -66,8 +66,8 @@ always $FF (fully opaque), including black during blanking.
 The display read port is asynchronous. The CPU read port is synchronous and
 the CPU write port updates VRAM on the clock edge.
 
-## Building the demo in 8bitworkshop
+## Building the ROM
 
-Select `6502_simulator.v` as the main Verilog file. `rom.v` embeds the NANOASM source using `__asm` and `__endasm` to initialize the ROM array. `program.asm` is retained as a separate source copy; changes must currently be synchronized into the inline block. No `$readmemh` or `.module` directive is used in the build.
+Run `python build_rom.py` from the repository. This assembles `program.asm` into `rom.hex` (32 KB) and `rom_init.vh` (direct Verilog initialization). Select `6502_simulator.v` as the main file in 8bitworkshop. No browser assembler or `$readmemh` is required. Rebuild after editing assembly.
 
-Reset enters `$8000`; NMI and IRQ/BRK execute RTI at `$8500` and `$8501`. The ROM padding is explicit to keep the vectors at `$FFFA-$FFFF`.
+Reset enters `$8000`; NMI and IRQ/BRK execute RTI at `$FFF8` and `$FFF9`.
