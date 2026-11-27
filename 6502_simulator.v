@@ -17,6 +17,7 @@ module top(clk, reset, hsync, vsync, rgb);
   wire display_on;
   wire [8:0] hpos;
   wire [8:0] vpos;
+  wire frame_start = (hpos == 9'd0) && (vpos == 9'd0);
 
   // 65C02 program memory bus.
   wire [15:0] addr_bus;
@@ -134,6 +135,7 @@ module top(clk, reset, hsync, vsync, rgb);
     .clk(clk),
     .pixel_x(hpos[7:0]),
     .pixel_y(vpos[7:0]),
+    .frame_start(frame_start),
     .rgb(vram_rgb),
     .cpu_addr(vram_address),
     .cpu_din(data_bus_out),
