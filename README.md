@@ -78,3 +78,21 @@ module parameters:
 The first byte in the file is mapped to CPU address `$8000`; the final six
 bytes contain the vectors at `$FFFA-$FFFF`. The reset vector at `$FFFC/$FFFD`
 should contain the little-endian address at which execution should begin.
+
+
+## Building the program ROM
+
+The startup example is maintained in program.asm. Run:
+
+    python3 build_rom.py
+
+The assembler script generates the 32 KB rom.hex image loaded by
+ROM_sync. It supports the directives and instruction modes used by this
+sample. Unused ROM bytes are filled with NOP ($EA).
+
+The program writes byte values $00-$FF to VRAM beginning at $2000,
+then loops forever. The NMI, reset, and IRQ/BRK vectors at CPU addresses
+$FFFA-$FFFF all contain the little-endian address $8000.
+
+The top-level module defaults ROM_LOAD_FILE to 1 and loads rom.hex
+through $readmemh. Set ROM_LOAD_FILE=0 to use the fallback NOP ROM.

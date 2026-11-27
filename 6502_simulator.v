@@ -7,7 +7,7 @@
 
 module top(clk, reset, hsync, vsync, rgb);
 
-  parameter ROM_LOAD_FILE = 0;
+  parameter ROM_LOAD_FILE = 1;
   parameter ROM_INIT_FILE = "rom.hex";
 
   input clk, reset;
