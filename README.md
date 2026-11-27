@@ -68,6 +68,6 @@ the CPU write port updates VRAM on the clock edge.
 
 ## Building the demo in 8bitworkshop
 
-Select `program.asm` as the main file on the Verilog platform. Its `.arch 6502` directive loads `6502.json` and `.module 6502_simulator.v` links the hardware. The 32 KB assembled image is intended to populate the ROM array directly, without `$readmemh`.
+Select `6502_simulator.v` as the main Verilog file. `rom.v` embeds the NANOASM source using `__asm` and `__endasm` to initialize the ROM array. `program.asm` is retained as a separate source copy; changes must currently be synchronized into the inline block. No `$readmemh` or `.module` directive is used in the build.
 
-Reset enters `$8000`. NMI and IRQ/BRK point to separate RTI instructions at `$FFF8` and `$FFF9` respectively. The palette and software scrolling demo are unchanged.
+Reset enters `$8000`; NMI and IRQ/BRK execute RTI at `$8500` and `$8501`. The ROM padding is explicit to keep the vectors at `$FFFA-$FFFF`.
