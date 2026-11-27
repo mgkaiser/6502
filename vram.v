@@ -12,12 +12,13 @@
  *   Independent byte-wide read/write port addressed by cpu_addr.
  *   Reads are synchronous; writes occur on the rising clock edge.
  */
-module VRAM(clk, pixel_x, pixel_y, rgb,
+module VRAM(clk, pixel_x, pixel_y, frame_start, rgb,
             cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re);
 
   input clk;
   input [7:0] pixel_x;
   input [7:0] pixel_y;
+  input frame_start;
   output [23:0] rgb;
 
   input [15:0] cpu_addr;
@@ -28,8 +29,24 @@ module VRAM(clk, pixel_x, pixel_y, rgb,
 
   reg [7:0] mem [0:65535];
 
+  // Scroll the framebuffer upward by one row per video frame.
+  // The source row wraps at the 240-line visible framebuffer height.
+  reg [7:0] scroll_y;
+  wire [8:0] scroll_sum = {1'b0, pixel_y} + {1'b0, scroll_y};
+  wire [7:0] source_y =
+      (scroll_sum >= 9'd240) ? (scroll_sum - 9'd240) : scroll_sum[7:0];
+
+  always @(posedge clk) begin
+    if (frame_start) begin
+      if (scroll_y == 8'd239)
+        scroll_y <= 8'd0;
+      else
+        scroll_y <= scroll_y + 8'd1;
+    end
+  end
+
   // Asynchronous display read port.
-  wire [15:0] pixel_addr = {pixel_y, pixel_x};
+  wire [15:0] pixel_addr = {source_y, pixel_x};
   wire [7:0] pixel_index = mem[pixel_addr];
   wire [15:0] palette_addr =
       16'hFD00 + ({8'b0, pixel_index} * 16'd3);
@@ -50,10 +67,23 @@ module VRAM(clk, pixel_x, pixel_y, rgb,
   integer red;
   integer green;
   integer blue;
+  integer x;
+  integer y;
+  integer band;
   reg [31:0] lfsr;
 
   initial begin
-    // Deterministic pseudo-random contents below the palette.
+    scroll_y = 8'd0;
+
+    // Deterministic initialization of the complete framebuffer.
+    // Eight horizontal rainbow bands, each 30 pixels high.
+    for (y = 0; y < 240; y = y + 1) begin
+      band = y / 30;
+      for (x = 0; x < 256; x = x + 1)
+        mem[(y * 256) + x] = band * 32;
+    end
+
+    // Fill the unused region with deterministic data.
     lfsr = 32'h1ACE_B00C;
     for (i = 0; i < 16'hFD00; i = i + 1) begin
       lfsr = {lfsr[30:0],
