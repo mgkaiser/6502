@@ -3,6 +3,7 @@
 `include "cpu_65c02.v"
 `include "ram.v"
 `include "rom.v"
+`include "vram.v"
 
 module top(clk, reset, hsync, vsync, rgb);
 
@@ -12,21 +13,22 @@ module top(clk, reset, hsync, vsync, rgb);
 
   input clk, reset;
   output hsync, vsync;
-  output [2:0] rgb;
+  // 8-bit red, green, and blue channels.
+  output [23:0] rgb;
 
   wire display_on;
   wire [8:0] hpos;
   wire [8:0] vpos;
 
-  // 65C02 memory bus.
+  // 65C02 program memory bus.
   wire [15:0] addr_bus;
   wire [7:0] data_bus_in;
   wire [7:0] data_bus_out;
   wire write_enable;
 
-  // Address decode:
-  //   $0000-$7FFF : 32 KB RAM
-  //   $8000-$FFFF : 32 KB ROM
+  // Program address map:
+  //   $0000-$7FFF : 32 KB program RAM
+  //   $8000-$FFFF : 32 KB program ROM
   wire ram_select = ~addr_bus[15];
   wire rom_select =  addr_bus[15];
 
@@ -38,7 +40,7 @@ module top(clk, reset, hsync, vsync, rgb);
   // on the following falling edge (its internal rising edge).
   assign data_bus_in = rom_select ? rom_data : ram_data;
 
-  // Exactly 32 KB of read/write RAM at $0000-$7FFF.
+  // 32 KB of read/write program RAM at $0000-$7FFF.
   RAM_sync #(
     .A(15),
     .D(8)
@@ -50,9 +52,7 @@ module top(clk, reset, hsync, vsync, rgb);
     .we(write_enable && ram_select)
   );
 
-  // Exactly 32 KB of read-only ROM at $8000-$FFFF.
-  // By default the ROM is filled with NOPs and reset/interrupt vectors
-  // point to $8000. Set LOAD_FILE=1 and INIT_FILE to load a program image.
+  // 32 KB of read-only program ROM at $8000-$FFFF.
   ROM_sync #(
     .A(15),
     .D(8),
@@ -83,7 +83,7 @@ module top(clk, reset, hsync, vsync, rgb);
     .SYNC(sync)
   );
 
-  // Existing video timing and test pattern, unchanged.
+  // Video timing. hpos/vpos address one 256-byte row-major pixel line.
   hvsync_generator hvsync_gen (
     .clk(clk),
     .reset(reset),
@@ -94,9 +94,16 @@ module top(clk, reset, hsync, vsync, rgb);
     .vpos(vpos)
   );
 
-  wire r = display_on && hpos[4];
-  wire g = display_on && vpos[4];
-  wire b = display_on && hpos[0];
-  assign rgb = {b, g, r};
+  // Independent 64 KB video RAM. The pixel byte is a palette index;
+  // the palette occupies the final 768 bytes of the VRAM address space.
+  wire [23:0] vram_rgb;
+  VRAM vram (
+    .pixel_x(hpos[7:0]),
+    .pixel_y(vpos[7:0]),
+    .rgb(vram_rgb)
+  );
+
+  // Black outside the active 256x240 picture.
+  assign rgb = display_on ? vram_rgb : 24'h000000;
 
 endmodule
