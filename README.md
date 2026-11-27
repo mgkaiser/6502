@@ -60,7 +60,8 @@ The 6502 program initializes the 256-entry RGB palette and fills the
 framebuffer with eight horizontal colour bands. It then redraws the 240-row
 framebuffer with a one-row offset on each pass, creating a software-driven
 upward scroll. The palette uses a smooth six-stage RGB colour-wheel gradient.
-The top-level `rgb` output is 24 bits wide and is black during blanking.
+The top-level `rgb` output is 32-bit ABGR (`0xFFBBGGRR`), with alpha
+always $FF (fully opaque), including black during blanking.
 
 The display read port is asynchronous. The CPU read port is synchronous and
 the CPU write port updates VRAM on the clock edge.
