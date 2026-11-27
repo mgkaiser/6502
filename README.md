@@ -56,9 +56,12 @@ red/green/blue order, with 8 bits per channel:
 - Green: `$FD01 + (index * 3)`
 - Blue: `$FD02 + (index * 3)`
 
-The palette is preloaded with a six-stage color-wheel gradient. The
-non-palette VRAM region is preloaded with deterministic pseudo-random data.
-The top-level `rgb` output is 24 bits wide and is black during blanking.
+The 256-entry palette is initialized as a smooth six-stage RGB color-wheel
+gradient. The framebuffer is initialized as eight horizontal rainbow bands,
+each 30 pixels high. The display read address applies a vertical scroll offset
+that advances by one row at the start of each video frame, making the bands
+roll upward continuously. The scroll wraps at 240 rows. The top-level `rgb`
+output is 24 bits wide and is black during blanking.
 
 The display read port is asynchronous. The CPU read port is synchronous and
 the CPU write port updates VRAM on the clock edge.
@@ -90,9 +93,10 @@ The assembler script generates the 32 KB rom.hex image loaded by
 ROM_sync. It supports the directives and instruction modes used by this
 sample. Unused ROM bytes are filled with NOP ($EA).
 
-The program writes byte values $00-$FF to VRAM beginning at $2000,
-then loops forever. The NMI, reset, and IRQ/BRK vectors at CPU addresses
-$FFFA-$FFFF all contain the little-endian address $8000.
+The demo program idles at $8000 while the video RAM initializes the palette
+and rainbow-band framebuffer and the video hardware scrolls the image upward.
+The NMI, reset, and IRQ/BRK vectors at CPU addresses $FFFA-$FFFF all contain
+the little-endian address $8000.
 
 The top-level module defaults ROM_LOAD_FILE to 1 and loads rom.hex
 through $readmemh. Set ROM_LOAD_FILE=0 to use the fallback NOP ROM.
