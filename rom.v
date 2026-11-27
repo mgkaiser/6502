@@ -6,8 +6,7 @@
  *
  * A - number of address bits (default = 15, giving 32 KB)
  * D - number of data bits (default = 8)
- * LOAD_FILE - set to 1 to initialize the ROM from INIT_FILE
- * INIT_FILE - $readmemh-compatible hexadecimal memory image
+ * LOAD_FILE - set to 1 to initialize the ROM from "rom.hex"
  *
  * The default image is filled with 65C02 NOP ($EA), and the reset,
  * NMI, and IRQ/BRK vectors all point to $8000. This gives the CPU a
@@ -18,7 +17,6 @@ module ROM_sync(clk, addr, dout);
   parameter A = 15;
   parameter D = 8;
   parameter LOAD_FILE = 0;
-  parameter INIT_FILE = "rom.hex";
 
   input clk;
   input [A-1:0] addr;
@@ -42,8 +40,10 @@ module ROM_sync(clk, addr, dout);
     mem[15'h7FFE] = 8'h00;
     mem[15'h7FFF] = 8'h80;
 
+    // Use a literal filename: Eightbit Studio's WASM Verilog
+    // frontend mishandles a parameterized string passed to $readmemh.
     if (LOAD_FILE)
-      $readmemh(INIT_FILE, mem);
+      $readmemh("rom.hex", mem);
   end
 
   // Synchronous read, matching RAM_sync and the CPU's split-phase bus.
