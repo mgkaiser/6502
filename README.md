@@ -56,12 +56,11 @@ red/green/blue order, with 8 bits per channel:
 - Green: `$FD01 + (index * 3)`
 - Blue: `$FD02 + (index * 3)`
 
-The 256-entry palette is initialized as a smooth six-stage RGB color-wheel
-gradient. The framebuffer is initialized as eight horizontal rainbow bands,
-each 30 pixels high. The display read address applies a vertical scroll offset
-that advances by one row at the start of each video frame, making the bands
-roll upward continuously. The scroll wraps at 240 rows. The top-level `rgb`
-output is 24 bits wide and is black during blanking.
+The 6502 program initializes the 256-entry RGB palette and fills the
+framebuffer with eight horizontal colour bands. It then redraws the 240-row
+framebuffer with a one-row offset on each pass, creating a software-driven
+upward scroll. The palette uses a smooth six-stage RGB colour-wheel gradient.
+The top-level `rgb` output is 24 bits wide and is black during blanking.
 
 The display read port is asynchronous. The CPU read port is synchronous and
 the CPU write port updates VRAM on the clock edge.
@@ -83,20 +82,14 @@ bytes contain the vectors at `$FFFA-$FFFF`. The reset vector at `$FFFC/$FFFD`
 should contain the little-endian address at which execution should begin.
 
 
-## Building the program ROM
+## Building the demo with Eightbit Studio
 
-The startup example is maintained in program.asm. Run:
+Open `program.asm` in Eightbit Studio's 6502 assembler and build it for the
+6502 architecture. The source begins with `.arch 6502`, places executable
+code at `$8000`, palette lookup tables at `$8200-$84FF`, and the interrupt
+vectors at `$FFFA-$FFFF`. Load the assembled image into the simulator ROM
+starting at CPU address `$8000`.
 
-    python3 build_rom.py
-
-The assembler script generates the 32 KB rom.hex image loaded by
-ROM_sync. It supports the directives and instruction modes used by this
-sample. Unused ROM bytes are filled with NOP ($EA).
-
-The demo program idles at $8000 while the video RAM initializes the palette
-and rainbow-band framebuffer and the video hardware scrolls the image upward.
-The NMI, reset, and IRQ/BRK vectors at CPU addresses $FFFA-$FFFF all contain
-the little-endian address $8000.
-
-The top-level module defaults ROM_LOAD_FILE to 1 and loads rom.hex
-through $readmemh. Set ROM_LOAD_FILE=0 to use the fallback NOP ROM.
+The demo uses software only for palette setup, framebuffer drawing, and
+scrolling. The Verilog VRAM is a plain framebuffer/palette memory; it does
+not initialize the display or perform scrolling.
