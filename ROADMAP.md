@@ -94,3 +94,5 @@ The next functional additions should be programmable video base addresses and ha
 ## Implementation progress
 
 Browser RTL now includes programmable video bases, map dimensions, scrolling and sprite X/Y flipping. Other roadmap items remain pending. FPGA parity and simulation validation remain pending.
+
+Browser RTL additionally implements split mode, sprite collision/IRQ, background priority and rectangular blitter. FPGA parity and demo/testing remain pending.
