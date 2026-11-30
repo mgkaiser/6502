@@ -59,14 +59,14 @@ directly.
 |---|---:|---|
 | `$0000-$EFFF` | 61,440 bytes | 256 x 240 visible pixels, 8bpp |
 | `$F000-$FCFF` | 3,328 bytes | Reserved |
-| `$0FD00-$0FFFF` | 768 bytes | 256-entry RGB palette |
+| `$3FD00-$3FFFF` | 768 bytes | 256-entry RGB palette |
 | `$10000-$3FFFF` | 196,608 bytes | Additional VRAM, CPU accessible |
 
 The pixel address is row-major: `{2'b00, vpos[7:0], hpos[7:0]}`. Each pixel byte is
 an 8-bit palette index. Palette entries are three consecutive bytes in
 red/green/blue order, with 8 bits per channel:
 
-- Red: `$FD00 + (index * 3)`
+- Red: `$3FD00 + (index * 3)`
 - Green: `$FD01 + (index * 3)`
 - Blue: `$FD02 + (index * 3)`
 
@@ -92,7 +92,7 @@ independent 8-bit foreground and background palette indices per cell.
 | $00400-$007BF | 960 | Foreground map |
 | $00800-$00BBF | 960 | Background map |
 | $01800-$01FFF | 2048 | 256 writable glyphs, 8 bytes each |
-| $0FD00-$0FFFF | 768 | Shared RGB palette |
+| $3FD00-$3FFFF | 768 | Shared RGB palette |
 
 Map offset = row * 32 + column. Glyph address = $01800 + character * 8
 + glyph row. Bit 7 is the leftmost pixel; set bits select foreground,
@@ -129,6 +129,19 @@ with bit 1 clear), so masked IRQs are not lost. CPU IRQ and NMI inputs
 are active high in this core. Software must clear the CPU I flag to
 accept IRQ. Re-arming on the same scanline does not retrigger.
 Both tile demos use the relocated glyph base $01800.
+
+## Sprites
+
+64 descriptors at $00FF00-$0102FF, 16 bytes each. Offsets 0/1 are X/Y,
+2/3/4 are little-endian 18-bit glyph pointer (upper six bits ignored),
+5 is flags (bit 0 enable, 1 expand X, 2 expand Y, 3 2bpp),
+6/7/8 are palette indices for pixel values 1/2/3; 9-15 reserved.
+Pixel zero is transparent. Sprite 0 wins overlap. Sprites clip at screen
+edges and overlay all background modes. Glyphs are eight bytes, MSB first.
+Reset clears all sprite enable flags. Palette moved to $3FD00-$3FFFF.
+The default sprite demo uses four moving sprites over a fixed 2bpp tile
+background, paced by the one-shot vertical blank NMI. Build the previous
+2bpp demo with python build_rom.py tile2_demo.asm.
 
 ## Building the ROM
 
