@@ -18,7 +18,7 @@ module ROM_sync(clk, addr, dout, bank);
       rom[i] = 8'hEA;
 `include "rom_init.vh"
     for (i = 0; i < 98304; i = i + 1)
-      extra_rom[i] = 8\x27hEA;
+      extra_rom[i] = 8'hEA;
 `include "rom_banks_init.vh"
   end
   always @(posedge clk)
