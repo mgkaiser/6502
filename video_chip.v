@@ -19,7 +19,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
   // VRAM address pointer and byte-advance register.
   reg [17:0] vram_address;
   reg [7:0] vram_advance;
-  reg tile_mode;
+  reg [1:0] display_mode;
   wire [17:0] vram_increment =
       (vram_advance == 8'h00) ? 18'd256 : {10'b0, vram_advance};
 
@@ -30,7 +30,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
       (reg_addr == 4'd2) ? {6'b0, vram_address[17:16]} :
       (reg_addr == 4'd3) ? vram_cpu_data :
       (reg_addr == 4'd4) ? vram_advance :
-      (reg_addr == 4'd5) ? {7'b0, tile_mode} :
+      (reg_addr == 4'd5) ? {6'b0, display_mode} :
                                8'hFF;
 
   // I/O register writes and VRAM data accesses are performed on
@@ -40,7 +40,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
     if (reset) begin
       vram_address <= 18'h00000;
       vram_advance <= 8'h01;
-      tile_mode <= 1'b0;
+      display_mode <= 2'b00;
     end else if (cs && we) begin
       case (reg_addr)
         4'd0: vram_address[7:0]  <= din;
@@ -48,7 +48,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
         4'd2: vram_address[17:16] <= din[1:0]; // Upper six bits ignored.
         4'd3: vram_address      <= vram_address + vram_increment;
         4'd4: vram_advance       <= din;
-        4'd5: tile_mode          <= din[0];
+        4'd5: display_mode       <= din[1:0];
         default: ;
       endcase
     end else if (cs && !we &&
@@ -76,7 +76,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
   wire [23:0] vram_rgb;
   VRAM vram (
     .clk(clk),
-    .tile_mode(tile_mode),
+    .display_mode(display_mode),
     .pixel_x(hpos[7:0]),
     .pixel_y(vpos[7:0]),
     .rgb(vram_rgb),
