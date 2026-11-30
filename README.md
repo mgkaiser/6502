@@ -38,7 +38,7 @@ pointer and a byte-wide data port:
 | `$7FF5` | Display mode | Bits 1:0: 0 = bitmap, 1 = 1bpp tiles, 2 = 2bpp tiles, 3 = reserved (bitmap fallback); upper bits read zero and writes ignored |
 | `$7FF6` | Interrupt enable | Bit 0 NMI, bit 1 IRQ; each clears on trigger |
 | `$7FF7` | IRQ scanline | 0–239; 240–255 never match |
-| `$7FF8-$7FFF` | Undefined | Reads return $FF; writes ignored |
+| `$7FF8-$7FFD` | Undefined | Reads return $FF; writes ignored |
 
 Write the low, middle and high address bytes before accessing the data register.
 A data-port read or write accesses the byte at the current VRAM pointer and
@@ -145,7 +145,7 @@ background, paced by the one-shot vertical blank NMI. Build the previous
 
 ## Building the ROM
 
-The default `program.asm` is the sprite demo. Run `python build_rom.py bitmap_demo.asm` for the bitmap demo, `python build_rom.py tile_demo.asm` for the 1bpp tile demo, `python build_rom.py tile2_demo.asm` for the 2bpp tile demo, or `python build_rom.py` for the sprite demo.
+The default `program.asm` is the video showcase. The original sprite demo is saved as `sprite_demo.asm`. Run `python build_rom.py bitmap_demo.asm` for the bitmap demo, `python build_rom.py tile_demo.asm` for the 1bpp tile demo, `python build_rom.py tile2_demo.asm` for the 2bpp tile demo, or `python build_rom.py sprite_demo.asm` for the sprite demo.
 
 Run `python build_rom.py` from the repository. This assembles `program.asm` into `rom.hex` (32 KB) and `rom_init.vh` (direct Verilog initialization). Select `6502_simulator.v` as the main file in 8bitworkshop. No browser assembler or `$readmemh` is required. Rebuild after editing assembly.
 
@@ -197,3 +197,7 @@ Bitmap wraps at 256x240; tile coordinates wrap at programmed map dimensions. Sof
 Extended index $1B selects split scanline; $1C bit 7 enables split, bits 1:0 select mode at and below that line. Sprite flag bit 6 places sprite behind opaque background (nonzero bitmap index or nonzero tile glyph code). Sprite priority is resolved before background masking. $1D–$24 read sticky sprite collision bits, bit 0 of $1D is sprite 0. Write $25 bit 0 to clear all collisions; bit 1 enables level IRQ while any collision is set. Collisions count opaque sprite overlap regardless of background priority.
 
 Blitter: $26 write bit 0 starts, bit 1 selects fill (otherwise forward copy); read bit 0 busy. $27–29 source, $2A–2C destination, $2D–2E width, $2F–30 height, $31–32 source stride, $33–34 destination stride, $35 fill byte. All multibyte values little endian; addresses wrap at 256 KiB. Zero dimensions do nothing. CPU VRAM accesses take precedence; overlapping copies are forward only. Parameters latch on start. Poll busy before starting another operation. Browser RTL only; FPGA parity and verification pending.
+
+## Video showcase
+
+Default ROM cycles through 11 stages, each held for 600 vertical blank events: bitmap, 1bpp tiles, 2bpp tiles, XY scrolling, alternating bitmap pages, raster split, sprite expansion/flipping, collision readback, background priority, rectangle fill, rectangle copy. Collision stage changes sprite color based on bits 0 and 1. Repeats indefinitely. Browser backend only; not simulation-tested. Sound and standalone peripherals are not implemented. Rebuild using python build_rom.py.
