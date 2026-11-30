@@ -14,9 +14,11 @@ start:
         lda #$01
         sta $7FF4
 
-        ; Write the complete 256-entry RGB palette at $FD00.
+        ; Write the complete 256-entry RGB palette at $3FD00.
         lda #$00
         sta $7FF0
+        sta $7FF2
+        lda #$03
         sta $7FF2
         lda #$FD
         sta $7FF1
