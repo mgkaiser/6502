@@ -1,19 +1,14 @@
-`include "hvsync_generator.v"
 `include "ALU.v"
 `include "cpu_65c02.v"
 `include "ram.v"
 `include "rom.v"
-`include "vram.v"
+`include "video_chip.v"
 
 module top(clk, reset, hsync, vsync, rgb);
 
   input clk, reset;
   output hsync, vsync;
   output [31:0] rgb;
-
-  wire display_on;
-  wire [8:0] hpos;
-  wire [8:0] vpos;
 
   // 65C02 program memory bus.
   wire [15:0] addr_bus;
@@ -30,22 +25,7 @@ module top(clk, reset, hsync, vsync, rgb);
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
-  wire [7:0] vram_cpu_data;
-
-  // VRAM address pointer and byte-advance register.
-  reg [15:0] vram_address;
-  reg [7:0] vram_advance;
-  wire [15:0] vram_increment =
-      (vram_advance == 8'h00) ? 16'd256 : {8'h00, vram_advance};
-
   wire [7:0] io_read_data;
-  assign io_read_data =
-      (addr_bus == 16'h7FF0) ? vram_address[7:0] :
-      (addr_bus == 16'h7FF1) ? vram_address[15:8] :
-      (addr_bus == 16'h7FF2) ? 8'h00 :
-      (addr_bus == 16'h7FF3) ? vram_cpu_data :
-      (addr_bus == 16'h7FF4) ? vram_advance :
-                               8'hFF;
 
   // IO reads take priority over RAM; ROM occupies $8000-$FFFF.
   assign data_bus_in = rom_select ? rom_data :
@@ -69,34 +49,6 @@ module top(clk, reset, hsync, vsync, rgb);
     .dout(rom_data)
   );
 
-  // I/O register writes and VRAM data accesses are performed on
-  // phi2 rising edges. CPU read data is captured on the following
-  // falling edge by the 65C02 core.
-  always @(posedge clk or posedge reset) begin
-    if (reset) begin
-      vram_address <= 16'h0000;
-      vram_advance <= 8'h01;
-    end else if (io_select && write_enable) begin
-      case (addr_bus)
-        16'h7FF0: vram_address[7:0]  <= data_bus_out;
-        16'h7FF1: vram_address[15:8] <= data_bus_out;
-        16'h7FF2: ; // Reserved high byte; always reads as zero.
-        16'h7FF3: vram_address      <= vram_address + vram_increment;
-        16'h7FF4: vram_advance       <= data_bus_out;
-        default: ;
-      endcase
-    end else if (io_select && !write_enable &&
-                 addr_bus == 16'h7FF3) begin
-      // A data-port read consumes one byte and advances the pointer.
-      vram_address <= vram_address + vram_increment;
-    end
-  end
-
-  wire vram_cpu_write = io_select && write_enable &&
-                        (addr_bus == 16'h7FF3);
-  wire vram_cpu_read = io_select && !write_enable &&
-                       (addr_bus == 16'h7FF3);
-
   wire ready = 1'b1;
   wire nmi = 1'b1;
   wire irq = 1'b1;
@@ -115,32 +67,17 @@ module top(clk, reset, hsync, vsync, rgb);
     .SYNC(sync)
   );
 
-  hvsync_generator hvsync_gen (
+  video_chip video (
     .clk(clk),
     .reset(reset),
+    .cs(io_select),
+    .reg_addr(addr_bus[2:0]),
+    .we(write_enable),
+    .din(data_bus_out),
+    .dout(io_read_data),
     .hsync(hsync),
     .vsync(vsync),
-    .display_on(display_on),
-    .hpos(hpos),
-    .vpos(vpos)
+    .rgb(rgb)
   );
-
-  wire [23:0] vram_rgb;
-  VRAM vram (
-    .clk(clk),
-    .pixel_x(hpos[7:0]),
-    .pixel_y(vpos[7:0]),
-    .rgb(vram_rgb),
-    .cpu_addr(vram_address),
-    .cpu_din(data_bus_out),
-    .cpu_dout(vram_cpu_data),
-    .cpu_we(vram_cpu_write),
-    .cpu_re(vram_cpu_read)
-  );
-
-  // Browser pixel format: opaque ABGR (0xFFBBGGRR).
-  assign rgb = display_on
-      ? {8'hFF, vram_rgb[7:0], vram_rgb[15:8], vram_rgb[23:16]}
-      : 32'hFF000000;
 
 endmodule
