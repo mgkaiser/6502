@@ -64,14 +64,25 @@ ISCNTC:
 @return:
         rts
 """)
+p = up / "token.s"
+s = p.read_text()
+s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
+        keyword_rts "COLOR", MGK_COLOR
+        keyword_rts "LOCATE", MGK_LOCATE
+        keyword_rts "VPOKE", MGK_VPOKE
+        keyword_rts "DEMO", MGK_DEMO
+        count_tokens""")
+s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
+p.write_text(s)
+(up/"mgk_extensions.s").write_text((ROOT/"firmware/basic/extensions.s").read_text())
 p = up / "msbasic.s"
-p.write_text(p.read_text()+"\n.export COLD_START\n")
+p.write_text(p.read_text()+"\n.include \"mgk_extensions.s\"\n.export COLD_START\n")
 p = up / "osi.cfg"
 cfg = p.read_text().replace("start = $A000, size = $3F00","start = $8003, size = $3FFD")
 (out/"basic.cfg").write_text(cfg)
 run("ca65","-D","osi","msbasic.s","-o",str(out/"basic.o"),cwd=up)
 run("ld65","-C",str(out/"basic.cfg"),str(out/"basic.o"),"-o",str(out/"basic.bin"),"-Ln",str(out/"basic.lbl"),cwd=up)
-run("ca65",str(ROOT/"firmware/console.s"),"-o",str(out/"console.o"))
+run("ca65","-I",str(ROOT/"firmware"),str(ROOT/"firmware/console.s"),"-o",str(out/"console.o"))
 run("ld65","-C",str(ROOT/"firmware/console.cfg"),str(out/"console.o"),"-o",str(out/"console.bin"),"-Ln",str(out/"console.lbl"))
 def symbol(file,name):
     for line in file.read_text().splitlines():
@@ -83,12 +94,18 @@ def jump(addr):
     return bytes([0x4c,addr&255,addr>>8])
 image=assemble((ROOT/"program.asm").read_text())
 image[0x6000:0x7000]=(out/"console.bin").read_bytes()
-for addr,name in [(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck")]:
+for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 boot=symbol(out/"console.lbl","boot")
 image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")
 bank=jump(symbol(out/"basic.lbl","COLD_START"))+(out/"basic.bin").read_bytes()
 assert len(bank)<=16384
+bank = bank.ljust(16384, bytes([0xea]))
+for n in range(2,7):
+    run("ca65","-D",f"BANK_ID={n}",str(ROOT/"firmware/expansion.s"),"-o",str(out/f"bank{n}.o"))
+    run("ld65","-C",str(ROOT/"firmware/expansion.cfg"),str(out/f"bank{n}.o"),"-o",str(out/f"bank{n}.bin"))
+    bank += (out/f"bank{n}.bin").read_bytes()
+assert len(bank)==98304
 (out/"rom.hex").write_text("".join(f"{b:02X}\n" for b in image))
 (out/"rom_init.vh").write_text("".join(f"    rom[15'h{i:04X}] = 8'h{b:02X};\n" for i,b in enumerate(image) if b!=0xea))
 (out/"rom_banks_init.vh").write_text("".join(f"    extra_rom[17'h{i:05X}] = 8'h{b:02X};\n" for i,b in enumerate(bank) if b!=0xea))
