@@ -154,3 +154,20 @@ Reset enters `$8000`; NMI and IRQ/BRK execute RTI at `$FFF8` and `$FFF9`.
 ### Sprite scanline compositor
 
 Two 256-pixel overlay buffers alternate by raster line. At horizontal clock 0 the next buffer's validity bits are cleared; clocks 1–256 render sprites 63 down to 0, four pixels per clock. Transparent pixels never overwrite earlier sprites. Full 9-bit raster coordinates prevent blanking aliases and prepare line 0 during line 261. Sprite changes are sampled during preparation of the next line. The background and palette remain live. This reduces descriptor/glyph read replication, but the asynchronous VRAM and four-write-port overlay still require further work for efficient FPGA block RAM inference.
+
+## FPGA backend (experimental)
+
+Use `6502_fpga.v` and select `top_fpga` as synthesis top. The original
+`6502_simulator.v` remains the browser entry point. Supply phase-related
+pixel/CPU clock clk and fast_clk at 16 times clk, with timing constraints
+for both clocks. At 60 Hz these are approximately 4.86 and 77.72 MHz.
+The FPGA backend separates general VRAM, descriptor bytes and RGB palette,
+uses synchronous dual-clock general VRAM accesses, and prepares both
+background and sprite lines in alternating four-lane buffers. Sprite glyph
+fetches may address any VRAM region. Worst-case 2bpp line scheduling uses
+256 clear clocks + 832 tile clocks + 1280 sprite clocks + completion,
+well within 4944 clocks. Background and sprite changes are sampled one
+line ahead; palette remains live. CPU register map and ROMs are unchanged.
+This is an experimental RTL implementation, not a verified board bitstream.
+PLL, board constraints, VGA timing adaptation, clock-domain timing checks,
+synthesis and simulation are still required.
