@@ -8,6 +8,8 @@ start:
         sta $7FF0
         lda #$01
         sta $7FF4
+        lda #$03
+        sta $7FF2
         lda #$FD
         sta $7FF1
         ldx #$00
@@ -124,10 +126,307 @@ color3_cell:
         dec $02
         bne color3_page
 
-idle:
-        jmp idle
-
-.org $8200
+        ; Sprite patterns at $20000, outside tile memory.
+        lda #$02
+        sta $7FF2
+        lda #$00
+        sta $7FF0
+        sta $7FF1
+        ldx #$00
+sprite_glyph_loop:
+        lda sprite_glyphs,x
+        sta $7FF3
+        inx
+        cpx #$10
+        bne sprite_glyph_loop
+        lda #$00
+        sta $7FF2
+        lda #$ff
+        sta $7FF1
+        lda #$00
+        sta $7FF0
+        lda #$14
+        sta $7FF3
+        lda #$18
+        sta $7FF3
+        lda #$00
+        sta $7FF3
+        lda #$00
+        sta $7FF3
+        lda #$02
+        sta $7FF3
+        lda #$01
+        sta $7FF3
+        lda #$0f
+        sta $7FF3
+        lda #$50
+        sta $7FF3
+        lda #$a0
+        sta $7FF3
+        lda #$14
+        sta $10
+        lda #$01
+        sta $12
+        lda #$18
+        sta $11
+        lda #$01
+        sta $13
+        lda #$00
+        sta $7FF2
+        lda #$ff
+        sta $7FF1
+        lda #$10
+        sta $7FF0
+        lda #$64
+        sta $7FF3
+        lda #$40
+        sta $7FF3
+        lda #$08
+        sta $7FF3
+        lda #$00
+        sta $7FF3
+        lda #$02
+        sta $7FF3
+        lda #$09
+        sta $7FF3
+        lda #$14
+        sta $7FF3
+        lda #$64
+        sta $7FF3
+        lda #$b4
+        sta $7FF3
+        lda #$64
+        sta $14
+        lda #$01
+        sta $16
+        lda #$40
+        sta $15
+        lda #$01
+        sta $17
+        lda #$00
+        sta $7FF2
+        lda #$ff
+        sta $7FF1
+        lda #$20
+        sta $7FF0
+        lda #$b4
+        sta $7FF3
+        lda #$82
+        sta $7FF3
+        lda #$00
+        sta $7FF3
+        lda #$00
+        sta $7FF3
+        lda #$02
+        sta $7FF3
+        lda #$07
+        sta $7FF3
+        lda #$c8
+        sta $7FF3
+        lda #$28
+        sta $7FF3
+        lda #$5a
+        sta $7FF3
+        lda #$b4
+        sta $18
+        lda #$01
+        sta $1a
+        lda #$82
+        sta $19
+        lda #$01
+        sta $1b
+        lda #$00
+        sta $7FF2
+        lda #$ff
+        sta $7FF1
+        lda #$30
+        sta $7FF0
+        lda #$3c
+        sta $7FF3
+        lda #$be
+        sta $7FF3
+        lda #$08
+        sta $7FF3
+        lda #$00
+        sta $7FF3
+        lda #$02
+        sta $7FF3
+        lda #$0f
+        sta $7FF3
+        lda #$28
+        sta $7FF3
+        lda #$78
+        sta $7FF3
+        lda #$dc
+        sta $7FF3
+        lda #$3c
+        sta $1c
+        lda #$01
+        sta $1e
+        lda #$be
+        sta $1d
+        lda #$01
+        sta $1f
+animate:
+        lda #$01
+        sta $7FF6
+wait_frame:
+        lda $7FF6
+        bne wait_frame
+        lda $10
+        clc
+        adc $12
+        sta $10
+        cmp #$f8
+        bne s0_0_low
+        lda #$FF
+        sta $12
+s0_0_low:
+        lda $10
+        bne s0_0_done
+        lda #$01
+        sta $12
+s0_0_done:
+        lda $11
+        clc
+        adc $13
+        sta $11
+        cmp #$e8
+        bne s0_1_low
+        lda #$FF
+        sta $13
+s0_1_low:
+        lda $11
+        bne s0_1_done
+        lda #$01
+        sta $13
+s0_1_done:
+        lda #$00
+        sta $7FF2
+        lda #$ff
+        sta $7FF1
+        lda #$00
+        sta $7FF0
+        lda $10
+        sta $7FF3
+        lda $11
+        sta $7FF3
+        lda $14
+        clc
+        adc $16
+        sta $14
+        cmp #$f8
+        bne s1_0_low
+        lda #$FF
+        sta $16
+s1_0_low:
+        lda $14
+        bne s1_0_done
+        lda #$01
+        sta $16
+s1_0_done:
+        lda $15
+        clc
+        adc $17
+        sta $15
+        cmp #$e8
+        bne s1_1_low
+        lda #$FF
+        sta $17
+s1_1_low:
+        lda $15
+        bne s1_1_done
+        lda #$01
+        sta $17
+s1_1_done:
+        lda #$00
+        sta $7FF2
+        lda #$ff
+        sta $7FF1
+        lda #$10
+        sta $7FF0
+        lda $14
+        sta $7FF3
+        lda $15
+        sta $7FF3
+        lda $18
+        clc
+        adc $1a
+        sta $18
+        cmp #$f0
+        bne s2_0_low
+        lda #$FF
+        sta $1a
+s2_0_low:
+        lda $18
+        bne s2_0_done
+        lda #$01
+        sta $1a
+s2_0_done:
+        lda $19
+        clc
+        adc $1b
+        sta $19
+        cmp #$e0
+        bne s2_1_low
+        lda #$FF
+        sta $1b
+s2_1_low:
+        lda $19
+        bne s2_1_done
+        lda #$01
+        sta $1b
+s2_1_done:
+        lda #$00
+        sta $7FF2
+        lda #$ff
+        sta $7FF1
+        lda #$20
+        sta $7FF0
+        lda $18
+        sta $7FF3
+        lda $19
+        sta $7FF3
+        lda $1c
+        clc
+        adc $1e
+        sta $1c
+        cmp #$f0
+        bne s3_0_low
+        lda #$FF
+        sta $1e
+s3_0_low:
+        lda $1c
+        bne s3_0_done
+        lda #$01
+        sta $1e
+s3_0_done:
+        lda $1d
+        clc
+        adc $1f
+        sta $1d
+        cmp #$e0
+        bne s3_1_low
+        lda #$FF
+        sta $1f
+s3_1_low:
+        lda $1d
+        bne s3_1_done
+        lda #$01
+        sta $1f
+s3_1_done:
+        lda #$00
+        sta $7FF2
+        lda #$ff
+        sta $7FF1
+        lda #$30
+        sta $7FF0
+        lda $1c
+        sta $7FF3
+        lda $1d
+        sta $7FF3
+        jmp animate
+.org $9000
 red_table:
         .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
         .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
@@ -146,7 +445,7 @@ red_table:
         .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
         .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
 
-.org $8300
+.org $9100
 green_table:
         .byte $00,$06,$0C,$12,$18,$1E,$24,$2A,$30,$36,$3C,$42,$48,$4E,$54,$5A
         .byte $60,$66,$6C,$72,$78,$7E,$83,$89,$8F,$95,$9B,$A1,$A7,$AD,$B3,$B9
@@ -165,7 +464,7 @@ green_table:
         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
 
-.org $8400
+.org $9200
 blue_table:
         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
         .byte $00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
@@ -184,7 +483,7 @@ blue_table:
         .byte $BF,$B9,$B3,$AD,$A7,$A1,$9B,$95,$8F,$89,$83,$7E,$78,$72,$6C,$66
         .byte $60,$5A,$54,$4E,$48,$42,$3C,$36,$30,$2A,$24,$1E,$18,$12,$0C,$06
 
-.org $8500
+.org $9300
 glyph_table:
         .byte $1b,$1b,$1b,$1b,$1b,$1b,$1b,$1b
         .byte $00,$55,$aa,$ff,$ff,$aa,$55,$00
@@ -220,7 +519,7 @@ glyph_table:
         .byte $1b,$e4,$1b,$e4,$1b,$e4,$1b,$e4
 
 
-.org $8600
+.org $9400
 char_table:
         .byte $00,$01,$02,$03,$04,$05,$06,$07,$08,$09,$0a,$0b,$0c,$0d,$0e,$0f
         .byte $10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$1a,$1b,$1c,$1d,$1e,$1f
@@ -239,7 +538,7 @@ char_table:
         .byte $07,$08,$09,$0a,$0b,$0c,$0d,$0e,$0f,$10,$11,$12,$13,$14,$15,$16
         .byte $17,$18,$19,$1a,$1b,$1c,$1d,$1e,$1f,$00,$01,$02,$03,$04,$05,$06
 
-.org $8700
+.org $9500
 fg_table:
         .byte $00,$08,$10,$18,$20,$28,$30,$38,$40,$48,$50,$58,$60,$68,$70,$78
         .byte $80,$88,$90,$98,$a0,$a8,$b0,$b8,$c0,$c8,$d0,$d8,$e0,$e8,$f0,$f8
@@ -258,7 +557,7 @@ fg_table:
         .byte $23,$2b,$33,$3b,$43,$4b,$53,$5b,$63,$6b,$73,$7b,$83,$8b,$93,$9b
         .byte $a3,$ab,$b3,$bb,$c3,$cb,$d3,$db,$e3,$eb,$f3,$fb,$03,$0b,$13,$1b
 
-.org $8800
+.org $9600
 bg_table:
         .byte $80,$88,$90,$98,$a0,$a8,$b0,$b8,$c0,$c8,$d0,$d8,$e0,$e8,$f0,$f8
         .byte $00,$08,$10,$18,$20,$28,$30,$38,$40,$48,$50,$58,$60,$68,$70,$78
@@ -277,7 +576,7 @@ bg_table:
         .byte $a3,$ab,$b3,$bb,$c3,$cb,$d3,$db,$e3,$eb,$f3,$fb,$03,$0b,$13,$1b
         .byte $23,$2b,$33,$3b,$43,$4b,$53,$5b,$63,$6b,$73,$7b,$83,$8b,$93,$9b
 
-.org $8900
+.org $9700
 color2_table:
         .byte $40,$48,$50,$58,$60,$68,$70,$78,$80,$88,$90,$98,$a0,$a8,$b0,$b8
         .byte $c0,$c8,$d0,$d8,$e0,$e8,$f0,$f8,$00,$08,$10,$18,$20,$28,$30,$38
@@ -296,7 +595,7 @@ color2_table:
         .byte $63,$6b,$73,$7b,$83,$8b,$93,$9b,$a3,$ab,$b3,$bb,$c3,$cb,$d3,$db
         .byte $e3,$eb,$f3,$fb,$03,$0b,$13,$1b,$23,$2b,$33,$3b,$43,$4b,$53,$5b
 
-.org $8a00
+.org $9800
 color3_table:
         .byte $c0,$c8,$d0,$d8,$e0,$e8,$f0,$f8,$00,$08,$10,$18,$20,$28,$30,$38
         .byte $40,$48,$50,$58,$60,$68,$70,$78,$80,$88,$90,$98,$a0,$a8,$b0,$b8
@@ -314,6 +613,11 @@ color3_table:
         .byte $5e,$66,$6e,$76,$7e,$86,$8e,$96,$9e,$a6,$ae,$b6,$be,$c6,$ce,$d6
         .byte $e3,$eb,$f3,$fb,$03,$0b,$13,$1b,$23,$2b,$33,$3b,$43,$4b,$53,$5b
         .byte $63,$6b,$73,$7b,$83,$8b,$93,$9b,$a3,$ab,$b3,$bb,$c3,$cb,$d3,$db
+
+.org $8B00
+sprite_glyphs:
+        .byte $3C,$7E,$DB,$FF,$FF,$DB,$7E,$3C
+        .byte $14,$69,$BF,$E7,$E7,$BF,$69,$14
 .org $FFF8
 nmi_handler:
     rti
