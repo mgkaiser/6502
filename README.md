@@ -233,3 +233,9 @@ The default ROM starts in a 32x30 ASCII menu. Select A–K (case insensitive) fo
 ## ROM banking
 
 128 KiB physical ROM: seven selectable 16 KiB banks (0–6) and one fixed 16 KiB region at $C000–$FFFF. Bank 7 reads $EA in the switchable window. $7FFD selects and reads back the bank, reset selects 0. The existing 32 KiB image remains bank 0 plus fixed ROM, so the demo and vectors are unchanged. Optional raw binaries rom_banks/bank1.bin through bank6.bin are linked at $8000 and padded with $EA by build_rom.py; generated rom_banks_init.vh initializes the extra banks. Switch banks only from RAM or fixed ROM; interrupt handlers and their dependencies must be fixed or preserve/restore the bank. Both tops support banking. Future SPI register allocation must avoid $7FFD.
+
+## Experimental BASIC firmware
+
+The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, currently disabled). The existing font is at $D000. Program RAM begins at $0300; automatic memory detection is capped at $7F00. Console state is at $0200. Storage commands, control-C, cursor rendering and a demo-launch command are not implemented.
+
+Run the BASIC firmware workflow from Actions and download its basic-rom artifact. To try it in 8bitworkshop, replace rom_init.vh and rom_banks_init.vh with the artifact versions together. The artifact reset vector boots BASIC; the checked-in default still boots the demo. Restore the original include files to return to the demo. The BASIC build is experimental and has not been verified to boot. Local build: clone mist64/msbasic into a disposable directory (the script edits that checkout), install cc65, then run python3 build_basic.py /path/to/msbasic. Output is in basic_build/. Upstream revisions are currently not pinned.
