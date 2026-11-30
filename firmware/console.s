@@ -1,6 +1,6 @@
 .setcpu "65C02"
 .segment "CODE"
-.export boot, rdkey, cout, stopcheck
+.export boot, rdkey, cout, stopcheck, cls, color, locate, demo, bankcall
 col=$0200
 row=$0201
 ch=$0202
@@ -237,3 +237,40 @@ position:
  stz $7ff2
  rts
 blitvals: .byte $27,32,$28,$40,$29,0,$2a,0,$2b,$40,$2c,0,$2d,32,$2e,0,$2f,29,$30,0,$31,32,$32,0,$33,32,$34,0
+
+cls:
+ stz col
+ stz row
+ lda #1
+ sta $7ff4
+ jsr position
+ lda #32
+ jmp fill
+color:
+ pha
+ phx
+ lda #1
+ sta $7ff4
+ stz $7ff0
+ stz $7ff2
+ lda #$44
+ sta $7ff1
+ pla
+ tay
+ pla
+ phy
+ jsr fill
+ ply
+ tya
+ jmp fill
+locate:
+ sta col
+ stx row
+ rts
+demo:
+ sei
+ ldx #$ff
+ txs
+ stz $7ffd
+ jmp $8000
+.include "bankcall.s"
