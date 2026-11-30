@@ -1,6 +1,7 @@
 """Build optional BASIC boot image; requires cc65 and an upstream checkout."""
 from pathlib import Path
-import subprocess, sys, re
+import subprocess, sys, re, os
+from datetime import datetime, timezone
 from build_rom import assemble
 ROOT = Path(__file__).resolve().parent
 up = Path(sys.argv[1]).resolve()
@@ -49,7 +50,17 @@ s = replace_once(s, memory_prompt, """        lda     #$00
         jmp     L40FA
 """)
 s = replace_once(s, "L4106:\n", "L4106:\n        lda     #32\n        sta     Z17\n        lda     #18\n        sta     Z18\n        jmp     L4136\n")
-s = replace_once(s, 'OSI 6502 BASIC VERSION 1.0 REV 3.2', 'MGK 6502 BASIC V1.0 REV 3.2')
+# Unique CI build number, including reruns; local builds use UTC timestamp.
+build_id = os.environ.get("GITHUB_RUN_NUMBER")
+if build_id:
+    build_id += "." + os.environ.get("GITHUB_RUN_ATTEMPT", "1")
+else:
+    build_id = datetime.now(timezone.utc).strftime("%y%m%d%H%M%S")
+banner = "MGK BASIC BUILD " + build_id
+assert len(banner) <= 32 and re.fullmatch(r"[0-9.]+", build_id)
+print(banner, flush=True)
+(out/"version.txt").write_text(banner + "\n")
+s = replace_once(s, 'OSI 6502 BASIC VERSION 1.0 REV 3.2', banner)
 s = replace_once(s, 'COPYRIGHT 1977 BY MICROSOFT CO.', 'COPYRIGHT 1977 MICROSOFT CO.')
 p.write_text(s)
 # Enter native STOP with carry and zero set, preserving the caller stack.
