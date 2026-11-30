@@ -17,6 +17,7 @@ start:
         ; Write the complete 256-entry RGB palette at $FD00.
         lda #$00
         sta $7FF0
+        sta $7FF2
         lda #$FD
         sta $7FF1
         ldx #$00
@@ -38,6 +39,7 @@ frame_loop:
         lda #$00
         sta $7FF0
         sta $7FF1
+        sta $7FF2
         lda $03
         sta $00
         lda #$F0
