@@ -1,0 +1,92 @@
+# Development roadmap
+
+These are proposed improvements, not implemented features. Preserve the existing browser simulator, CPU register interface, VRAM addresses, three display modes, 64 sprites and saved demo ROMs wherever possible. The experimental FPGA backend has not yet been simulation- or synthesis-validated.
+
+## 1. Hardware reliability and FPGA readiness
+
+| Priority | Task | Goal |
+|---|---|---|
+| Critical | Automated Verilog testbench | Catch regressions before committing; exercise CPU VRAM accesses, all display modes, sprite overlap, expansion, clipping, raster interrupts and scanline deadlines. |
+| High | Single master clock with clock enables | Simplify clock-domain timing rather than distributing internally generated clocks. |
+| High | Vivado synthesis and timing analysis | Measure actual resource usage, block RAM inference and achievable clock speed; target Artix-7 XC7A100T initially. |
+| High | Synchronous palette lookup | Improve timing and memory inference; account for pipeline latency. |
+| High | Standard VGA output | Adapt native 256x240 output to 640x480, doubling pixels and adding borders. |
+| Medium | Renderer overrun detection | Detect missed scanline deadlines. |
+
+Also complete board clock generation, pin constraints and timing verification. Validate the scheduled VRAM controller and banked scanline buffers before expanding functionality. Keep browser and FPGA behavior consistent where practical.
+
+## 2. Video chip enhancements
+
+- **Hardware scrolling:** Independent X/Y pixel-level scroll registers, allowing tile maps to scroll without copying VRAM.
+- **Raster mode switching:** Switch bitmap/tile modes partway down the screen for effects such as a scrolling playfield with a stationary status panel. Define timing relative to scanline prefetch.
+- **Sprite collision detection:** A 64-bit collision bitmap exposed as eight byte-wide registers, identifying sprites whose opaque pixels overlap. Optional IRQ.
+- **Sprite flipping and layering:** Use remaining sprite mode bits for horizontal flip, vertical flip and background priority, without duplicating glyphs.
+- **Hardware blitter:** Copy and fill rectangular VRAM areas without CPU intervention, particularly useful in bitmap mode.
+
+## 3. Programmable video memory layout
+
+Introduce programmable base addresses for the bitmap framebuffer, tile maps and character definitions.
+
+Benefits:
+- Multiple bitmap framebuffers and page flipping.
+- Multiple character sets.
+- Larger tile maps for scrolling.
+- Instant screen switching.
+- Off-screen graphics storage.
+- Flexible memory layouts for different games.
+
+Keep the palette and sprite descriptors fixed at the top of VRAM (palette $3FD00-$3FFFF, sprites $3F900-$3FCFF). Consider using $7FFF as an extended register selector to expand the video register space without consuming additional CPU addresses. The exact extended register protocol is TBD. Reset defaults should preserve existing demos.
+
+## 4. Sound chip
+
+Implement a separate sound peripheral.
+
+| Feature | Proposed specification |
+|---|---|
+| Voices | 8 independent |
+| Waveforms | Square, triangle, sawtooth, noise |
+| Frequency | 16-bit phase increment |
+| Volume | Independent per voice |
+| Stereo | Programmable left/right balance |
+| Envelope | Hardware ADSR |
+| PCM | Optional sampled audio channel |
+
+## 5. Standalone computer peripherals
+
+| Peripheral | Purpose |
+|---|---|
+| Bank-switched RAM | Expand beyond the 6502's 64 KiB address space |
+| SPI controller | SD card storage |
+| UART | Serial console and program loading |
+| Keyboard controller | Standalone operation |
+| Hardware timers | Accurate timing independent of video |
+| Game controller ports | Joystick and gamepad input |
+| Interrupt controller | Manage multiple peripheral IRQ sources |
+| Boot ROM | Load executable programs from SD card |
+
+## 6. Hardware acceleration
+
+Use the faster internal video clock to offload expensive operations from the 6502.
+
+| Operation | Accelerator |
+|---|---|
+| Clear screen | VRAM fill |
+| Move graphics | VRAM copy |
+| Draw rectangles | 2D blitter |
+| Draw lines | Bresenham line engine |
+| Transfer CPU RAM to VRAM | DMA |
+| Multiply and divide | Math coprocessor |
+
+Memory arbitration and renderer deadlines must be preserved when adding accelerators.
+
+## 7. Suggested implementation order
+
+1. Verify FPGA architecture: testbench, synthesis, clocking and timing.
+2. Programmable video addresses: page flipping, larger maps and flexible VRAM allocation.
+3. Hardware scrolling: smooth scrolling with minimal CPU overhead.
+4. Sprite enhancements: flipping, priority and collision detection.
+5. Blitter and DMA: accelerate graphics operations.
+6. Sound chip: eight-channel programmable audio.
+7. Storage and peripherals: turn the design into a standalone computer.
+
+The next functional additions should be programmable video base addresses and hardware scrolling, after validating the FPGA memory subsystem. Actual synthesis resource usage and hardware timing remain unknown.
