@@ -50,6 +50,17 @@ boot:
  sta $7ff3
  inx
  bne @f3
+ ; Install a solid block in unused glyph 127.
+ lda #$f8
+ sta $7ff0
+ lda #$53
+ sta $7ff1
+ stz $7ff2
+ ldx #8
+ lda #$ff
+@cursorfont: sta $7ff3
+ dex
+ bne @cursorfont
  lda #$fa
  sta $7ff0
  lda #$ff
@@ -92,8 +103,19 @@ fill:
  bne @loop
  rts
 rdkey:
+ phx
+ phy
+ jsr position
+ lda #127
+ sta $7ff3
+@wait:
  lda $7ff9
- beq rdkey
+ beq @wait
+ jsr position
+ lda #32
+ sta $7ff3
+ ply
+ plx
  lda $7ff8
  cmp #8
  bne @case
