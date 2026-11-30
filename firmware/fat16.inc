@@ -133,3 +133,242 @@ fat_root:
  stz LBA+2
  stz LBA+3
  jmp read_sector
+
+; Cluster input, FAT value input/output, directory cursor and 8.3 key.
+CLUSTER=$7c10
+FATVAL=$7c12
+DIRLBA=$7c14
+DIRLEFT=$7c16
+DIRINDEX=$7c18
+NAME83=$7c20
+DIRENT=$7c30
+; Validate cluster and calculate its FAT sector and byte offset.
+fat_address:
+ lda MOUNTED
+ jeq fat_invalid
+ lda CLUSTER+1
+ bne @range
+ lda CLUSTER
+ cmp #2
+ jcc fat_invalid
+@range:
+ sec
+ lda CLUSTER
+ sbc #2
+ tax
+ lda CLUSTER+1
+ sbc #0
+ tay
+ txa
+ clc
+ adc DATASTART
+ tya
+ adc DATASTART+1
+ jcs fat_invalid
+ cmp TOTAL+1
+ bcc @ok
+ jne fat_invalid
+ txa
+ clc
+ adc DATASTART
+ cmp TOTAL
+ jcs fat_invalid
+@ok:
+ clc
+ lda FATSTART
+ adc CLUSTER+1
+ sta LBA
+ lda FATSTART+1
+ adc #0
+ sta LBA+1
+ stz LBA+2
+ stz LBA+3
+ clc
+ rts
+fat_get:
+ jsr fat_address
+ jcs fat_return
+ jsr read_sector
+ jcs fat_return
+ lda CLUSTER
+ asl
+ tax
+ bcs @upper
+ lda BUF,x
+ sta FATVAL
+ lda BUF+1,x
+ bra @done
+@upper:
+ lda BUF+256,x
+ sta FATVAL
+ lda BUF+257,x
+@done:
+ sta FATVAL+1
+ lda #0
+ clc
+ rts
+fat_set:
+ jsr fat_address
+ jcs fat_return
+ jsr read_sector
+ jcs fat_return
+ lda CLUSTER
+ asl
+ tax
+ bcs @upper
+ lda FATVAL
+ sta BUF,x
+ lda FATVAL+1
+ sta BUF+1,x
+ bra @write
+@upper:
+ lda FATVAL
+ sta BUF+256,x
+ lda FATVAL+1
+ sta BUF+257,x
+@write:
+ jsr write_sector
+ jcs fat_return
+ lda FATCOUNT
+ cmp #2
+ bne @done
+ clc
+ lda LBA
+ adc FATSIZE
+ sta LBA
+ lda LBA+1
+ adc FATSIZE+1
+ sta LBA+1
+ jmp write_sector
+@done:
+ lda #0
+ clc
+ rts
+; Allocate one free cluster, mark EOC in both FATs.
+; Does not clear data or link to another cluster.
+fat_alloc:
+ lda #2
+ sta CLUSTER
+ stz CLUSTER+1
+@scan:
+ jsr fat_get
+ bcs @error
+ lda FATVAL
+ ora FATVAL+1
+ beq @found
+ inc CLUSTER
+ bne @scan
+ inc CLUSTER+1
+ bne @scan
+@error:
+ rts
+@found:
+ lda #$ff
+ sta FATVAL
+ sta FATVAL+1
+ jmp fat_set
+; Root iterator: return next live short entry in DIRENT.
+; A=$e2, carry set at end. Skips deleted, LFN and volume labels.
+fat_dir_open:
+ lda ROOTSTART
+ sta DIRLBA
+ lda ROOTSTART+1
+ sta DIRLBA+1
+ lda ROOTSECT
+ sta DIRLEFT
+ lda ROOTSECT+1
+ sta DIRLEFT+1
+ stz DIRINDEX
+ lda #0
+ clc
+ rts
+fat_dir_next:
+ lda DIRLEFT
+ ora DIRLEFT+1
+ jeq @end
+ lda DIRLBA
+ sta LBA
+ lda DIRLBA+1
+ sta LBA+1
+ stz LBA+2
+ stz LBA+3
+ jsr read_sector
+ jcs fat_return
+ lda DIRINDEX
+ and #7
+ asl
+ asl
+ asl
+ asl
+ asl
+ tax
+ lda DIRINDEX
+ and #8
+ bne @upper
+ ldy #0
+@lowercopy:
+ lda BUF,x
+ sta DIRENT,y
+ inx
+ iny
+ cpy #32
+ bne @lowercopy
+ bra @advance
+@upper:
+ ldy #0
+@uppercopy:
+ lda BUF+256,x
+ sta DIRENT,y
+ inx
+ iny
+ cpy #32
+ bne @uppercopy
+@advance:
+ inc DIRINDEX
+ lda DIRINDEX
+ cmp #16
+ bne @filter
+ stz DIRINDEX
+ inc DIRLBA
+ bne @dec
+ inc DIRLBA+1
+@dec:
+ lda DIRLEFT
+ bne @low
+ dec DIRLEFT+1
+@low:
+ dec DIRLEFT
+@filter:
+ lda DIRENT
+ beq @end
+ cmp #$e5
+ jeq fat_dir_next
+ lda DIRENT+11
+ and #8
+ jne fat_dir_next
+ lda #0
+ clc
+ rts
+@end:
+ stz DIRLEFT
+ stz DIRLEFT+1
+ lda #$e2
+ sec
+ rts
+; Find exact uppercase, space-padded 11-byte NAME83 in root.
+fat_find:
+ jsr fat_dir_open
+@next:
+ jsr fat_dir_next
+ jcs fat_return
+ ldx #0
+@compare:
+ lda DIRENT,x
+ cmp NAME83,x
+ bne @next
+ inx
+ cpx #11
+ bne @compare
+ lda #0
+ clc
+ rts
