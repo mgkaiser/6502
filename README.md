@@ -267,3 +267,7 @@ $7FFB is SPI transmit/receive data; $7FFC bit 0 selects the card (write), bit 7 
 ### Bank 2 raw SD driver
 
 Entry JMPs at $8000 init, $8003 read, $8006 write. Call from fixed ROM or RAM with bank 2 selected. LBA is 32-bit little endian at $7CF0; sector buffer $7D00–$7EFF. Carry clear/A=0 success; carry set/A=last response or token on failure. Clobbers A/X/Y. SDHC only, CMD0/8/55/41/58/17/24, bounded card response/token/busy polling, no data CRC validation. Reserve $7C00–$7EFF before BASIC uses this driver (not yet reserved). No BASIC storage commands or FAT filesystem yet. Physical card initialization needs a slow SPI clock; current controller runs CPU/2 and needs a divider before hardware use.
+
+### FAT16 foundation
+
+The simulated 4 MiB card initializes as an empty FAT16 superfloppy: 8192 sectors, one sector per cluster, two 32-sector FATs, 512 root entries. FAT starts at LBA 1, root at 65, data at 97. Bank 2 adds $8009 mount and $800C read first root sector, carry clear on success. Mount supports unpartitioned FAT16 volumes with 512-byte sectors, one sector per cluster and 16-bit total sector count; partitioned cards and other cluster sizes are not yet supported. Layout workspace $7C00–$7C0D, BASIC exclusive memory ceiling $7C00, sector buffer $7D00–$7EFF. SPI control bit 1 selects slow clock (CPU/32), cleared after successful initialization; fast clock CPU/2. Directory traversal, allocation, file operations and BASIC storage commands remain pending. No physical card or runtime verification yet.
