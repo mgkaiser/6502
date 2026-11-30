@@ -223,3 +223,7 @@ The active showcase is the root-level `program.asm`. Archived demos live in `dem
 ## Keyboard (browser)
 
 The top module exposes 8bitworkshop keycode[7:0] and keystrobe. A 16-byte FIFO buffers raw seven-bit codes; bit 7 of input indicates pending. $7FF8 reads and consumes a byte, $7FF9 reads 1 when a key is available (0 otherwise), $7FFA write bit 1 flushes FIFO. No keyboard IRQ. The showcase polls once per vertical blank and advances on any queued key; animation continues between presses. Host auto-repeat events may advance multiple stages. FPGA keyboard adapter is not implemented.
+
+## Interactive menu
+
+The default ROM starts in a 32x30 ASCII menu. Select A–K (case insensitive) for the eleven video demonstrations; any key returns to the menu. ASCII font: 128 eight-byte glyphs at CPU ROM $D000, uploaded to VRAM $05000. Menu maps use $04000/$04400/$04800, separate from demo maps. The menu reserves palette indices 254 and 255 temporarily. Keyboard input is polled, not interrupt-driven.
