@@ -16,10 +16,8 @@ module top(clk, reset, hsync, vsync, rgb);
   wire [7:0] data_bus_out;
   wire write_enable;
 
-  // I/O registers occupy $7FF0-$7FF4, overlaying the top five
-  // bytes of the program RAM window.
-  wire io_select = (addr_bus >= 16'h7FF0) &&
-                   (addr_bus <= 16'h7FF4);
+  // Video I/O occupies the top 16 bytes of the RAM window.
+  wire io_select = (addr_bus[15:4] == 12'h7FF);
   wire ram_select = ~addr_bus[15] && !io_select;
   wire rom_select = addr_bus[15];
 
@@ -71,7 +69,7 @@ module top(clk, reset, hsync, vsync, rgb);
     .clk(clk),
     .reset(reset),
     .cs(io_select),
-    .reg_addr(addr_bus[2:0]),
+    .reg_addr(addr_bus[3:0]),
     .we(write_enable),
     .din(data_bus_out),
     .dout(io_read_data),
