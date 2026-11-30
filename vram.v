@@ -12,10 +12,19 @@
  *   Independent byte-wide read/write port addressed by cpu_addr.
  *   Reads are synchronous; writes occur on the rising clock edge.
  */
-module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
+module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb, bitmap_base, char_base, fg_base, bg_base, color2_base, color3_base, glyph_base, scroll_x, scroll_y, map_width, map_height,
             cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re);
 
   input clk, reset;
+  input [17:0] bitmap_base;
+  input [17:0] char_base;
+  input [17:0] fg_base;
+  input [17:0] bg_base;
+  input [17:0] color2_base;
+  input [17:0] color3_base;
+  input [17:0] glyph_base;
+  input [10:0] scroll_x, scroll_y;
+  input [7:0] map_width, map_height;
   input [1:0] display_mode;
   input [7:0] pixel_x;
   input [7:0] pixel_y;
@@ -31,20 +40,26 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   reg [7:0] mem [0:262143];
 
   // Asynchronous display read port.
-  wire [17:0] pixel_addr = {2'b00, pixel_y, pixel_x};
+  wire [11:0] world_x = {1'b0,scroll_x}+{4'b0,pixel_x};
+  wire [11:0] world_y = {1'b0,scroll_y}+{4'b0,pixel_y};
+  wire [7:0] bx = world_x[7:0];
+  wire [7:0] by = world_y % 12'd240;
+  wire [17:0] pixel_addr = bitmap_base + {2'b0,by,bx};
+  wire [8:0] tx = (world_x >> 3) % (map_width == 0 ? 9'd256 : {1'b0,map_width});
+  wire [8:0] ty = (world_y >> 3) % (map_height == 0 ? 9'd256 : {1'b0,map_height});
   // Tile mode reuses bitmap memory: five 32x30 maps and 256 8x8 glyphs.
   // Map rows are 32 bytes; glyph rows are one byte, MSB leftmost.
-  wire [17:0] tile_offset = {8'b0, pixel_y[7:3], pixel_x[7:3]};
-  wire [7:0] character = mem[tile_offset];
-  wire [7:0] foreground = mem[18'h00400 + tile_offset];
-  wire [7:0] background = mem[18'h00800 + tile_offset];
-  wire [17:0] glyph_addr = 18'h01800 + {7'b0, character, pixel_y[2:0]};
+  wire [17:0] tile_offset = ty * (map_width == 0 ? 9'd256 : {1'b0,map_width}) + tx;
+  wire [7:0] character = mem[char_base + tile_offset];
+  wire [7:0] foreground = mem[fg_base + tile_offset];
+  wire [7:0] background = mem[bg_base + tile_offset];
+  wire [17:0] glyph_addr = glyph_base + {7'b0, character, world_y[2:0]};
   wire [7:0] glyph_row = mem[glyph_addr];
-  wire glyph_bit = glyph_row[3'd7 - pixel_x[2:0]];
+  wire glyph_bit = glyph_row[3'd7 - world_x[2:0]];
   // 2bpp pairs are MSB first; ignore x bit 0 to double pixel width.
-  wire [1:0] glyph_pair = (glyph_row >> {~pixel_x[2:1], 1'b0});
-  wire [7:0] color2 = mem[18'h00C00 + tile_offset];
-  wire [7:0] color3 = mem[18'h01000 + tile_offset];
+  wire [1:0] glyph_pair = (glyph_row >> {~world_x[2:1], 1'b0});
+  wire [7:0] color2 = mem[color2_base + tile_offset];
+  wire [7:0] color3 = mem[color3_base + tile_offset];
   wire [7:0] multi_index =
       (glyph_pair == 2'd0) ? background :
       (glyph_pair == 2'd1) ? foreground :
@@ -67,7 +82,8 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [7:0] sy = mem[desc + 18'd1];
   wire [7:0] flags = mem[desc + 18'd5];
   wire [8:0] dy = next_y - {1'b0, sy};
-  wire [2:0] gy = flags[2] ? dy[3:1] : dy[2:0];
+  wire [2:0] gy0 = flags[2] ? dy[3:1] : dy[2:0];
+  wire [2:0] gy = flags[5] ? ~gy0 : gy0;
   wire [17:0] ptr = {mem[desc+18'd4][1:0], mem[desc+18'd3], mem[desc+18'd2]};
   wire [17:0] row_addr = ptr + {15'b0, gy};
   wire [7:0] bits = mem[row_addr];
@@ -99,6 +115,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
         offset = {work[1:0], lane[1:0]};
         dest = {1'b0, sx} + {5'b0, offset};
         gx = flags[1] ? offset[3:1] : offset[2:0];
+        if (flags[4]) gx = ~gx;
         code = flags[3] ? bits[{~gx[2:1],1'b0} +: 2] :
                           {1'b0, bits[3'd7-gx]};
         if (dest < 9'd256 && (flags[1] || !offset[3]) && code != 0) begin
