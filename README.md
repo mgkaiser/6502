@@ -150,3 +150,7 @@ The default `program.asm` is the 2bpp tile demo. Run `python build_rom.py bitmap
 Run `python build_rom.py` from the repository. This assembles `program.asm` into `rom.hex` (32 KB) and `rom_init.vh` (direct Verilog initialization). Select `6502_simulator.v` as the main file in 8bitworkshop. No browser assembler or `$readmemh` is required. Rebuild after editing assembly.
 
 Reset enters `$8000`; NMI and IRQ/BRK execute RTI at `$FFF8` and `$FFF9`.
+
+### Sprite scanline compositor
+
+Two 256-pixel overlay buffers alternate by raster line. At horizontal clock 0 the next buffer's validity bits are cleared; clocks 1–256 render sprites 63 down to 0, four pixels per clock. Transparent pixels never overwrite earlier sprites. Full 9-bit raster coordinates prevent blanking aliases and prepare line 0 during line 261. Sprite changes are sampled during preparation of the next line. The background and palette remain live. This reduces descriptor/glyph read replication, but the asynchronous VRAM and four-write-port overlay still require further work for efficient FPGA block RAM inference.
