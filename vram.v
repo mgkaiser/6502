@@ -12,10 +12,11 @@
  *   Independent byte-wide read/write port addressed by cpu_addr.
  *   Reads are synchronous; writes occur on the rising clock edge.
  */
-module VRAM(clk, pixel_x, pixel_y, rgb,
+module VRAM(clk, tile_mode, pixel_x, pixel_y, rgb,
             cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re);
 
   input clk;
+  input tile_mode;
   input [7:0] pixel_x;
   input [7:0] pixel_y;
   output [23:0] rgb;
@@ -30,7 +31,18 @@ module VRAM(clk, pixel_x, pixel_y, rgb,
 
   // Asynchronous display read port.
   wire [17:0] pixel_addr = {2'b00, pixel_y, pixel_x};
-  wire [7:0] pixel_index = mem[pixel_addr];
+  // Tile mode reuses bitmap memory: three 32x30 maps and 256 8x8 glyphs.
+  // Map rows are 32 bytes; glyph rows are one byte, MSB leftmost.
+  wire [17:0] tile_offset = {8'b0, pixel_y[7:3], pixel_x[7:3]};
+  wire [7:0] character = mem[tile_offset];
+  wire [7:0] foreground = mem[18'h00400 + tile_offset];
+  wire [7:0] background = mem[18'h00800 + tile_offset];
+  wire [17:0] glyph_addr = 18'h01000 + {7'b0, character, pixel_y[2:0]};
+  wire [7:0] glyph_row = mem[glyph_addr];
+  wire glyph_bit = glyph_row[3'd7 - pixel_x[2:0]];
+  wire [7:0] pixel_index = tile_mode
+      ? (glyph_bit ? foreground : background)
+      : mem[pixel_addr];
   wire [17:0] palette_addr =
       18'h0FD00 + ({10'b0, pixel_index} * 18'd3);
 
