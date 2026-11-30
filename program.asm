@@ -217,55 +217,46 @@ showcase:
         sta $7ffe
         lda #$00
         sta $7ff5
-        lda #$0a
-        sta $20
-bitmap_second:
-        lda #$3c
-        sta $21
 bitmap_frame:
         lda #$01
         sta $7ff6
 bitmap_wait:
         lda $7ff6
         bne bitmap_wait
-        dec $21
-        bne bitmap_frame
-        dec $20
-        bne bitmap_second
+        lda $7ff9
+        cmp #$00
+        bne bitmap_key
+        jmp bitmap_frame
+bitmap_key:
+        lda $7ff8
         lda #$01
         sta $7ff5
-        lda #$0a
-        sta $20
-mono_second:
-        lda #$3c
-        sta $21
 mono_frame:
         lda #$01
         sta $7ff6
 mono_wait:
         lda $7ff6
         bne mono_wait
-        dec $21
-        bne mono_frame
-        dec $20
-        bne mono_second
+        lda $7ff9
+        cmp #$00
+        bne mono_key
+        jmp mono_frame
+mono_key:
+        lda $7ff8
         lda #$02
         sta $7ff5
-        lda #$0a
-        sta $20
-multi_second:
-        lda #$3c
-        sta $21
 multi_frame:
         lda #$01
         sta $7ff6
 multi_wait:
         lda $7ff6
         bne multi_wait
-        dec $21
-        bne multi_frame
-        dec $20
-        bne multi_second
+        lda $7ff9
+        cmp #$00
+        bne multi_key
+        jmp multi_frame
+multi_key:
+        lda $7ff8
         lda #$15
         sta $7fff
         lda #$00
@@ -276,11 +267,6 @@ multi_wait:
         sta $7ffe
         lda #$00
         sta $22
-        lda #$0a
-        sta $20
-scroll_second:
-        lda #$3c
-        sta $21
 scroll_frame:
         lda #$01
         sta $7ff6
@@ -296,10 +282,12 @@ scroll_wait:
         sta $7fff
         lda $22
         sta $7ffe
-        dec $21
-        bne scroll_frame
-        dec $20
-        bne scroll_second
+        lda $7ff9
+        cmp #$00
+        bne scroll_key
+        jmp scroll_frame
+scroll_key:
+        lda $7ff8
         lda #$15
         sta $7fff
         lda #$00
@@ -312,11 +300,6 @@ scroll_wait:
         sta $7ff5
         lda #$01
         sta $22
-        lda #$0a
-        sta $20
-flip_second:
-        lda #$3c
-        sta $21
 flip_frame:
         lda #$01
         sta $7ff6
@@ -335,10 +318,12 @@ flip_to_one:
         lda #$01
 flip_save:
         sta $22
-        dec $21
-        bne flip_frame
-        dec $20
-        bne flip_second
+        lda $7ff9
+        cmp #$00
+        bne flip_key
+        jmp flip_frame
+flip_key:
+        lda $7ff8
         lda #$02
         sta $7fff
         lda #$01
@@ -353,21 +338,18 @@ flip_save:
         sta $7fff
         lda #$80
         sta $7ffe
-        lda #$0a
-        sta $20
-split_second:
-        lda #$3c
-        sta $21
 split_frame:
         lda #$01
         sta $7ff6
 split_wait:
         lda $7ff6
         bne split_wait
-        dec $21
-        bne split_frame
-        dec $20
-        bne split_second
+        lda $7ff9
+        cmp #$00
+        bne split_key
+        jmp split_frame
+split_key:
+        lda $7ff8
         lda #$1c
         sta $7fff
         lda #$00
@@ -468,21 +450,18 @@ split_wait:
         sta $7ff3
         lda #$b4
         sta $7ff3
-        lda #$0a
-        sta $20
-sprites_second:
-        lda #$3c
-        sta $21
 sprites_frame:
         lda #$01
         sta $7ff6
 sprites_wait:
         lda $7ff6
         bne sprites_wait
-        dec $21
-        bne sprites_frame
-        dec $20
-        bne sprites_second
+        lda $7ff9
+        cmp #$00
+        bne sprites_key
+        jmp sprites_frame
+sprites_key:
+        lda $7ff8
         lda #$00
         sta $7ff0
         lda #$f9
@@ -507,11 +486,6 @@ sprites_wait:
         sta $7fff
         lda #$01
         sta $7ffe
-        lda #$0a
-        sta $20
-collision_second:
-        lda #$3c
-        sta $21
 collision_frame:
         lda #$01
         sta $7ff6
@@ -537,10 +511,12 @@ collision_color:
         sta $7ff2
         lda $23
         sta $7ff3
-        dec $21
-        bne collision_frame
-        dec $20
-        bne collision_second
+        lda $7ff9
+        cmp #$00
+        bne collision_key
+        jmp collision_frame
+collision_key:
+        lda $7ff8
         lda #$05
         sta $7ff0
         lda #$f9
@@ -549,21 +525,18 @@ collision_color:
         sta $7ff2
         lda #$47
         sta $7ff3
-        lda #$0a
-        sta $20
-priority_second:
-        lda #$3c
-        sta $21
 priority_frame:
         lda #$01
         sta $7ff6
 priority_wait:
         lda $7ff6
         bne priority_wait
-        dec $21
-        bne priority_frame
-        dec $20
-        bne priority_second
+        lda $7ff9
+        cmp #$00
+        bne priority_key
+        jmp priority_frame
+priority_key:
+        lda $7ff8
         lda #$05
         sta $7ff0
         lda #$f9
@@ -669,21 +642,18 @@ priority_wait:
 fill_busy:
         lda $7ffe
         bne fill_busy
-        lda #$0a
-        sta $20
-fill_second:
-        lda #$3c
-        sta $21
 fill_frame:
         lda #$01
         sta $7ff6
 fill_wait:
         lda $7ff6
         bne fill_wait
-        dec $21
-        bne fill_frame
-        dec $20
-        bne fill_second
+        lda $7ff9
+        cmp #$00
+        bne fill_key
+        jmp fill_frame
+fill_key:
+        lda $7ff8
         lda #$27
         sta $7fff
         lda #$20
@@ -751,21 +721,18 @@ fill_wait:
 copy_busy:
         lda $7ffe
         bne copy_busy
-        lda #$0a
-        sta $20
-copy_second:
-        lda #$3c
-        sta $21
 copy_frame:
         lda #$01
         sta $7ff6
 copy_wait:
         lda $7ff6
         bne copy_wait
-        dec $21
-        bne copy_frame
-        dec $20
-        bne copy_second
+        lda $7ff9
+        cmp #$00
+        bne copy_key
+        jmp copy_frame
+copy_key:
+        lda $7ff8
         jmp showcase
 .org $9000
 red_table:
