@@ -12,11 +12,11 @@
  *   Independent byte-wide read/write port addressed by cpu_addr.
  *   Reads are synchronous; writes occur on the rising clock edge.
  */
-module VRAM(clk, tile_mode, pixel_x, pixel_y, rgb,
+module VRAM(clk, display_mode, pixel_x, pixel_y, rgb,
             cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re);
 
   input clk;
-  input tile_mode;
+  input [1:0] display_mode;
   input [7:0] pixel_x;
   input [7:0] pixel_y;
   output [23:0] rgb;
@@ -40,9 +40,17 @@ module VRAM(clk, tile_mode, pixel_x, pixel_y, rgb,
   wire [17:0] glyph_addr = 18'h01000 + {7'b0, character, pixel_y[2:0]};
   wire [7:0] glyph_row = mem[glyph_addr];
   wire glyph_bit = glyph_row[3'd7 - pixel_x[2:0]];
-  wire [7:0] pixel_index = tile_mode
-      ? (glyph_bit ? foreground : background)
-      : mem[pixel_addr];
+  // 2bpp pairs are MSB first; ignore x bit 0 to double pixel width.
+  wire [1:0] glyph_pair = (glyph_row >> {~pixel_x[2:1], 1'b0});
+  wire [7:0] color2 = mem[18'h00C00 + tile_offset];
+  wire [7:0] color3 = mem[18'h01800 + tile_offset];
+  wire [7:0] multi_index =
+      (glyph_pair == 2'd0) ? background :
+      (glyph_pair == 2'd1) ? foreground :
+      (glyph_pair == 2'd2) ? color2 : color3;
+  wire [7:0] pixel_index =
+      (display_mode == 2'd1) ? (glyph_bit ? foreground : background) :
+      (display_mode == 2'd2) ? multi_index : mem[pixel_addr];
   wire [17:0] palette_addr =
       18'h0FD00 + ({10'b0, pixel_index} * 18'd3);
 
