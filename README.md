@@ -228,7 +228,7 @@ The top module exposes 8bitworkshop keycode[7:0] and keystrobe. A 16-byte FIFO b
 
 ## Interactive menu
 
-The default ROM starts in a 32x30 ASCII menu. Select A–K (case insensitive) for the eleven video demonstrations; any key returns to the menu. ASCII font: 128 eight-byte glyphs at CPU ROM $D000, uploaded to VRAM $05000. Menu maps use $04000/$04400/$04800, separate from demo maps. The menu reserves palette indices 254 and 255 temporarily. Keyboard input is polled, not interrupt-driven.
+The default ROM starts in a 32x30 ASCII menu. Select A–K (case insensitive) for the eleven video demonstrations; any key returns to the menu. ASCII font: 128 eight-byte glyphs at CPU ROM bank 0 $B800, uploaded to VRAM $05000. Menu maps use $04000/$04400/$04800, separate from demo maps. The menu reserves palette indices 254 and 255 temporarily. Keyboard input is polled, not interrupt-driven.
 
 ## ROM banking
 
@@ -236,6 +236,6 @@ The default ROM starts in a 32x30 ASCII menu. Select A–K (case insensitive) fo
 
 ## Experimental BASIC firmware
 
-The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, currently disabled). The existing font is at $D000. Program RAM begins at $0300; automatic memory detection is capped at $7F00. Console state is at $0200. Storage commands, control-C, cursor rendering and a demo-launch command are not implemented.
+The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, currently disabled). The font is in bank 0 at $B800–$BBFF; boot uploads it to VRAM before selecting BASIC bank 1. Fixed ROM $D000–$D3FF is free. Program RAM begins at $0300; automatic memory detection is capped at $7F00. Console state is at $0200. Storage commands, control-C, cursor rendering and a demo-launch command are not implemented.
 
 Run the BASIC firmware workflow from Actions and download its basic-rom artifact. To try it in 8bitworkshop, replace rom_init.vh and rom_banks_init.vh with the artifact versions together. The artifact reset vector boots BASIC; the checked-in default still boots the demo. Restore the original include files to return to the demo. The BASIC build is experimental and has not been verified to boot. Local build: clone mist64/msbasic into a disposable directory (the script edits that checkout), install cc65, then run python3 build_basic.py /path/to/msbasic. Output is in basic_build/. Upstream revisions are currently not pinned.
