@@ -48,7 +48,7 @@
 
 // `define IMPLEMENT_CORRECT_BCD_FLAGS
 
-module cpu_65c02( phi2, reset, AB, DI_s1, DO, WE, IRQ, NMI, RDY, SYNC );
+module cpu_65c02( phi2, reset, AB, DI_s1, DO, WE, IRQ, NMI, RDY, SYNC, IRQ_ACK );
 
 input phi2;             // CPU clock
 input reset;            // reset signal
@@ -56,6 +56,7 @@ output reg [15:0] AB;   // address bus
 input [7:0] DI_s1;      // data in, read bus
 output [7:0] DO;        // data out, write bus
 output WE;              // write enable
+output reg IRQ_ACK;
 input IRQ;              // interrupt request
 input NMI;              // non-maskable interrupt request
 input RDY;              // Ready signal. Pauses CPU when RDY=0
@@ -1421,6 +1422,11 @@ always @*
             default: cond_true = 1; // BRA is 80
     endcase
 
+
+// Acknowledge only an IRQ vector fetch, not reset or NMI.
+always @(posedge clk or posedge reset)
+    if (reset) IRQ_ACK <= 0;
+    else IRQ_ACK <= RDY && state == BRK3 && !res && !NMI_edge && IRQ;
 
 reg NMI_1 = 0;          // delayed NMI signal
 
