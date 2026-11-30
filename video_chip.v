@@ -4,13 +4,19 @@
 `include "vram.v"
 
 // CPU-facing video peripheral; register addresses are local offsets.
-module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
+module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack);
   input clk, reset, cs, we;
   input [3:0] reg_addr;
   input [7:0] din;
   output [7:0] dout;
   output hsync, vsync;
   output [31:0] rgb;
+  output reg nmi, irq;
+  input irq_ack;
+  reg nmi_enable, irq_enable;
+  reg [7:0] irq_line;
+  reg [8:0] previous_vpos;
+  wire new_line = (vpos != previous_vpos);
 
   wire display_on;
   wire [8:0] hpos, vpos;
@@ -31,6 +37,8 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
       (reg_addr == 4'd3) ? vram_cpu_data :
       (reg_addr == 4'd4) ? vram_advance :
       (reg_addr == 4'd5) ? {6'b0, display_mode} :
+      (reg_addr == 4'd6) ? {6'b0, irq_enable, nmi_enable} :
+      (reg_addr == 4'd7) ? irq_line :
                                8'hFF;
 
   // I/O register writes and VRAM data accesses are performed on
@@ -55,6 +63,39 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
                  reg_addr == 4'd3) begin
       // A data-port read consumes one byte and advances the pointer.
       vram_address <= vram_address + vram_increment;
+    end
+  end
+
+  // One-shot sources. IRQ remains asserted until the CPU accepts it.
+  // NMI is edge-sensitive in this CPU core.
+  always @(posedge clk or posedge reset) begin
+    if (reset) begin
+      nmi_enable <= 0;
+      irq_enable <= 0;
+      irq_line <= 0;
+      previous_vpos <= 0;
+      nmi <= 0;
+      irq <= 0;
+    end else begin
+      previous_vpos <= vpos;
+      nmi <= 0;
+      if (irq_ack) irq <= 0;
+      if (cs && we && reg_addr == 4'd6) begin
+        nmi_enable <= din[0];
+        irq_enable <= din[1];
+        if (!din[1]) irq <= 0;
+      end
+      if (cs && we && reg_addr == 4'd7)
+        irq_line <= din;
+      // Trigger wins over a simultaneous enable write.
+      if (new_line && vpos == 9'd240 && nmi_enable) begin
+        nmi <= 1;
+        nmi_enable <= 0;
+      end
+      if (new_line && vpos < 9'd240 && vpos == {1'b0, irq_line} && irq_enable) begin
+        irq <= 1;
+        irq_enable <= 0;
+      end
     end
   end
 
