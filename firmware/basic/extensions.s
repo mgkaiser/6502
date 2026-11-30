@@ -74,3 +74,60 @@ MGK_VPEEK:
         jmp SNGFLT
 MGK_DEMO:
         jmp $ffd9
+
+; Literal confirmation only; CHRGET advances past each character.
+MGK_FORMAT:
+ cmp #$22
+ bne @bad
+ jsr CHRGET
+ cmp #'Y'
+ bne @bad
+ jsr CHRGET
+ cmp #'E'
+ bne @bad
+ jsr CHRGET
+ cmp #'S'
+ bne @bad
+ jsr CHRGET
+ cmp #$22
+ bne @bad
+ jsr CHRGET
+ bne @bad
+ ldx #0
+ jsr $ffdf
+ bcs @bad
+ rts
+@bad:
+ jmp IQERR
+MGK_CATALOG:
+ ldx #1
+ jsr $ffdf
+ bcs @bad
+@next:
+ ldx #2
+ jsr $ffdf
+ bcs @end
+ ldx #0
+@name:
+ lda $7c30,x
+ jsr $ffee
+ inx
+ cpx #8
+ bne @name
+ lda #'.'
+ jsr $ffee
+@ext:
+ lda $7c30,x
+ jsr $ffee
+ inx
+ cpx #11
+ bne @ext
+ lda #13
+ jsr $ffee
+ jmp @next
+@end:
+ cmp #$e2
+ bne @bad
+ rts
+@bad:
+ jmp IQERR
