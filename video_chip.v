@@ -121,6 +121,8 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
     .display_mode(display_mode),
     .pixel_x(hpos[7:0]),
     .pixel_y(vpos[7:0]),
+    .raster_x(hpos),
+    .raster_y(vpos),
     .rgb(vram_rgb),
     .cpu_addr(vram_address),
     .cpu_din(din),
