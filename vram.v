@@ -12,13 +12,14 @@
  *   Independent byte-wide read/write port addressed by cpu_addr.
  *   Reads are synchronous; writes occur on the rising clock edge.
  */
-module VRAM(clk, reset, display_mode, pixel_x, pixel_y, rgb,
+module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
             cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re);
 
   input clk, reset;
   input [1:0] display_mode;
   input [7:0] pixel_x;
   input [7:0] pixel_y;
+  input [8:0] raster_x, raster_y;
   output [23:0] rgb;
 
   input [17:0] cpu_addr;
@@ -51,38 +52,59 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, rgb,
   wire [7:0] pixel_index =
       (display_mode == 2'd1) ? (glyph_bit ? foreground : background) :
       (display_mode == 2'd2) ? multi_index : mem[pixel_addr];
-  // Descriptor flags are cleared on reset; all other VRAM remains untouched.
-  // Parallel sprite compositor, lower descriptor number wins.
-  reg [7:0] composite_index;
-  integer s;
-  reg [17:0] desc, ptr;
-  reg [7:0] sx, sy, flags, bits;
-  reg [8:0] dx, dy;
-  reg [2:0] gx, gy;
+  // Ping-pong scanline overlay. Render next line while displaying this one.
+  // 64 sprites * 4 clocks = 256 clocks, within the 309-clock raster.
+  // Four adjacent pixels per clock; the buffer has four write ports.
+  reg [7:0] sprite_pixels [0:511];
+  reg [255:0] valid_even, valid_odd;
+  wire [8:0] next_y = raster_y == 9'd261 ? 9'd0 : raster_y + 9'd1;
+  wire target_bank = next_y[0];
+  wire [8:0] work = raster_x - 9'd1;
+  wire [5:0] sprite_number = 6'd63 - work[7:2];
+  wire [17:0] desc = 18'h3F900 + {8'b0, sprite_number, 4'b0};
+  wire [7:0] sx = mem[desc];
+  wire [7:0] sy = mem[desc + 18'd1];
+  wire [7:0] flags = mem[desc + 18'd5];
+  wire [8:0] dy = next_y - {1'b0, sy};
+  wire [2:0] gy = flags[2] ? dy[3:1] : dy[2:0];
+  wire [17:0] ptr = {mem[desc+18'd4][1:0], mem[desc+18'd3], mem[desc+18'd2]};
+  wire [17:0] row_addr = ptr + {15'b0, gy};
+  wire [7:0] bits = mem[row_addr];
+  wire [7:0] sc1 = mem[desc+18'd6];
+  wire [7:0] sc2 = mem[desc+18'd7];
+  wire [7:0] sc3 = mem[desc+18'd8];
+  wire active_sprite = flags[0] && next_y < 9'd240 &&
+                       dy < (flags[2] ? 9'd16 : 9'd8);
+  wire [7:0] composite_index =
+      (raster_y[0] ? valid_odd[pixel_x] : valid_even[pixel_x])
+      ? sprite_pixels[{raster_y[0], pixel_x}] : pixel_index;
+
+  integer lane;
+  reg [3:0] offset;
+  reg [8:0] dest;
+  reg [2:0] gx;
   reg [1:0] code;
-  always @* begin
-    composite_index = pixel_index;
-    desc = 0; ptr = 0; sx = 0; sy = 0; flags = 0;
-    bits = 0; dx = 0; dy = 0; gx = 0; gy = 0; code = 0;
-    for (s = 63; s >= 0; s = s - 1) begin
-      desc = 18'h3F900 + {8'b0, s[5:0], 4'b0};
-      sx = mem[desc];
-      sy = mem[desc + 18'd1];
-      flags = mem[desc + 18'd5];
-      dx = {1'b0,pixel_x} - {1'b0,sx};
-      dy = {1'b0,pixel_y} - {1'b0,sy};
-      if (flags[0] && dx < (flags[1] ? 9'd16 : 9'd8)
-                   && dy < (flags[2] ? 9'd16 : 9'd8)) begin
-        gx = flags[1] ? dx[3:1] : dx[2:0];
-        gy = flags[2] ? dy[3:1] : dy[2:0];
-        ptr = {mem[desc+18'd4][1:0],mem[desc+18'd3],mem[desc+18'd2]};
-        bits = mem[ptr + {15'b0,gy}];
-        if (flags[3])
-          code = bits[{~gx[2:1],1'b0} +: 2];
-        else
-          code = {1'b0,bits[3'd7-gx]};
-        if (code != 0)
-          composite_index = mem[desc + 18'd5 + {16'b0,code}];
+  always @(posedge clk) begin
+    if (reset) begin
+      valid_even <= 0;
+      valid_odd <= 0;
+    end else if (raster_x == 0) begin
+      if (target_bank) valid_odd <= 0;
+      else valid_even <= 0;
+    end else if (raster_x <= 9'd256 && active_sprite) begin
+      // Descending sprite order: opaque lower-numbered sprites overwrite.
+      for (lane = 0; lane < 4; lane = lane + 1) begin
+        offset = {work[1:0], lane[1:0]};
+        dest = {1'b0, sx} + {5'b0, offset};
+        gx = flags[1] ? offset[3:1] : offset[2:0];
+        code = flags[3] ? bits[{~gx[2:1],1'b0} +: 2] :
+                          {1'b0, bits[3'd7-gx]};
+        if (dest < 9'd256 && (flags[1] || !offset[3]) && code != 0) begin
+          sprite_pixels[{target_bank,dest[7:0]}] <=
+              code == 2'd1 ? sc1 : code == 2'd2 ? sc2 : sc3;
+          if (target_bank) valid_odd[dest[7:0]] <= 1'b1;
+          else valid_even[dest[7:0]] <= 1'b1;
+        end
       end
     end
   end
