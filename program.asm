@@ -139,9 +139,9 @@ sprite_glyph_loop:
         inx
         cpx #$10
         bne sprite_glyph_loop
-        lda #$00
+        lda #$03
         sta $7FF2
-        lda #$ff
+        lda #$f9
         sta $7FF1
         lda #$00
         sta $7FF0
@@ -171,9 +171,9 @@ sprite_glyph_loop:
         sta $11
         lda #$01
         sta $13
-        lda #$00
+        lda #$03
         sta $7FF2
-        lda #$ff
+        lda #$f9
         sta $7FF1
         lda #$10
         sta $7FF0
@@ -203,9 +203,9 @@ sprite_glyph_loop:
         sta $15
         lda #$01
         sta $17
-        lda #$00
+        lda #$03
         sta $7FF2
-        lda #$ff
+        lda #$f9
         sta $7FF1
         lda #$20
         sta $7FF0
@@ -235,9 +235,9 @@ sprite_glyph_loop:
         sta $19
         lda #$01
         sta $1b
-        lda #$00
+        lda #$03
         sta $7FF2
-        lda #$ff
+        lda #$f9
         sta $7FF1
         lda #$30
         sta $7FF0
@@ -301,9 +301,9 @@ s0_1_low:
         lda #$01
         sta $13
 s0_1_done:
-        lda #$00
+        lda #$03
         sta $7FF2
-        lda #$ff
+        lda #$f9
         sta $7FF1
         lda #$00
         sta $7FF0
@@ -339,9 +339,9 @@ s1_1_low:
         lda #$01
         sta $17
 s1_1_done:
-        lda #$00
+        lda #$03
         sta $7FF2
-        lda #$ff
+        lda #$f9
         sta $7FF1
         lda #$10
         sta $7FF0
@@ -377,9 +377,9 @@ s2_1_low:
         lda #$01
         sta $1b
 s2_1_done:
-        lda #$00
+        lda #$03
         sta $7FF2
-        lda #$ff
+        lda #$f9
         sta $7FF1
         lda #$20
         sta $7FF0
@@ -415,9 +415,9 @@ s3_1_low:
         lda #$01
         sta $1f
 s3_1_done:
-        lda #$00
+        lda #$03
         sta $7FF2
-        lda #$ff
+        lda #$f9
         sta $7FF1
         lda #$30
         sta $7FF0
