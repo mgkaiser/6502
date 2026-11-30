@@ -191,3 +191,9 @@ $7FFF selects an extended register; $7FFE reads/writes its byte. No auto-increme
 | 1A | Tile map height (0 = 256) |
 
 Bitmap wraps at 256x240; tile coordinates wrap at programmed map dimensions. Software must allocate nonoverlapping map regions. Sprite flags bit 4 flips X and bit 5 flips Y. These changes are browser RTL only; FPGA parity and execution testing remain outstanding.
+
+## Section 2 additional video controls (browser RTL)
+
+Extended index $1B selects split scanline; $1C bit 7 enables split, bits 1:0 select mode at and below that line. Sprite flag bit 6 places sprite behind opaque background (nonzero bitmap index or nonzero tile glyph code). Sprite priority is resolved before background masking. $1D–$24 read sticky sprite collision bits, bit 0 of $1D is sprite 0. Write $25 bit 0 to clear all collisions; bit 1 enables level IRQ while any collision is set. Collisions count opaque sprite overlap regardless of background priority.
+
+Blitter: $26 write bit 0 starts, bit 1 selects fill (otherwise forward copy); read bit 0 busy. $27–29 source, $2A–2C destination, $2D–2E width, $2F–30 height, $31–32 source stride, $33–34 destination stride, $35 fill byte. All multibyte values little endian; addresses wrap at 256 KiB. Zero dimensions do nothing. CPU VRAM accesses take precedence; overlapping copies are forward only. Parameters latch on start. Poll busy before starting another operation. Browser RTL only; FPGA parity and verification pending.
