@@ -19,7 +19,7 @@ jobs:
           from pathlib import Path
           from build_rom import assemble
           import re
-          for source in Path('.').glob('*.asm'):
+          for source in Path('.').rglob('*.asm'):
               image = assemble(source.read_text())
               assert len(image) == 32768, source
           image = assemble(Path('program.asm').read_text())
