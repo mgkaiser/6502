@@ -31,19 +31,19 @@ module VRAM(clk, display_mode, pixel_x, pixel_y, rgb,
 
   // Asynchronous display read port.
   wire [17:0] pixel_addr = {2'b00, pixel_y, pixel_x};
-  // Tile mode reuses bitmap memory: three 32x30 maps and 256 8x8 glyphs.
+  // Tile mode reuses bitmap memory: five 32x30 maps and 256 8x8 glyphs.
   // Map rows are 32 bytes; glyph rows are one byte, MSB leftmost.
   wire [17:0] tile_offset = {8'b0, pixel_y[7:3], pixel_x[7:3]};
   wire [7:0] character = mem[tile_offset];
   wire [7:0] foreground = mem[18'h00400 + tile_offset];
   wire [7:0] background = mem[18'h00800 + tile_offset];
-  wire [17:0] glyph_addr = 18'h01000 + {7'b0, character, pixel_y[2:0]};
+  wire [17:0] glyph_addr = 18'h01800 + {7'b0, character, pixel_y[2:0]};
   wire [7:0] glyph_row = mem[glyph_addr];
   wire glyph_bit = glyph_row[3'd7 - pixel_x[2:0]];
   // 2bpp pairs are MSB first; ignore x bit 0 to double pixel width.
   wire [1:0] glyph_pair = (glyph_row >> {~pixel_x[2:1], 1'b0});
   wire [7:0] color2 = mem[18'h00C00 + tile_offset];
-  wire [7:0] color3 = mem[18'h01800 + tile_offset];
+  wire [7:0] color3 = mem[18'h01000 + tile_offset];
   wire [7:0] multi_index =
       (glyph_pair == 2'd0) ? background :
       (glyph_pair == 2'd1) ? foreground :
