@@ -102,3 +102,7 @@ Browser keyboard FIFO and polling showcase implemented; FPGA keyboard input rema
 ROM banking implemented in both tops: $7FFD, seven switchable banks plus fixed upper ROM (128 KiB total). BIOS bank-call ABI remains future work.
 
 BASIC: bank 1 interpreter, fixed console BIOS, bank 0 font, fixed startup configuration, MGK banner, block cursor, scrolling, Ctrl+C/Esc integration and automated ROM publication. Startup observed in browser; BREAK/CONT and cursor execution need verification. Future work: safe storage hooks, graphics keywords, demo launcher, FPGA console parity and BASIC execution regression tests. Persistent SD storage remains shelved.
+
+## MGK extension firmware
+
+See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled reserved stubs for storage, graphics, monitor, sound and expansion. Fixed BIOS jump entries $FFD0/$FFD3/$FFD6/$FFD9/$FFDC provide CLS/COLOR/LOCATE/DEMO/bankcall. The initial bankcall is non-reentrant and calls entry $8000 only. Runtime verification is pending.
