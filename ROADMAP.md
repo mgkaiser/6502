@@ -1,6 +1,6 @@
 # Development roadmap
 
-These are proposed improvements, not implemented features. Preserve the existing browser simulator, CPU register interface, VRAM addresses, three display modes, 64 sprites and saved demo ROMs wherever possible. The experimental FPGA backend has not yet been simulation- or synthesis-validated.
+This roadmap tracks proposed improvements and implementation progress. See README.md for the current register map. Preserve the existing browser simulator, CPU register interface, VRAM addresses, three display modes, 64 sprites and saved demo ROMs wherever possible. The experimental FPGA backend has not yet been simulation- or synthesis-validated.
 
 ## 1. Hardware reliability and FPGA readiness
 
@@ -35,7 +35,7 @@ Benefits:
 - Off-screen graphics storage.
 - Flexible memory layouts for different games.
 
-Keep the palette and sprite descriptors fixed at the top of VRAM (palette $3FD00-$3FFFF, sprites $3F900-$3FCFF). Consider using $7FFF as an extended register selector to expand the video register space without consuming additional CPU addresses. The exact extended register protocol is TBD. Reset defaults should preserve existing demos.
+Keep the palette and sprite descriptors fixed at the top of VRAM (palette $3FD00-$3FFFF, sprites $3F900-$3FCFF). Consider using $7FFF as an extended register selector to expand the video register space without consuming additional CPU addresses. The browser protocol uses $7FFF index and $7FFE data. Reset defaults should preserve existing demos.
 
 ## 4. Sound chip
 
@@ -100,3 +100,5 @@ Browser RTL additionally implements split mode, sprite collision/IRQ, background
 Browser keyboard FIFO and polling showcase implemented; FPGA keyboard input remains pending.
 
 ROM banking implemented in both tops: $7FFD, seven switchable banks plus fixed upper ROM (128 KiB total). BIOS bank-call ABI remains future work.
+
+BASIC: bank 1 interpreter, fixed console BIOS, bank 0 font, fixed startup configuration, MGK banner, block cursor, scrolling, Ctrl+C/Esc integration and automated ROM publication. Startup observed in browser; BREAK/CONT and cursor execution need verification. Future work: safe storage hooks, graphics keywords, demo launcher, FPGA console parity and BASIC execution regression tests. Persistent SD storage remains shelved.
