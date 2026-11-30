@@ -48,8 +48,7 @@ module top(clk, reset, hsync, vsync, rgb);
   );
 
   wire ready = 1'b1;
-  wire nmi = 1'b1;
-  wire irq = 1'b1;
+  wire nmi, irq, irq_ack;
   wire sync;
 
   cpu_65c02 cpu (
@@ -60,6 +59,7 @@ module top(clk, reset, hsync, vsync, rgb);
     .DO(data_bus_out),
     .WE(write_enable),
     .IRQ(irq),
+    .IRQ_ACK(irq_ack),
     .NMI(nmi),
     .RDY(ready),
     .SYNC(sync)
@@ -75,7 +75,10 @@ module top(clk, reset, hsync, vsync, rgb);
     .dout(io_read_data),
     .hsync(hsync),
     .vsync(vsync),
-    .rgb(rgb)
+    .rgb(rgb),
+    .nmi(nmi),
+    .irq(irq),
+    .irq_ack(irq_ack)
   );
 
 endmodule
