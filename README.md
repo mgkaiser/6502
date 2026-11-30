@@ -171,3 +171,23 @@ line ahead; palette remains live. CPU register map and ROMs are unchanged.
 This is an experimental RTL implementation, not a verified board bitstream.
 PLL, board constraints, VGA timing adaptation, clock-domain timing checks,
 synthesis and simulation are still required.
+
+## Extended video registers (browser backend)
+
+$7FFF selects an extended register; $7FFE reads/writes its byte. No auto-increment. Base addresses are little-endian, high byte uses bits 1:0. Reset restores legacy addresses.
+
+| Index (hex) | Function |
+|---|---|
+| 00–02 | bitmap_base |
+| 03–05 | char_base |
+| 06–08 | fg_base |
+| 09–0b | bg_base |
+| 0c–0e | color2_base |
+| 0f–11 | color3_base |
+| 12–14 | glyph_base |
+| 15–16 | X scroll (11 bits) |
+| 17–18 | Y scroll (11 bits) |
+| 19 | Tile map width (0 = 256) |
+| 1A | Tile map height (0 = 256) |
+
+Bitmap wraps at 256x240; tile coordinates wrap at programmed map dimensions. Software must allocate nonoverlapping map regions. Sprite flags bit 4 flips X and bit 5 flips Y. These changes are browser RTL only; FPGA parity and execution testing remain outstanding.
