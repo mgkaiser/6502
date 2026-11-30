@@ -25,29 +25,29 @@ itself does not depend on the CPU address map.
 
 ## VRAM I/O registers
 
-The 65C02 accesses the independent 64 KB VRAM through a 16-bit address
+The 65C02 accesses the independent 256 KiB VRAM through an 18-bit address
 pointer and a byte-wide data port:
 
 | CPU address | Register | Meaning |
 |---|---|---|
 | `$7FF0` | Address L | VRAM address bits 7:0 |
 | `$7FF1` | Address M | VRAM address bits 15:8 |
-| `$7FF2` | Address H | Reserved; reads as zero, writes ignored |
+| `$7FF2` | Address H | VRAM address bits 17:16 in bits 1:0; upper six bits read zero and writes are ignored |
 | `$7FF3` | Data | Read or write VRAM at the current pointer |
 | `$7FF4` | Advance | Pointer increment after each data access |
 | `$7FF5-$7FFF` | Undefined | Reads return $FF; writes ignored |
 
-Write the low and middle address bytes before accessing the data register.
+Write the low, middle and high address bytes before accessing the data register.
 A data-port read or write accesses the byte at the current VRAM pointer and
 then advances the pointer by the advance register. An advance value of zero
 means 256 bytes. The address registers always report the current pointer,
-including the value after an automatic advance. The pointer wraps at 64 KB.
+including the value after an automatic advance. The pointer wraps at 256 KiB ($3FFFF to $00000); auto-increment carries across all three address registers.
 
 The advance register resets to 1. The address pointer resets to zero.
 
 ## Video memory layout
 
-VRAM is a separate 64 KB dual-port memory in `vram.v`. The video timing
+VRAM is a separate 256 KiB dual-port memory in `vram.v`. The video timing
 generator supplies `hpos` and `vpos`, which address the framebuffer
 directly.
 
@@ -55,9 +55,10 @@ directly.
 |---|---:|---|
 | `$0000-$EFFF` | 61,440 bytes | 256 x 240 visible pixels, 8bpp |
 | `$F000-$FCFF` | 3,328 bytes | Reserved |
-| `$FD00-$FFFF` | 768 bytes | 256-entry RGB palette |
+| `$0FD00-$0FFFF` | 768 bytes | 256-entry RGB palette |
+| `$10000-$3FFFF` | 196,608 bytes | Additional VRAM, CPU accessible |
 
-The pixel address is row-major: `{vpos[7:0], hpos[7:0]}`. Each pixel byte is
+The pixel address is row-major: `{2'b00, vpos[7:0], hpos[7:0]}`. Each pixel byte is
 an 8-bit palette index. Palette entries are three consecutive bytes in
 red/green/blue order, with 8 bits per channel:
 
