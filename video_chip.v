@@ -26,6 +26,36 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   reg [17:0] vram_address;
   reg [7:0] vram_advance;
   reg [1:0] display_mode;
+  reg [7:0] ext_index;
+  reg [7:0] ext_data [0:26];
+  integer e;
+  wire [17:0] bitmap_base = {ext_data[2][1:0],ext_data[1],ext_data[0]};
+  wire [17:0] char_base = {ext_data[5][1:0],ext_data[4],ext_data[3]};
+  wire [17:0] fg_base = {ext_data[8][1:0],ext_data[7],ext_data[6]};
+  wire [17:0] bg_base = {ext_data[11][1:0],ext_data[10],ext_data[9]};
+  wire [17:0] color2_base = {ext_data[14][1:0],ext_data[13],ext_data[12]};
+  wire [17:0] color3_base = {ext_data[17][1:0],ext_data[16],ext_data[15]};
+  wire [17:0] glyph_base = {ext_data[20][1:0],ext_data[19],ext_data[18]};
+  wire [10:0] scroll_x = {ext_data[22][2:0],ext_data[21]};
+  wire [10:0] scroll_y = {ext_data[24][2:0],ext_data[23]};
+  wire [7:0] map_width = ext_data[25], map_height = ext_data[26];
+  always @(posedge clk) begin
+    if(reset) begin
+      ext_index <= 0;
+      for(e=0;e<27;e=e+1) ext_data[e] = 0;
+      ext_data[1] = 8'h0;
+      ext_data[4] = 8'h0;
+      ext_data[7] = 8'h4;
+      ext_data[10] = 8'h8;
+      ext_data[13] = 8'hc;
+      ext_data[16] = 8'h10;
+      ext_data[19] = 8'h18;
+      ext_data[25] = 32; ext_data[26] = 30;
+    end else if(cs && we) begin
+      if(reg_addr==15) ext_index <= din;
+      if(reg_addr==14 && ext_index<27) ext_data[ext_index] = din;
+    end
+  end
   wire [17:0] vram_increment =
       (vram_advance == 8'h00) ? 18'd256 : {10'b0, vram_advance};
 
@@ -39,6 +69,8 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       (reg_addr == 4'd5) ? {6'b0, display_mode} :
       (reg_addr == 4'd6) ? {6'b0, irq_enable, nmi_enable} :
       (reg_addr == 4'd7) ? irq_line :
+      (reg_addr == 4'd15) ? ext_index :
+      (reg_addr == 4'd14 && ext_index<27) ? ext_data[ext_index] :
                                8'hFF;
 
   // I/O register writes and VRAM data accesses are performed on
@@ -119,6 +151,17 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
     .clk(clk),
     .reset(reset),
     .display_mode(display_mode),
+    .bitmap_base(bitmap_base),
+    .char_base(char_base),
+    .fg_base(fg_base),
+    .bg_base(bg_base),
+    .color2_base(color2_base),
+    .color3_base(color3_base),
+    .glyph_base(glyph_base),
+    .scroll_x(scroll_x),
+    .scroll_y(scroll_y),
+    .map_width(map_width),
+    .map_height(map_height),
     .pixel_x(hpos[7:0]),
     .pixel_y(vpos[7:0]),
     .raster_x(hpos),
