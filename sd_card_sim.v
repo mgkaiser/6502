@@ -19,6 +19,14 @@ module sd_card_sim(input cs_n,sclk,mosi,output miso);
  initial begin
   idle=1;app=0;state=0;bits=0;cmdpos=0;outbyte=8'hff;inbyte=0;
   for(i=0;i<4194304;i=i+1) storage[i]=0;
+  // FAT16 superfloppy: 8192 sectors, two 32-sector FATs, 512 root entries.
+  storage[0]=8'heb;storage[1]=8'h3c;storage[2]=8'h90;
+  storage[12]=2;storage[13]=1;storage[14]=1;storage[16]=2;
+  storage[18]=2;storage[20]=32;storage[21]=8'hf8;storage[22]=32;
+  storage[24]=32;storage[26]=64;storage[38]=8'h29;
+  storage[510]=8'h55;storage[511]=8'haa;
+  storage[512]=8'hf8;storage[513]=8'hff;storage[514]=8'hff;storage[515]=8'hff;
+  storage[16896]=8'hf8;storage[16897]=8'hff;storage[16898]=8'hff;storage[16899]=8'hff;
  end
  always @(posedge sclk or posedge cs_n) begin
   if(cs_n) begin bits=0;cmdpos=0;state=0;inbyte=0;end
@@ -50,11 +58,11 @@ module sd_card_sim(input cs_n,sclk,mosi,output miso);
      1: state=0;
      2,3: begin if(count==4) state=0;else count=count+10'd1;end
      4: begin state=5;count=0;end
-     5: begin if(count==512) begin state=6;count=0;end else count=count+10'd1;end
+     5: begin if(count==10'd512) begin state=6;count=0;end else count=count+10'd1;end
      6: begin if(count==1) state=0;else count=count+10'd1;end
      7: state=8;
      8: if(inbyte==8'hfe) begin state=9;count=0;end
-     9: begin storage[offset+count]=inbyte;if(count==511) begin state=10;count=0;end else count=count+10'd1;end
+     9: begin storage[offset+{13'b0,count}]=inbyte;if(count==511) begin state=10;count=0;end else count=count+10'd1;end
      10: begin if(count==1) state=11;else count=count+10'd1;end
      11: state=0;
      default: state=0;
@@ -70,7 +78,7 @@ module sd_card_sim(input cs_n,sclk,mosi,output miso);
    2: case(count) 0:outbyte=response;3:outbyte=1;4:outbyte=8'haa;default:outbyte=0;endcase
    3: case(count) 0:outbyte=response;1:outbyte=8'hc0;2:outbyte=8'hff;3:outbyte=8'h80;default:outbyte=0;endcase
    4: outbyte=response;
-   5: outbyte=count==0?8'hfe:storage[offset+count-1];
+   5: outbyte=count==0?8'hfe:storage[offset+{13'b0,count}-23'd1];
    6: outbyte=8'hff;
    11: outbyte=8'h05;
    default: outbyte=8'hff;
