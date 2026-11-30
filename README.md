@@ -141,11 +141,11 @@ edges and overlay all background modes. Glyphs are eight bytes, MSB first.
 Reset clears all sprite enable flags. Palette moved to $3FD00-$3FFFF.
 The default sprite demo uses four moving sprites over a fixed 2bpp tile
 background, paced by the one-shot vertical blank NMI. Build the previous
-2bpp demo with python build_rom.py tile2_demo.asm.
+2bpp demo with python build_rom.py demos/tile2_demo.asm.
 
 ## Building the ROM
 
-The default `program.asm` is the video showcase. The original sprite demo is saved as `sprite_demo.asm`. Run `python build_rom.py bitmap_demo.asm` for the bitmap demo, `python build_rom.py tile_demo.asm` for the 1bpp tile demo, `python build_rom.py tile2_demo.asm` for the 2bpp tile demo, or `python build_rom.py sprite_demo.asm` for the sprite demo.
+The default `program.asm` is the video showcase. The original sprite demo is saved as `demos/sprite_demo.asm`. Run `python build_rom.py demos/bitmap_demo.asm` for the bitmap demo, `python build_rom.py demos/tile_demo.asm` for the 1bpp tile demo, `python build_rom.py demos/tile2_demo.asm` for the 2bpp tile demo, or `python build_rom.py demos/sprite_demo.asm` for the sprite demo.
 
 Run `python build_rom.py` from the repository. This assembles `program.asm` into `rom.hex` (32 KB) and `rom_init.vh` (direct Verilog initialization). Select `6502_simulator.v` as the main file in 8bitworkshop. No browser assembler or `$readmemh` is required. Rebuild after editing assembly.
 
@@ -217,3 +217,5 @@ vvp /tmp/video_tb
 ```
 
 Current tests do not establish pixel-level rendering correctness, CPU execution of the showcase, FPGA functional parity, or 8bitworkshop WASM compatibility. Add those regressions next. See the Actions tab for actual results.
+
+The active showcase is the root-level `program.asm`. Archived demos live in `demos/`; run `python build_rom.py` to restore the active showcase after building an archived demo.
