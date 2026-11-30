@@ -1,10 +1,13 @@
+`include "spi_controller.v"
 `include "ALU.v"
 `include "cpu_65c02.v"
 `include "ram.v"
 `include "rom.v"
 `include "video_chip_fpga.v"
 
-module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb);
+module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mosi, sd_miso);
+  output sd_cs_n, sd_sclk, sd_mosi;
+  input sd_miso;
 
   input clk, fast_clk, reset;
   output hsync, vsync;
@@ -31,9 +34,15 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb);
   end
   wire [7:0] io_read_data;
 
+  wire spi_select = addr_bus == 16'h7FFB || addr_bus == 16'h7FFC;
+  wire [7:0] spi_data;
+  spi_controller spi(.clk(clk),.reset(reset),.cs(spi_select),.we(write_enable),
+    .addr(addr_bus==16'h7FFC),.din(data_bus_out),.dout(spi_data),
+    .sd_cs_n(sd_cs_n),.sd_sclk(sd_sclk),.sd_mosi(sd_mosi),.sd_miso(sd_miso));
   // IO reads take priority over RAM; ROM occupies $8000-$FFFF.
   assign data_bus_in = rom_select ? rom_data :
                        bank_select ? {5'b0,rom_bank} :
+                       spi_select ? spi_data :
                        io_select  ? io_read_data :
                                     ram_data;
 
@@ -77,7 +86,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb);
     .fast_clk(fast_clk),
     .clk(clk),
     .reset(reset),
-    .cs(io_select && !bank_select),
+    .cs(io_select && !bank_select && !spi_select),
     .reg_addr(addr_bus[3:0]),
     .we(write_enable),
     .din(data_bus_out),
