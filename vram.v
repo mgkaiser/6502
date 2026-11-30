@@ -16,12 +16,12 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
             cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re, split_line,split_mode,split_enable,collision_clear,collisions,blit_start,blit_fill,blit_src,blit_dst,blit_width,blit_height,blit_src_stride,blit_dst_stride,blit_value,blit_busy);
   input [7:0] split_line;
  input [1:0] split_mode;
- input split_enable,
+ input split_enable;
  input collision_clear;
- output reg [63:0] collisions,
+ output reg [63:0] collisions;
  input blit_start,blit_fill;
- input [17:0] blit_src,blit_dst,
- input [15:0] blit_width,blit_height,blit_src_stride,blit_dst_stride,
+ input [17:0] blit_src,blit_dst;
+ input [15:0] blit_width,blit_height,blit_src_stride,blit_dst_stride;
  input [7:0] blit_value;
  output reg blit_busy;
 
