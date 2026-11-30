@@ -1,0 +1,76 @@
+.segment "CODE"
+MGK_CLS:
+        jmp $ffd0
+MGK_COLOR:
+        jsr GETBYT
+        txa
+        pha
+        jsr COMBYTE
+        pla
+        jmp $ffd3
+MGK_LOCATE:
+        jsr GETBYT
+        cpx #32
+        bcs mgk_bad
+        txa
+        pha
+        jsr COMBYTE
+        cpx #30
+        bcs mgk_bad
+        pla
+        jmp $ffd6
+mgk_bad:
+        jmp IQERR
+; Convert numeric FAC to unsigned 18-bit VRAM address.
+mgk_addr:
+        lda FACSIGN
+        bmi mgk_bad
+        lda FAC
+        cmp #$93
+        bcs mgk_bad
+        jsr QINT
+        lda FAC_LAST
+        sta $0208
+        lda FAC_LAST-1
+        sta $0209
+        lda FAC_LAST-2
+        sta $020a
+        rts
+mgk_setaddr:
+        lda #1
+        sta $7ff4
+        lda $0208
+        sta $7ff0
+        lda $0209
+        sta $7ff1
+        lda $020a
+        sta $7ff2
+        rts
+MGK_VPOKE:
+        jsr FRMNUM
+        jsr mgk_addr
+        ; Preserve address across evaluation of nested VPEEK.
+        lda $0208
+        pha
+        lda $0209
+        pha
+        lda $020a
+        pha
+        jsr COMBYTE
+        pla
+        sta $020a
+        pla
+        sta $0209
+        pla
+        sta $0208
+        jsr mgk_setaddr
+        stx $7ff3
+        rts
+MGK_VPEEK:
+        jsr mgk_addr
+        jsr mgk_setaddr
+        lda $7ff3
+        tay
+        jmp SNGFLT
+MGK_DEMO:
+        jmp $ffd9
