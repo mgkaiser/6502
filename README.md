@@ -236,7 +236,7 @@ The standalone demo ROM starts in a 32x30 ASCII menu. Select A–K (case insensi
 
 ## Experimental BASIC firmware
 
-The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, carry set on break). The font is in bank 0 at $B800–$BBFF; boot uploads it to VRAM before selecting BASIC bank 1. Fixed ROM $D000–$D3FF is free. Program RAM begins at $0300; exclusive memory ceiling is fixed at $7F00 (31743 bytes initially free). Console state is at $0200. Storage commands are not implemented.
+The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, carry set on break). The font is in bank 0 at $B800–$BFFF; boot uploads it to VRAM before selecting BASIC bank 1. Fixed ROM $D000–$D3FF is free. Program RAM begins at $0300; exclusive memory ceiling is fixed at $7F00 (31743 bytes initially free). Console state is at $0200. Storage commands are not implemented.
 
 The BASIC firmware workflow publishes rom.hex, rom_init.vh and rom_banks_init.vh together to main after successful assembly and RTL compilation. Pull main in 8bitworkshop to boot BASIC. The basic-rom artifact remains available for manual testing. To restore the standalone demo locally, run python build_rom.py; this replaces the generated ROM files. BASIC startup has been observed in 8bitworkshop; interactive execution is not covered by CI. Local build: clone mist64/msbasic into a disposable directory (the script edits that checkout), install cc65, then run python3 build_basic.py /path/to/msbasic. Output is in basic_build/. Upstream revisions are currently not pinned.
 
@@ -255,3 +255,7 @@ See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled r
 ### ROM build identification
 
 The BASIC splash displays MGK BASIC BUILD <run number>.<attempt> for GitHub Actions builds, or a UTC YYMMDDHHMMSS timestamp for local builds. The artifact includes version.txt with the same identifier. The underlying interpreter remains Microsoft BASIC 1.0 revision 3.2.
+
+### Extended character set
+
+Bank 0 $B800–$BFFF contains 256 eight-byte glyphs. BASIC uploads all 2048 bytes to VRAM $05000–$057FF. ASCII lowercase remains at $61–$7A; $7F is the solid cursor. Upper glyphs: $80–$8F quadrant masks (TL/TR/BL/BR bits 0/1/2/3), $90–$AF edge bars (left/right/top/bottom groups of eight), $B0–$BF line junctions (up/down/left/right bits), $C0–$CF stipple patterns, $D0–$DF diagonals and lines, $E0–$EF stripes, $F0–$FF inverse junctions. Use VPOKE into the character map to display upper glyphs; BASIC text output masks bit 7. This is a custom graphics set, not PETSCII encoding. The standalone demo still uploads its original ASCII subset.
