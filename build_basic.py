@@ -20,7 +20,34 @@ def replace_once(source, old, new):
     if source.count(old) != 1:
         raise ValueError("Unexpected upstream BASIC startup source: " + old)
     return source.replace(old, new, 1)
-s = replace_once(s, "        lda     #<QT_MEMORY_SIZE\n", "        lda     #$00\n        sta     LINNUM\n        lda     #$7F\n        sta     LINNUM+1\n        jmp     L40FA\n        lda     #<QT_MEMORY_SIZE\n")
+# Replace the whole OSI question block rather than inserting instructions
+# before a short branch (which would exceed the 6502 relative offset).
+memory_prompt = """        lda     #<QT_MEMORY_SIZE
+        ldy     #>QT_MEMORY_SIZE
+        jsr     STROUT
+  .ifdef APPLE
+        jsr     INLINX
+  .else
+        jsr     NXIN
+  .endif
+        stx     TXTPTR
+        sty     TXTPTR+1
+        jsr     CHRGET
+  .ifndef AIM65
+    .ifndef SYM1
+        cmp     #$41
+        beq     PR_WRITTEN_BY
+    .endif
+  .endif
+        tay
+        bne     L40EE
+"""
+s = replace_once(s, memory_prompt, """        lda     #$00
+        sta     LINNUM
+        lda     #$7F
+        sta     LINNUM+1
+        jmp     L40FA
+""")
 s = replace_once(s, "L4106:\n", "L4106:\n        lda     #32\n        sta     Z17\n        lda     #18\n        sta     Z18\n        jmp     L4136\n")
 p.write_text(s)
 p = up / "msbasic.s"
