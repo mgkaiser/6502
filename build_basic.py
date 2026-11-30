@@ -49,6 +49,8 @@ s = replace_once(s, memory_prompt, """        lda     #$00
         jmp     L40FA
 """)
 s = replace_once(s, "L4106:\n", "L4106:\n        lda     #32\n        sta     Z17\n        lda     #18\n        sta     Z18\n        jmp     L4136\n")
+s = replace_once(s, 'OSI 6502 BASIC VERSION 1.0 REV 3.2', 'MGK 6502 BASIC V1.0 REV 3.2')
+s = replace_once(s, 'COPYRIGHT 1977 BY MICROSOFT CO.', 'COPYRIGHT 1977 MICROSOFT CO.')
 p.write_text(s)
 p = up / "msbasic.s"
 p.write_text(p.read_text()+"\n.export COLD_START\n")
