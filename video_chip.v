@@ -6,7 +6,7 @@
 // CPU-facing video peripheral; register addresses are local offsets.
 module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
   input clk, reset, cs, we;
-  input [2:0] reg_addr;
+  input [3:0] reg_addr;
   input [7:0] din;
   output [7:0] dout;
   output hsync, vsync;
@@ -22,12 +22,13 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
   wire [15:0] vram_increment =
       (vram_advance == 8'h00) ? 16'd256 : {8'h00, vram_advance};
 
+  // Undefined registers read as $FF; writes are ignored.
   assign dout =
-      (reg_addr == 3'd0) ? vram_address[7:0] :
-      (reg_addr == 3'd1) ? vram_address[15:8] :
-      (reg_addr == 3'd2) ? 8'h00 :
-      (reg_addr == 3'd3) ? vram_cpu_data :
-      (reg_addr == 3'd4) ? vram_advance :
+      (reg_addr == 4'd0) ? vram_address[7:0] :
+      (reg_addr == 4'd1) ? vram_address[15:8] :
+      (reg_addr == 4'd2) ? 8'h00 :
+      (reg_addr == 4'd3) ? vram_cpu_data :
+      (reg_addr == 4'd4) ? vram_advance :
                                8'hFF;
 
   // I/O register writes and VRAM data accesses are performed on
@@ -39,24 +40,24 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
       vram_advance <= 8'h01;
     end else if (cs && we) begin
       case (reg_addr)
-        3'd0: vram_address[7:0]  <= din;
-        3'd1: vram_address[15:8] <= din;
-        3'd2: ; // Reserved high byte; always reads as zero.
-        3'd3: vram_address      <= vram_address + vram_increment;
-        3'd4: vram_advance       <= din;
+        4'd0: vram_address[7:0]  <= din;
+        4'd1: vram_address[15:8] <= din;
+        4'd2: ; // Reserved high byte; always reads as zero.
+        4'd3: vram_address      <= vram_address + vram_increment;
+        4'd4: vram_advance       <= din;
         default: ;
       endcase
     end else if (cs && !we &&
-                 reg_addr == 3'd3) begin
+                 reg_addr == 4'd3) begin
       // A data-port read consumes one byte and advances the pointer.
       vram_address <= vram_address + vram_increment;
     end
   end
 
   wire vram_cpu_write = cs && we &&
-                        (reg_addr == 3'd3);
+                        (reg_addr == 4'd3);
   wire vram_cpu_read = cs && !we &&
-                       (reg_addr == 3'd3);
+                       (reg_addr == 4'd3);
 
   hvsync_generator hvsync_gen (
     .clk(clk),
