@@ -35,7 +35,7 @@ pointer and a byte-wide data port:
 | `$7FF2` | Address H | VRAM address bits 17:16 in bits 1:0; upper six bits read zero and writes are ignored |
 | `$7FF3` | Data | Read or write VRAM at the current pointer |
 | `$7FF4` | Advance | Pointer increment after each data access |
-| `$7FF5` | Display mode | Bit 0: 0 = bitmap, 1 = tile; upper bits read zero and writes ignored |
+| `$7FF5` | Display mode | Bits 1:0: 0 = bitmap, 1 = 1bpp tiles, 2 = 2bpp tiles, 3 = reserved (bitmap fallback); upper bits read zero and writes ignored |
 | `$7FF6-$7FFF` | Undefined | Reads return $FF; writes ignored |
 
 Write the low, middle and high address bytes before accessing the data register.
@@ -97,11 +97,28 @@ Map offset = row * 32 + column. Glyph address = $01000 + character * 8
 clear bits select background. Map padding is unused by the renderer.
 The maps and glyphs overlap bitmap memory; switching modes does not clear
 or copy VRAM. Software must initialize maps, glyphs and palette before
-displaying tiles. The default ROM demo initializes 32 custom glyphs, all three maps and the palette, then enables tile mode.
+displaying tiles. The saved 1bpp tile demo initializes 32 custom glyphs, all three maps and the palette.
+
+## 2bpp tile mode
+
+Mode 2 uses the same character map and glyph addresses as mode 1.
+Each glyph row encodes four pixels in bits 7:6, 5:4, 3:2, 1:0, left to right.
+Each pixel is doubled horizontally, retaining the 32x30 cell grid.
+
+| Pixel value | VRAM map range |
+|---|---|
+| 0 | $00800-$00BBF (background) |
+| 1 | $00400-$007BF (foreground) |
+| 2 | $00C00-$00FBF |
+| 3 | $01800-$01BBF |
+
+Each map contains 960 independent 8-bit palette indices. Glyph definitions
+remain at $01000-$017FF. The default demo initializes all five maps,
+32 glyphs and the shared palette before selecting mode 2.
 
 ## Building the ROM
 
-The default `program.asm` is the tile demo. The original scrolling rainbow demo is preserved in `bitmap_demo.asm`. Run `python build_rom.py bitmap_demo.asm` to build the bitmap demo, or `python build_rom.py` to restore the tile demo.
+The default `program.asm` is the 2bpp tile demo. Run `python build_rom.py bitmap_demo.asm` for the bitmap demo, `python build_rom.py tile_demo.asm` for the 1bpp tile demo, or `python build_rom.py` for the 2bpp demo.
 
 Run `python build_rom.py` from the repository. This assembles `program.asm` into `rom.hex` (32 KB) and `rom_init.vh` (direct Verilog initialization). Select `6502_simulator.v` as the main file in 8bitworkshop. No browser assembler or `$readmemh` is required. Rebuild after editing assembly.
 
