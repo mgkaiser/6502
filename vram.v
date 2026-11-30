@@ -13,7 +13,17 @@
  *   Reads are synchronous; writes occur on the rising clock edge.
  */
 module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb, bitmap_base, char_base, fg_base, bg_base, color2_base, color3_base, glyph_base, scroll_x, scroll_y, map_width, map_height,
-            cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re);
+            cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re, split_line,split_mode,split_enable,collision_clear,collisions,blit_start,blit_fill,blit_src,blit_dst,blit_width,blit_height,blit_src_stride,blit_dst_stride,blit_value,blit_busy);
+  input [7:0] split_line;
+ input [1:0] split_mode;
+ input split_enable,
+ input collision_clear;
+ output reg [63:0] collisions,
+ input blit_start,blit_fill;
+ input [17:0] blit_src,blit_dst,
+ input [15:0] blit_width,blit_height,blit_src_stride,blit_dst_stride,
+ input [7:0] blit_value;
+ output reg blit_busy;
 
   input clk, reset;
   input [17:0] bitmap_base;
@@ -64,13 +74,15 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
       (glyph_pair == 2'd0) ? background :
       (glyph_pair == 2'd1) ? foreground :
       (glyph_pair == 2'd2) ? color2 : color3;
+  wire [1:0] line_mode = split_enable && raster_y >= {1'b0,split_line} ? split_mode : display_mode;
   wire [7:0] pixel_index =
-      (display_mode == 2'd1) ? (glyph_bit ? foreground : background) :
-      (display_mode == 2'd2) ? multi_index : mem[pixel_addr];
+      (line_mode == 2'd1) ? (glyph_bit ? foreground : background) :
+      (line_mode == 2'd2) ? multi_index : mem[pixel_addr];
   // Ping-pong scanline overlay. Render next line while displaying this one.
   // 64 sprites * 4 clocks = 256 clocks, within the 309-clock raster.
   // Four adjacent pixels per clock; the buffer has four write ports.
   reg [7:0] sprite_pixels [0:511];
+  reg [7:0] owner [0:511];
   reg [7:0] valid_pixels [0:511];
   reg [1:0] bank_ready;
   wire [8:0] next_y = raster_y == 9'd261 ? 9'd0 : raster_y + 9'd1;
@@ -92,8 +104,9 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [7:0] sc3 = mem[desc+18'd8];
   wire active_sprite = flags[0] && next_y < 9'd240 &&
                        dy < (flags[2] ? 9'd16 : 9'd8);
+  wire bg_opaque = line_mode==1 ? glyph_bit : line_mode==2 ? glyph_pair!=0 : pixel_index!=0;
   wire [7:0] composite_index =
-      (bank_ready[raster_y[0]] && valid_pixels[{raster_y[0],pixel_x}][0])
+      (bank_ready[raster_y[0]] && valid_pixels[{raster_y[0],pixel_x}][0] && !(valid_pixels[{raster_y[0],pixel_x}][1] && bg_opaque))
       ? sprite_pixels[{raster_y[0], pixel_x}] : pixel_index;
 
   integer lane;
@@ -103,6 +116,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   reg [2:0] gx;
   reg [1:0] code;
   always @(posedge clk) begin
+    if (reset || collision_clear) collisions = 0;
     if (reset) begin
       bank_ready <= 0;
     end else if (raster_x == 0) begin
@@ -119,9 +133,14 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
         code = flags[3] ? bits[{~gx[2:1],1'b0} +: 2] :
                           {1'b0, bits[3'd7-gx]};
         if (dest < 9'd256 && (flags[1] || !offset[3]) && code != 0) begin
+          if(valid_pixels[{target_bank,dest[7:0]}][0]) begin
+            collisions[sprite_number] = 1;
+            collisions[owner[{target_bank,dest[7:0]}][5:0]] = 1;
+          end
+          owner[{target_bank,dest[7:0]}] = {2'b0,sprite_number};
           sprite_pixels[{target_bank,dest[7:0]}] =
               code == 2'd1 ? sc1 : code == 2'd2 ? sc2 : sc3;
-          valid_pixels[{target_bank,dest[7:0]}] = 8'd1;
+          valid_pixels[{target_bank,dest[7:0]}] = {6'b0,flags[6],1'b1};
         end
       end
     end
@@ -133,6 +152,26 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   assign rgb[15:8]  = mem[palette_addr + 18'd1];
   assign rgb[7:0]   = mem[palette_addr + 18'd2];
 
+  reg [17:0] bs,bd,bsrow,bdrow;
+  reg [15:0] bxcount,bycount,bw,bh,bss,bds;
+  reg bf;
+  reg [7:0] bv;
+  wire blit_step = blit_busy && !cpu_we && !cpu_re;
+  always @(posedge clk) begin
+    if(reset) blit_busy<=0;
+    else if(blit_start && !blit_busy && blit_width!=0 && blit_height!=0) begin
+      blit_busy<=1; bs<=blit_src; bd<=blit_dst; bsrow<=blit_src; bdrow<=blit_dst;
+      bxcount<=0;bycount<=0;bw<=blit_width;bh<=blit_height;
+      bss<=blit_src_stride;bds<=blit_dst_stride;bf<=blit_fill;bv<=blit_value;
+    end else if(blit_step) begin
+      if(bxcount==bw-1) begin
+        bxcount<=0;bycount<=bycount+1;
+        bsrow<=bsrow+{2'b0,bss};bdrow<=bdrow+{2'b0,bds};
+        bs<=bsrow+{2'b0,bss};bd<=bdrow+{2'b0,bds};
+        if(bycount==bh-1) blit_busy<=0;
+      end else begin bxcount<=bxcount+1;bs<=bs+1;bd<=bd+1;end
+    end
+  end
   // Synchronous CPU access port. The display port remains independent.
   integer r;
   always @(posedge clk) begin
@@ -141,6 +180,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
         mem[18'h3F905 + r*16] = 0;
     end else if (cpu_we)
       mem[cpu_addr] <= cpu_din;
+    else if(blit_step) mem[bd] <= bf ? bv : mem[bs];
     if (cpu_re)
       cpu_dout <= mem[cpu_addr];
   end
