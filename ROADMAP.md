@@ -98,3 +98,5 @@ Browser RTL now includes programmable video bases, map dimensions, scrolling and
 Browser RTL additionally implements split mode, sprite collision/IRQ, background priority and rectangular blitter. FPGA parity and demo/testing remain pending.
 
 Browser keyboard FIFO and polling showcase implemented; FPGA keyboard input remains pending.
+
+ROM banking implemented in both tops: $7FFD, seven switchable banks plus fixed upper ROM (128 KiB total). BIOS bank-call ABI remains future work.
