@@ -117,6 +117,10 @@ rdkey:
  ply
  plx
  lda $7ff8
+ cmp #27
+ bne @notescape
+ lda #3
+@notescape:
  cmp #8
  bne @case
  lda #$5f
@@ -127,7 +131,23 @@ rdkey:
  bcs @done
  and #$df
 @done: rts
+; Carry set requests BREAK. Ordinary keys discarded during execution.
 stopcheck:
+ pha
+@poll:
+ lda $7ff9
+ beq @none
+ lda $7ff8
+ cmp #3
+ beq @break
+ cmp #27
+ bne @poll
+@break:
+ pla
+ sec
+ rts
+@none:
+ pla
  clc
  rts
 ; preserve A X Y and flags
