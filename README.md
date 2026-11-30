@@ -7,11 +7,10 @@ The 65C02 program address space is split between RAM, I/O, and ROM:
 | CPU address range | Size | Device | Access |
 |---|---:|---|---|
 | `$0000-$7FEF` | 32,752 bytes | Program RAM | Read/write |
-| `$7FF0-$7FF4` | 5 bytes | VRAM I/O registers | Read/write |
-| `$7FF5-$7FFF` | 11 bytes | Program RAM | Read/write |
+| `$7FF0-$7FFF` | 16 bytes | Video I/O registers | Read/write |
 | `$8000-$FFFF` | 32 KB | Program ROM | Read-only |
 
-The five I/O registers overlay the corresponding locations in the RAM
+The sixteen I/O registers overlay the corresponding locations in the RAM
 address window; accesses to those addresses go to the I/O registers instead
 of the underlying RAM.
 
@@ -19,9 +18,9 @@ of the underlying RAM.
 
 `video_chip.v` encapsulates the video timing generator, VRAM and palette lookup,
 CPU register interface, address pointer and auto-increment logic, and ABGR output.
-Its bus interface is `cs` (active high), `reg_addr[2:0]` (local register offset),
+Its bus interface is `cs` (active high), `reg_addr[3:0]` (local register offset),
 `we` (high for write, low for read), `din[7:0]` and `dout[7:0]`, plus clock and reset.
-The top-level module decodes `$7FF0-$7FF4` and selects the chip; the video chip
+The top-level module decodes `$7FF0-$7FFF` and selects the chip; the video chip
 itself does not depend on the CPU address map.
 
 ## VRAM I/O registers
@@ -36,6 +35,7 @@ pointer and a byte-wide data port:
 | `$7FF2` | Address H | Reserved; reads as zero, writes ignored |
 | `$7FF3` | Data | Read or write VRAM at the current pointer |
 | `$7FF4` | Advance | Pointer increment after each data access |
+| `$7FF5-$7FFF` | Undefined | Reads return $FF; writes ignored |
 
 Write the low and middle address bytes before accessing the data register.
 A data-port read or write accesses the byte at the current VRAM pointer and
