@@ -1,0 +1,26 @@
+name: BASIC firmware
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'firmware/**'
+      - 'build_basic.py'
+      - '.github/workflows/basic.yml'
+      - 'program.asm'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cc65 iverilog
+      - run: git clone --depth 1 https://github.com/mist64/msbasic.git /tmp/msbasic
+      - run: python3 build_basic.py /tmp/msbasic
+      - uses: actions/upload-artifact@v4
+        with:
+          name: basic-rom
+          path: basic_build/
+      - run: |
+          cp basic_build/rom_init.vh basic_build/rom_banks_init.vh .
+          iverilog -g2012 -I. -s top -o /tmp/basic 6502_simulator.v
