@@ -56,7 +56,9 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       if(reg_addr==14 && ext_index<58) ext_data[ext_index] = din;
     end
   end
-  wire [63:0] collisions;
+  wire [7:0] collisions;
+  wire collision_any;
+  wire [2:0] collision_select = ext_index[2:0] - 3'd5;
   wire blit_busy;
   wire collision_clear = cs && we && reg_addr==14 && ext_index==8'h25 && din[0];
   wire blit_start = cs && we && reg_addr==14 && ext_index==8'h26 && din[0];
@@ -74,7 +76,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       (reg_addr == 4'd6) ? {6'b0, irq_enable, nmi_enable} :
       (reg_addr == 4'd7) ? irq_line :
       (reg_addr == 4'd15) ? ext_index :
-      (reg_addr == 4'd14 && ext_index>=8'h1D && ext_index<=8'h24) ? (collisions >> ((ext_index-8'h1D)*8)) :
+      (reg_addr == 4'd14 && ext_index>=8'h1D && ext_index<=8'h24) ? collisions :
       (reg_addr == 4'd14 && ext_index==8'h26) ? {7'b0,blit_busy} :
       (reg_addr == 4'd14 && ext_index<58) ? ext_data[ext_index] :
                                8'hFF;
@@ -118,7 +120,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       previous_vpos <= vpos;
       nmi <= 0;
       if (irq_ack) irq <= 0;
-      if(ext_data[37][1] && |collisions && !irq_ack) irq <= 1;
+      if(ext_data[37][1] && collision_any && !irq_ack) irq <= 1;
       if (cs && we && reg_addr == 4'd6) begin
         nmi_enable <= din[0];
         irq_enable <= din[1];
@@ -170,7 +172,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
     .map_width(map_width),
     .map_height(map_height),
     .split_line(ext_data[27]), .split_mode(ext_data[28][1:0]), .split_enable(ext_data[28][7]),
-    .collision_clear(collision_clear), .collisions(collisions),
+    .collision_clear(collision_clear), .collisions(collisions), .collision_select(collision_select), .collision_any(collision_any),
     .blit_start(blit_start), .blit_fill(din[1]), .blit_busy(blit_busy),
     .blit_src({ext_data[41][1:0],ext_data[40],ext_data[39]}),
     .blit_dst({ext_data[44][1:0],ext_data[43],ext_data[42]}),
