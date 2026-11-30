@@ -8,7 +8,8 @@ The 65C02 program address space is split between RAM, I/O, and ROM:
 |---|---:|---|---|
 | `$0000-$7FEF` | 32,752 bytes | Program RAM | Read/write |
 | `$7FF0-$7FFF` | 16 bytes | Video I/O registers | Read/write |
-| `$8000-$FFFF` | 32 KB | Program ROM | Read-only |
+| `$8000-$BFFF` | 16 KiB | Switchable ROM | Read-only |
+| `$C000-$FFFF` | 16 KiB | Fixed ROM | Read-only |
 
 The sixteen I/O registers overlay the corresponding locations in the RAM
 address window; accesses to those addresses go to the I/O registers instead
@@ -38,7 +39,8 @@ pointer and a byte-wide data port:
 | `$7FF5` | Display mode | Bits 1:0: 0 = bitmap, 1 = 1bpp tiles, 2 = 2bpp tiles, 3 = reserved (bitmap fallback); upper bits read zero and writes ignored |
 | `$7FF6` | Interrupt enable | Bit 0 NMI, bit 1 IRQ; each clears on trigger |
 | `$7FF7` | IRQ scanline | 0–239; 240–255 never match |
-| `$7FFB-$7FFD` | Undefined | Reads return $FF; writes ignored |
+| `$7FFB-$7FFC` | Undefined | Reads return $FF; writes ignored |
+| `$7FFD` | ROM bank | Read/write bits 2:0; reset 0 |
 
 Write the low, middle and high address bytes before accessing the data register.
 A data-port read or write accesses the byte at the current VRAM pointer and
@@ -227,3 +229,7 @@ The top module exposes 8bitworkshop keycode[7:0] and keystrobe. A 16-byte FIFO b
 ## Interactive menu
 
 The default ROM starts in a 32x30 ASCII menu. Select A–K (case insensitive) for the eleven video demonstrations; any key returns to the menu. ASCII font: 128 eight-byte glyphs at CPU ROM $D000, uploaded to VRAM $05000. Menu maps use $04000/$04400/$04800, separate from demo maps. The menu reserves palette indices 254 and 255 temporarily. Keyboard input is polled, not interrupt-driven.
+
+## ROM banking
+
+128 KiB physical ROM: seven selectable 16 KiB banks (0–6) and one fixed 16 KiB region at $C000–$FFFF. Bank 7 reads $EA in the switchable window. $7FFD selects and reads back the bank, reset selects 0. The existing 32 KiB image remains bank 0 plus fixed ROM, so the demo and vectors are unchanged. Optional raw binaries rom_banks/bank1.bin through bank6.bin are linked at $8000 and padded with $EA by build_rom.py; generated rom_banks_init.vh initializes the extra banks. Switch banks only from RAM or fixed ROM; interrupt handlers and their dependencies must be fixed or preserve/restore the bank. Both tops support banking. Future SPI register allocation must avoid $7FFD.
