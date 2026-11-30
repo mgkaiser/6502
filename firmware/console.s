@@ -1,0 +1,197 @@
+.setcpu "65C02"
+.segment "CODE"
+.export boot, rdkey, cout, stopcheck
+col=$0200
+row=$0201
+ch=$0202
+page=$0203
+boot:
+ sei
+ cld
+ ldx #$ff
+ txs
+ stz $7ffd
+ stz $7ff6
+ lda #1
+ sta $7ff4
+ sta $7ff5
+ stz col
+ stz row
+ ; map bases and font
+ ldx #0
+@ext:
+ lda indices,x
+ sta $7fff
+ lda values,x
+ sta $7ffe
+ inx
+ cpx #12
+ bne @ext
+ stz $7ff0
+ lda #$50
+ sta $7ff1
+ stz $7ff2
+ ldx #0
+@font:
+ lda $d000,x
+ sta $7ff3
+ inx
+ bne @font
+ ldx #0
+@f1: lda $d100,x
+ sta $7ff3
+ inx
+ bne @f1
+@f2: lda $d200,x
+ sta $7ff3
+ inx
+ bne @f2
+@f3: lda $d300,x
+ sta $7ff3
+ inx
+ bne @f3
+ lda #$fa
+ sta $7ff0
+ lda #$ff
+ sta $7ff1
+ lda #3
+ sta $7ff2
+ stz $7ff3
+ stz $7ff3
+ stz $7ff3
+ lda #$ff
+ sta $7ff3
+ sta $7ff3
+ sta $7ff3
+ stz $7ff2
+ stz $7ff0
+ lda #$44
+ sta $7ff1
+ lda #$ff
+ jsr fill
+ lda #$fe
+ jsr fill
+ lda #$40
+ sta $7ff1
+ lda #$20
+ jsr fill
+ lda #2
+ sta $7ffa
+ lda #1
+ sta $7ffd
+ jmp $8000
+indices: .byte 3,4,5,6,7,8,9,10,11,18,19,20
+values: .byte 0,$40,0,0,$44,0,0,$48,0,0,$50,0
+fill:
+ ldy #4
+ ldx #0
+@loop: sta $7ff3
+ inx
+ bne @loop
+ dey
+ bne @loop
+ rts
+rdkey:
+ lda $7ff9
+ beq rdkey
+ lda $7ff8
+ cmp #8
+ bne @case
+ lda #$5f
+@case:
+ cmp #'a'
+ bcc @done
+ cmp #'z'+1
+ bcs @done
+ and #$df
+@done: rts
+stopcheck:
+ clc
+ rts
+; preserve A X Y and flags
+cout:
+ php
+ pha
+ phx
+ phy
+ cmp #13
+ beq newline
+ cmp #10
+ beq done
+ cmp #$5f
+ beq back
+ cmp #32
+ bcc done
+ sta ch
+ jsr position
+ lda ch
+ sta $7ff3
+ inc col
+ lda col
+ cmp #32
+ bcc done
+newline:
+ stz col
+ inc row
+ lda row
+ cmp #30
+ bcc done
+ dec row
+ ; copy rows 1..29 upward using rectangular blitter
+ ldx #0
+@setup:
+ lda blitvals,x
+ sta $7fff
+ inx
+ lda blitvals,x
+ sta $7ffe
+ inx
+ cpx #26
+ bne @setup
+ lda #$26
+ sta $7fff
+ lda #1
+ sta $7ffe
+@busy:
+ lda $7ffe
+ and #1
+ bne @busy
+ jsr position
+ ldx #32
+ lda #32
+@clear: sta $7ff3
+ dex
+ bne @clear
+ bra done
+back:
+ lda col
+ beq done
+ dec col
+ jsr position
+ lda #32
+ sta $7ff3
+done:
+ ply
+ plx
+ pla
+ plp
+ rts
+position:
+ lda row
+ lsr
+ lsr
+ lsr
+ clc
+ adc #$40
+ sta $7ff1
+ lda row
+ asl
+ asl
+ asl
+ asl
+ asl
+ ora col
+ sta $7ff0
+ stz $7ff2
+ rts
+blitvals: .byte $27,32,$28,$40,$29,0,$2a,0,$2b,$40,$2c,0,$2d,32,$2e,0,$2f,29,$30,0,$31,32,$32,0,$33,32,$34,0
