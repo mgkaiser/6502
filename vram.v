@@ -65,7 +65,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, rgb,
     desc = 0; ptr = 0; sx = 0; sy = 0; flags = 0;
     bits = 0; dx = 0; dy = 0; gx = 0; gy = 0; code = 0;
     for (s = 63; s >= 0; s = s - 1) begin
-      desc = 18'h0FF00 + {8'b0, s[5:0], 4'b0};
+      desc = 18'h3F900 + {8'b0, s[5:0], 4'b0};
       sx = mem[desc];
       sy = mem[desc + 18'd1];
       flags = mem[desc + 18'd5];
@@ -98,7 +98,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, rgb,
   always @(posedge clk) begin
     if (reset) begin
       for (r = 0; r < 64; r = r + 1)
-        mem[18'h0FF05 + r*16] <= 0;
+        mem[18'h3F905 + r*16] <= 0;
     end else if (cpu_we)
       mem[cpu_addr] <= cpu_din;
     if (cpu_re)
