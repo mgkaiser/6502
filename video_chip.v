@@ -17,16 +17,16 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
   wire [7:0] vram_cpu_data;
 
   // VRAM address pointer and byte-advance register.
-  reg [15:0] vram_address;
+  reg [17:0] vram_address;
   reg [7:0] vram_advance;
-  wire [15:0] vram_increment =
-      (vram_advance == 8'h00) ? 16'd256 : {8'h00, vram_advance};
+  wire [17:0] vram_increment =
+      (vram_advance == 8'h00) ? 18'd256 : {10'b0, vram_advance};
 
   // Undefined registers read as $FF; writes are ignored.
   assign dout =
       (reg_addr == 4'd0) ? vram_address[7:0] :
       (reg_addr == 4'd1) ? vram_address[15:8] :
-      (reg_addr == 4'd2) ? 8'h00 :
+      (reg_addr == 4'd2) ? {6'b0, vram_address[17:16]} :
       (reg_addr == 4'd3) ? vram_cpu_data :
       (reg_addr == 4'd4) ? vram_advance :
                                8'hFF;
@@ -36,13 +36,13 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb);
   // falling edge by the 65C02 core.
   always @(posedge clk or posedge reset) begin
     if (reset) begin
-      vram_address <= 16'h0000;
+      vram_address <= 18'h00000;
       vram_advance <= 8'h01;
     end else if (cs && we) begin
       case (reg_addr)
         4'd0: vram_address[7:0]  <= din;
         4'd1: vram_address[15:8] <= din;
-        4'd2: ; // Reserved high byte; always reads as zero.
+        4'd2: vram_address[17:16] <= din[1:0]; // Upper six bits ignored.
         4'd3: vram_address      <= vram_address + vram_increment;
         4'd4: vram_advance       <= din;
         default: ;
