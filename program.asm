@@ -126,306 +126,647 @@ color3_cell:
         dec $02
         bne color3_page
 
-        ; Sprite patterns at $20000, outside tile memory.
-        lda #$02
-        sta $7FF2
         lda #$00
-        sta $7FF0
-        sta $7FF1
+        sta $7ff0
+        lda #$00
+        sta $7ff1
+        lda #$01
+        sta $7ff2
+        lda #$f0
+        sta $2
+bitmap_a_row:
         ldx #$00
-sprite_glyph_loop:
-        lda sprite_glyphs,x
-        sta $7FF3
+bitmap_a_pixel:
+        lda $02
+        sta $7ff3
         inx
-        cpx #$10
-        bne sprite_glyph_loop
-        lda #$03
-        sta $7FF2
-        lda #$f9
-        sta $7FF1
+        bne bitmap_a_pixel
+        dec $02
+        bne bitmap_a_row
         lda #$00
-        sta $7FF0
-        lda #$14
-        sta $7FF3
-        lda #$18
-        sta $7FF3
+        sta $7ff0
         lda #$00
-        sta $7FF3
-        lda #$00
-        sta $7FF3
+        sta $7ff1
         lda #$02
-        sta $7FF3
-        lda #$01
-        sta $7FF3
-        lda #$0f
-        sta $7FF3
-        lda #$50
-        sta $7FF3
-        lda #$a0
-        sta $7FF3
-        lda #$14
-        sta $10
-        lda #$01
-        sta $12
-        lda #$18
-        sta $11
-        lda #$01
-        sta $13
-        lda #$03
-        sta $7FF2
-        lda #$f9
-        sta $7FF1
-        lda #$10
-        sta $7FF0
-        lda #$64
-        sta $7FF3
-        lda #$40
-        sta $7FF3
-        lda #$08
-        sta $7FF3
+        sta $7ff2
+        lda #$f0
+        sta $2
+bitmap_b_row:
+        ldx #$00
+bitmap_b_pixel:
+        lda fg_table,x
+        sta $7ff3
+        inx
+        bne bitmap_b_pixel
+        dec $02
+        bne bitmap_b_row
         lda #$00
-        sta $7FF3
+        sta $7ff0
+        lda #$00
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$80
+        sta $7ff3
+        lda #$c0
+        sta $7ff3
+        lda #$e0
+        sta $7ff3
+        lda #$f0
+        sta $7ff3
+        lda #$f8
+        sta $7ff3
+        lda #$fc
+        sta $7ff3
+        lda #$fe
+        sta $7ff3
+        lda #$ff
+        sta $7ff3
+        lda #$1b
+        sta $7ff3
+        lda #$6c
+        sta $7ff3
+        lda #$b1
+        sta $7ff3
+        lda #$c6
+        sta $7ff3
+        lda #$1b
+        sta $7ff3
+        lda #$6c
+        sta $7ff3
+        lda #$b1
+        sta $7ff3
+        lda #$c6
+        sta $7ff3
+showcase:
         lda #$02
-        sta $7FF3
-        lda #$09
-        sta $7FF3
-        lda #$14
-        sta $7FF3
-        lda #$64
-        sta $7FF3
-        lda #$b4
-        sta $7FF3
-        lda #$64
-        sta $14
+        sta $7fff
         lda #$01
-        sta $16
-        lda #$40
-        sta $15
-        lda #$01
-        sta $17
-        lda #$03
-        sta $7FF2
-        lda #$f9
-        sta $7FF1
-        lda #$20
-        sta $7FF0
-        lda #$b4
-        sta $7FF3
-        lda #$82
-        sta $7FF3
+        sta $7ffe
+        lda #$15
+        sta $7fff
         lda #$00
-        sta $7FF3
+        sta $7ffe
+        lda #$17
+        sta $7fff
         lda #$00
-        sta $7FF3
-        lda #$02
-        sta $7FF3
-        lda #$07
-        sta $7FF3
-        lda #$c8
-        sta $7FF3
-        lda #$28
-        sta $7FF3
-        lda #$5a
-        sta $7FF3
-        lda #$b4
-        sta $18
-        lda #$01
-        sta $1a
-        lda #$82
-        sta $19
-        lda #$01
-        sta $1b
-        lda #$03
-        sta $7FF2
-        lda #$f9
-        sta $7FF1
-        lda #$30
-        sta $7FF0
+        sta $7ffe
+        lda #$1c
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$00
+        sta $7ff5
+        lda #$0a
+        sta $20
+bitmap_second:
         lda #$3c
-        sta $7FF3
-        lda #$be
-        sta $7FF3
-        lda #$08
-        sta $7FF3
-        lda #$00
-        sta $7FF3
+        sta $21
+bitmap_frame:
+        lda #$01
+        sta $7ff6
+bitmap_wait:
+        lda $7ff6
+        bne bitmap_wait
+        dec $21
+        bne bitmap_frame
+        dec $20
+        bne bitmap_second
+        lda #$01
+        sta $7ff5
+        lda #$0a
+        sta $20
+mono_second:
+        lda #$3c
+        sta $21
+mono_frame:
+        lda #$01
+        sta $7ff6
+mono_wait:
+        lda $7ff6
+        bne mono_wait
+        dec $21
+        bne mono_frame
+        dec $20
+        bne mono_second
         lda #$02
-        sta $7FF3
-        lda #$0f
-        sta $7FF3
-        lda #$28
-        sta $7FF3
+        sta $7ff5
+        lda #$0a
+        sta $20
+multi_second:
+        lda #$3c
+        sta $21
+multi_frame:
+        lda #$01
+        sta $7ff6
+multi_wait:
+        lda $7ff6
+        bne multi_wait
+        dec $21
+        bne multi_frame
+        dec $20
+        bne multi_second
+        lda #$15
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$17
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$00
+        sta $22
+        lda #$0a
+        sta $20
+scroll_second:
+        lda #$3c
+        sta $21
+scroll_frame:
+        lda #$01
+        sta $7ff6
+scroll_wait:
+        lda $7ff6
+        bne scroll_wait
+        inc $22
+        lda #$15
+        sta $7fff
+        lda $22
+        sta $7ffe
+        lda #$17
+        sta $7fff
+        lda $22
+        sta $7ffe
+        dec $21
+        bne scroll_frame
+        dec $20
+        bne scroll_second
+        lda #$15
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$17
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$00
+        sta $7ff5
+        lda #$01
+        sta $22
+        lda #$0a
+        sta $20
+flip_second:
+        lda #$3c
+        sta $21
+flip_frame:
+        lda #$01
+        sta $7ff6
+flip_wait:
+        lda $7ff6
+        bne flip_wait
+        lda #$02
+        sta $7fff
+        lda $22
+        sta $7ffe
+        cmp #$01
+        bne flip_to_one
+        lda #$02
+        jmp flip_save
+flip_to_one:
+        lda #$01
+flip_save:
+        sta $22
+        dec $21
+        bne flip_frame
+        dec $20
+        bne flip_second
+        lda #$02
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$02
+        sta $7ff5
+        lda #$1b
+        sta $7fff
         lda #$78
-        sta $7FF3
-        lda #$dc
-        sta $7FF3
+        sta $7ffe
+        lda #$1c
+        sta $7fff
+        lda #$80
+        sta $7ffe
+        lda #$0a
+        sta $20
+split_second:
         lda #$3c
-        sta $1c
+        sta $21
+split_frame:
         lda #$01
-        sta $1e
-        lda #$be
-        sta $1d
-        lda #$01
-        sta $1f
-animate:
-        lda #$01
-        sta $7FF6
-wait_frame:
-        lda $7FF6
-        bne wait_frame
-        lda $10
-        clc
-        adc $12
-        sta $10
-        cmp #$f8
-        bne s0_0_low
-        lda #$FF
-        sta $12
-s0_0_low:
-        lda $10
-        bne s0_0_done
-        lda #$01
-        sta $12
-s0_0_done:
-        lda $11
-        clc
-        adc $13
-        sta $11
-        cmp #$e8
-        bne s0_1_low
-        lda #$FF
-        sta $13
-s0_1_low:
-        lda $11
-        bne s0_1_done
-        lda #$01
-        sta $13
-s0_1_done:
-        lda #$03
-        sta $7FF2
-        lda #$f9
-        sta $7FF1
+        sta $7ff6
+split_wait:
+        lda $7ff6
+        bne split_wait
+        dec $21
+        bne split_frame
+        dec $20
+        bne split_second
+        lda #$1c
+        sta $7fff
         lda #$00
-        sta $7FF0
-        lda $10
-        sta $7FF3
-        lda $11
-        sta $7FF3
-        lda $14
-        clc
-        adc $16
-        sta $14
-        cmp #$f8
-        bne s1_0_low
-        lda #$FF
-        sta $16
-s1_0_low:
-        lda $14
-        bne s1_0_done
-        lda #$01
-        sta $16
-s1_0_done:
-        lda $15
-        clc
-        adc $17
-        sta $15
-        cmp #$e8
-        bne s1_1_low
-        lda #$FF
-        sta $17
-s1_1_low:
-        lda $15
-        bne s1_1_done
-        lda #$01
-        sta $17
-s1_1_done:
-        lda #$03
-        sta $7FF2
+        sta $7ffe
+        lda #$00
+        sta $7ff0
         lda #$f9
-        sta $7FF1
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$28
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$00
+        sta $7ff3
+        lda #$00
+        sta $7ff3
+        lda #$03
+        sta $7ff3
+        lda #$07
+        sta $7ff3
+        lda #$14
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$b4
+        sta $7ff3
         lda #$10
-        sta $7FF0
-        lda $14
-        sta $7FF3
-        lda $15
-        sta $7FF3
-        lda $18
-        clc
-        adc $1a
-        sta $18
-        cmp #$f0
-        bne s2_0_low
-        lda #$FF
-        sta $1a
-s2_0_low:
-        lda $18
-        bne s2_0_done
-        lda #$01
-        sta $1a
-s2_0_done:
-        lda $19
-        clc
-        adc $1b
-        sta $19
-        cmp #$e0
-        bne s2_1_low
-        lda #$FF
-        sta $1b
-s2_1_low:
-        lda $19
-        bne s2_1_done
-        lda #$01
-        sta $1b
-s2_1_done:
-        lda #$03
-        sta $7FF2
+        sta $7ff0
         lda #$f9
-        sta $7FF1
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$58
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$08
+        sta $7ff3
+        lda #$00
+        sta $7ff3
+        lda #$03
+        sta $7ff3
+        lda #$17
+        sta $7ff3
+        lda #$46
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$b4
+        sta $7ff3
         lda #$20
-        sta $7FF0
-        lda $18
-        sta $7FF3
-        lda $19
-        sta $7FF3
-        lda $1c
-        clc
-        adc $1e
-        sta $1c
-        cmp #$f0
-        bne s3_0_low
-        lda #$FF
-        sta $1e
-s3_0_low:
-        lda $1c
-        bne s3_0_done
-        lda #$01
-        sta $1e
-s3_0_done:
-        lda $1d
-        clc
-        adc $1f
-        sta $1d
-        cmp #$e0
-        bne s3_1_low
-        lda #$FF
-        sta $1f
-s3_1_low:
-        lda $1d
-        bne s3_1_done
-        lda #$01
-        sta $1f
-s3_1_done:
-        lda #$03
-        sta $7FF2
+        sta $7ff0
         lda #$f9
-        sta $7FF1
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$88
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$00
+        sta $7ff3
+        lda #$00
+        sta $7ff3
+        lda #$03
+        sta $7ff3
+        lda #$27
+        sta $7ff3
+        lda #$78
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$b4
+        sta $7ff3
         lda #$30
-        sta $7FF0
-        lda $1c
-        sta $7FF3
-        lda $1d
-        sta $7FF3
-        jmp animate
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$b8
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$08
+        sta $7ff3
+        lda #$00
+        sta $7ff3
+        lda #$03
+        sta $7ff3
+        lda #$3f
+        sta $7ff3
+        lda #$aa
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$b4
+        sta $7ff3
+        lda #$0a
+        sta $20
+sprites_second:
+        lda #$3c
+        sta $21
+sprites_frame:
+        lda #$01
+        sta $7ff6
+sprites_wait:
+        lda $7ff6
+        bne sprites_wait
+        dec $21
+        bne sprites_frame
+        dec $20
+        bne sprites_second
+        lda #$00
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$64
+        sta $7ff3
+        lda #$64
+        sta $7ff3
+        lda #$10
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$68
+        sta $7ff3
+        lda #$68
+        sta $7ff3
+        lda #$25
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$0a
+        sta $20
+collision_second:
+        lda #$3c
+        sta $21
+collision_frame:
+        lda #$01
+        sta $7ff6
+collision_wait:
+        lda $7ff6
+        bne collision_wait
+        lda #$1d
+        sta $7fff
+        lda $7ffe
+        cmp #$03
+        bne collision_bad
+        lda #$55
+        jmp collision_color
+collision_bad:
+        lda #$00
+collision_color:
+        sta $23
+        lda #$06
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda $23
+        sta $7ff3
+        dec $21
+        bne collision_frame
+        dec $20
+        bne collision_second
+        lda #$05
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$47
+        sta $7ff3
+        lda #$0a
+        sta $20
+priority_second:
+        lda #$3c
+        sta $21
+priority_frame:
+        lda #$01
+        sta $7ff6
+priority_wait:
+        lda $7ff6
+        bne priority_wait
+        dec $21
+        bne priority_frame
+        dec $20
+        bne priority_second
+        lda #$05
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$00
+        sta $7ff3
+        lda #$15
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$00
+        sta $7ff3
+        lda #$25
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$00
+        sta $7ff3
+        lda #$35
+        sta $7ff0
+        lda #$f9
+        sta $7ff1
+        lda #$03
+        sta $7ff2
+        lda #$00
+        sta $7ff3
+        lda #$00
+        sta $7ff5
+        lda #$02
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$27
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$28
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$29
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$2a
+        sta $7fff
+        lda #$20
+        sta $7ffe
+        lda #$2b
+        sta $7fff
+        lda #$40
+        sta $7ffe
+        lda #$2c
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$2d
+        sta $7fff
+        lda #$40
+        sta $7ffe
+        lda #$2e
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$2f
+        sta $7fff
+        lda #$40
+        sta $7ffe
+        lda #$30
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$31
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$32
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$33
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$34
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$35
+        sta $7fff
+        lda #$a0
+        sta $7ffe
+        lda #$26
+        sta $7fff
+        lda #$03
+        sta $7ffe
+fill_busy:
+        lda $7ffe
+        bne fill_busy
+        lda #$0a
+        sta $20
+fill_second:
+        lda #$3c
+        sta $21
+fill_frame:
+        lda #$01
+        sta $7ff6
+fill_wait:
+        lda $7ff6
+        bne fill_wait
+        dec $21
+        bne fill_frame
+        dec $20
+        bne fill_second
+        lda #$27
+        sta $7fff
+        lda #$20
+        sta $7ffe
+        lda #$28
+        sta $7fff
+        lda #$40
+        sta $7ffe
+        lda #$29
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$2a
+        sta $7fff
+        lda #$a0
+        sta $7ffe
+        lda #$2b
+        sta $7fff
+        lda #$80
+        sta $7ffe
+        lda #$2c
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$2d
+        sta $7fff
+        lda #$40
+        sta $7ffe
+        lda #$2e
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$2f
+        sta $7fff
+        lda #$40
+        sta $7ffe
+        lda #$30
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$31
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$32
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$33
+        sta $7fff
+        lda #$00
+        sta $7ffe
+        lda #$34
+        sta $7fff
+        lda #$01
+        sta $7ffe
+        lda #$35
+        sta $7fff
+        lda #$a0
+        sta $7ffe
+        lda #$26
+        sta $7fff
+        lda #$01
+        sta $7ffe
+copy_busy:
+        lda $7ffe
+        bne copy_busy
+        lda #$0a
+        sta $20
+copy_second:
+        lda #$3c
+        sta $21
+copy_frame:
+        lda #$01
+        sta $7ff6
+copy_wait:
+        lda $7ff6
+        bne copy_wait
+        dec $21
+        bne copy_frame
+        dec $20
+        bne copy_second
+        jmp showcase
 .org $9000
 red_table:
         .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
