@@ -21,6 +21,8 @@ jmp fat_alloc
 jmp fat_dir_open
 jmp fat_dir_next
 jmp fat_find
+jmp capacity
+jmp format_card
 ; A=outgoing byte, returns incoming byte; X/Y preserved.
 transfer:
  sta SPI
@@ -243,3 +245,148 @@ write_sector:
  jmp success
 
 .include "fat16.inc"
+
+; CSD v2 capacity, 32-bit sector count at $7C50 (zero on overflow).
+CAP=$7c50
+capacity:
+ jsr zeroarg
+ lda #1
+ sta CRC
+ lda #9
+ jsr command
+ jne fail
+ ldx #0
+ ldy #0
+@poll:
+ jsr dummy
+ cmp #$fe
+ beq @read
+ cmp #$ff
+ jne fail
+ dex
+ bne @poll
+ dey
+ bne @poll
+ jmp fail
+@read:
+ ldx #0
+@csd:
+ jsr dummy
+ sta BUF,x
+ inx
+ cpx #16
+ bne @csd
+ jsr dummy
+ jsr dummy
+ lda BUF
+ and #$c0
+ cmp #$40
+ jne fail
+ lda BUF+9
+ sta CAP
+ lda BUF+8
+ sta CAP+1
+ lda BUF+7
+ and #$3f
+ sta CAP+2
+ stz CAP+3
+ inc CAP
+ bne @shift
+ inc CAP+1
+ bne @shift
+ inc CAP+2
+@shift:
+ ldx #10
+@bit:
+ asl CAP
+ rol CAP+1
+ rol CAP+2
+ rol CAP+3
+ jcs fail
+ dex
+ bne @bit
+ jmp success
+; Initial formatter accepts only the supported 8192-sector geometry.
+; Refuse all other capacities before writing anything.
+format_card:
+ stz MOUNTED
+ jsr init
+ jcs fat_return
+ jsr capacity
+ jcs fat_return
+ lda CAP
+ ora CAP+2
+ ora CAP+3
+ jne fat_invalid
+ lda CAP+1
+ cmp #32
+ jne fat_invalid
+ jsr clear_buffer
+ ldx #0
+@bpb:
+ lda format_bpb,x
+ sta BUF,x
+ inx
+ cpx #62
+ bne @bpb
+ lda #$55
+ sta BUF+510
+ lda #$aa
+ sta BUF+511
+ stz LBA
+ stz LBA+1
+ stz LBA+2
+ stz LBA+3
+ jsr write_sector
+ jcs fat_return
+ jsr clear_buffer
+ lda #1
+ sta LBA
+@sector:
+ lda LBA
+ cmp #1
+ beq @header
+ cmp #33
+ beq @header
+ bra @write
+@header:
+ lda #$f8
+ sta BUF
+ lda #$ff
+ sta BUF+1
+ sta BUF+2
+ sta BUF+3
+@write:
+ jsr write_sector
+ jcs fat_return
+ stz BUF
+ stz BUF+1
+ stz BUF+2
+ stz BUF+3
+ inc LBA
+ lda LBA
+ cmp #97
+ bne @sector
+ jmp fat_mount
+clear_buffer:
+ lda #0
+ tax
+@loop:
+ sta BUF,x
+ sta BUF+256,x
+ inx
+ bne @loop
+ rts
+format_bpb:
+ .byte $eb,$3c,$90,"MGK FAT "
+ .word 512
+ .byte 1
+ .word 1
+ .byte 2
+ .word 512,8192
+ .byte $f8
+ .word 32,32,64
+ .dword 0,0
+ .byte $80,0,$29
+ .dword $65020001
+ .byte "NO NAME    ","FAT16   "
