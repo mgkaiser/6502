@@ -132,7 +132,7 @@ Both tile demos use the relocated glyph base $01800.
 
 ## Sprites
 
-64 descriptors at $00FF00-$0102FF, 16 bytes each. Offsets 0/1 are X/Y,
+64 descriptors at $3F900-$3FCFF, 16 bytes each. Offsets 0/1 are X/Y,
 2/3/4 are little-endian 18-bit glyph pointer (upper six bits ignored),
 5 is flags (bit 0 enable, 1 expand X, 2 expand Y, 3 2bpp),
 6/7/8 are palette indices for pixel values 1/2/3; 9-15 reserved.
