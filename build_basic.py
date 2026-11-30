@@ -52,6 +52,18 @@ s = replace_once(s, "L4106:\n", "L4106:\n        lda     #32\n        sta     Z1
 s = replace_once(s, 'OSI 6502 BASIC VERSION 1.0 REV 3.2', 'MGK 6502 BASIC V1.0 REV 3.2')
 s = replace_once(s, 'COPYRIGHT 1977 BY MICROSOFT CO.', 'COPYRIGHT 1977 MICROSOFT CO.')
 p.write_text(s)
+# Enter native STOP with carry and zero set, preserving the caller stack.
+p = up / "osi_iscntc.s"
+p.write_text(""".segment "CODE"
+ISCNTC:
+        jsr MONISCNTC
+        bcc @return
+        lda #0
+        sec
+        jmp STOP
+@return:
+        rts
+""")
 p = up / "msbasic.s"
 p.write_text(p.read_text()+"\n.export COLD_START\n")
 p = up / "osi.cfg"
