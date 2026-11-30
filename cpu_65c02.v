@@ -965,7 +965,7 @@ assign DIMUX = DI;
 /*
  * Microcode state machine
  */
-always @(posedge clk or posedge reset)
+always @(posedge clk)
     if( reset )
         state <= BRK0;
     else if( RDY ) case( state )
@@ -1093,7 +1093,7 @@ always @(posedge clk or posedge reset)
 /*
  * Sync state machine
  */
-always @(posedge clk or posedge reset)
+always @(posedge clk)
     if( reset )
         SYNC <= 1'b0;
     else if( RDY ) case( state )
@@ -1424,17 +1424,19 @@ always @*
 
 
 // Acknowledge only an IRQ vector fetch, not reset or NMI.
-always @(posedge clk or posedge reset)
+always @(posedge clk)
     if (reset) IRQ_ACK <= 0;
     else IRQ_ACK <= RDY && state == BRK3 && !res && !NMI_edge && IRQ;
 
 reg NMI_1 = 0;          // delayed NMI signal
 
 always @(posedge clk)
-    NMI_1 <= NMI;
+    NMI_1 <= reset ? 1'b0 : NMI;
 
 always @(posedge clk )
-    if( NMI_edge && state == BRK3 )
+    if( reset )
+        NMI_edge <= 0;
+    else if( NMI_edge && state == BRK3 )
         NMI_edge <= 0;
     else if( NMI & ~NMI_1 )
         NMI_edge <= 1;
