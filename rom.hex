@@ -8,6 +8,9 @@ A9
 8D
 F0
 7F
+8D
+F2
+7F
 A9
 FD
 8D
@@ -48,6 +51,9 @@ F0
 8D
 F1
 7F
+8D
+F2
+7F
 A5
 03
 85
@@ -75,14 +81,8 @@ F0
 E6
 03
 4C
-2A
+2D
 80
-EA
-EA
-EA
-EA
-EA
-EA
 EA
 EA
 EA
