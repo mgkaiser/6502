@@ -15,6 +15,12 @@ jmp read_sector
 jmp write_sector
 jmp fat_mount
 jmp fat_root
+jmp fat_get
+jmp fat_set
+jmp fat_alloc
+jmp fat_dir_open
+jmp fat_dir_next
+jmp fat_find
 ; A=outgoing byte, returns incoming byte; X/Y preserved.
 transfer:
  sta SPI
