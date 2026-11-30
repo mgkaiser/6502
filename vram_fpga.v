@@ -9,24 +9,27 @@ module VRAM_fpga(input clk, fast_clk, reset, input [1:0] display_mode,
  // Byte lanes permit CPU byte writes and a whole descriptor fetch.
  reg [127:0] descriptors [0:63];
  reg [23:0] palette [0:255];
- reg [63:0] enabled;
+ reg [7:0] sprite_flags [0:63];
+ integer r;
  wire [9:0] cpu_desc=cpu_addr-SPR;
  wire [9:0] cpu_pal=cpu_addr-PAL;
  wire [7:0] cpu_pi=cpu_pal/3;
  wire [1:0] cpu_pc=cpu_pal%3;
  always @(posedge clk) begin
-   if(reset) enabled<=0;
+   if(reset) begin
+     for(r=0;r<64;r=r+1) sprite_flags[r]<=0;
+   end
    else if(cpu_we) begin
      if(cpu_addr<SPR) general[cpu_addr]<=cpu_din;
      else if(cpu_addr<PAL) begin
        descriptors[cpu_desc[9:4]][cpu_desc[3:0]*8 +: 8]<=cpu_din;
-       if(cpu_desc[3:0]==5) enabled[cpu_desc[9:4]]<=cpu_din[0];
+       if(cpu_desc[3:0]==5) sprite_flags[cpu_desc[9:4]]<=cpu_din;
      end else palette[cpu_pi][(2-cpu_pc)*8 +: 8]<=cpu_din;
    end
    if(cpu_re) begin
      if(cpu_addr<SPR) cpu_dout<=general[cpu_addr];
      else if(cpu_addr<PAL) begin
-       if(cpu_desc[3:0]==5 && !enabled[cpu_desc[9:4]]) cpu_dout<=0;
+       if(cpu_desc[3:0]==5) cpu_dout<=sprite_flags[cpu_desc[9:4]];
        else cpu_dout<=descriptors[cpu_desc[9:4]][cpu_desc[3:0]*8 +: 8];
      end else cpu_dout<=palette[cpu_pi][(2-cpu_pc)*8 +: 8];
    end
@@ -39,7 +42,7 @@ module VRAM_fpga(input clk, fast_clk, reset, input [1:0] display_mode,
  always @(posedge fast_clk) begin
    if(fetch_addr<SPR) fetch_data<=general[fetch_addr];
    else if(fetch_addr<PAL) begin
-     if(fd[3:0]==5 && !enabled[fd[9:4]]) fetch_data<=0;
+     if(fd[3:0]==5) fetch_data<=sprite_flags[fd[9:4]];
      else fetch_data<=descriptors[fd[9:4]][fd[3:0]*8 +: 8];
    end else fetch_data<=palette[fpi][(2-fpc)*8 +: 8];
  end
@@ -115,9 +118,9 @@ module VRAM_fpga(input clk, fast_clk, reset, input [1:0] display_mode,
    if(x==255)begin sn<=63;state<=SLOAD;end
    else if(x[2:0]==7)begin field<=0;state<=TREQ;end
  end
- SLOAD:begin descriptor<=descriptors[sn];state<=SCHECK;end
+ SLOAD:begin descriptor<={descriptors[sn][127:48],sprite_flags[sn],descriptors[sn][39:0]};state<=SCHECK;end
  SCHECK:begin
-   if(enabled[sn] && dy<(flags[2]?16:8))begin
+   if(flags[0] && dy<(flags[2]?16:8))begin
      fetch_addr<=descriptor[33:16]+{15'b0,gy};state<=SWAIT;
    end else if(sn==0)state<=DONE;
    else begin sn<=sn-1;state<=SLOAD;end
