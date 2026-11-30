@@ -91,7 +91,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
       bank_ready <= 0;
     end else if (raster_x == 0) begin
       for (clear_x = 0; clear_x < 256; clear_x = clear_x + 1)
-        valid_pixels[{target_bank,clear_x[7:0]}] <= 8'd0;
+        valid_pixels[{target_bank,clear_x[7:0]}] = 8'd0;
       bank_ready[target_bank] <= 1'b1;
     end else if (raster_x <= 9'd256 && active_sprite) begin
       // Descending sprite order: opaque lower-numbered sprites overwrite.
@@ -102,9 +102,9 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
         code = flags[3] ? bits[{~gx[2:1],1'b0} +: 2] :
                           {1'b0, bits[3'd7-gx]};
         if (dest < 9'd256 && (flags[1] || !offset[3]) && code != 0) begin
-          sprite_pixels[{target_bank,dest[7:0]}] <=
+          sprite_pixels[{target_bank,dest[7:0]}] =
               code == 2'd1 ? sc1 : code == 2'd2 ? sc2 : sc3;
-          valid_pixels[{target_bank,dest[7:0]}] <= 8'd1;
+          valid_pixels[{target_bank,dest[7:0]}] = 8'd1;
         end
       end
     end
@@ -121,7 +121,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   always @(posedge clk) begin
     if (reset) begin
       for (r = 0; r < 64; r = r + 1)
-        mem[18'h3F905 + r*16] <= 0;
+        mem[18'h3F905 + r*16] = 0;
     end else if (cpu_we)
       mem[cpu_addr] <= cpu_din;
     if (cpu_re)
