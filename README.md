@@ -38,7 +38,7 @@ pointer and a byte-wide data port:
 | `$7FF5` | Display mode | Bits 1:0: 0 = bitmap, 1 = 1bpp tiles, 2 = 2bpp tiles, 3 = reserved (bitmap fallback); upper bits read zero and writes ignored |
 | `$7FF6` | Interrupt enable | Bit 0 NMI, bit 1 IRQ; each clears on trigger |
 | `$7FF7` | IRQ scanline | 0–239; 240–255 never match |
-| `$7FF8-$7FFD` | Undefined | Reads return $FF; writes ignored |
+| `$7FFB-$7FFD` | Undefined | Reads return $FF; writes ignored |
 
 Write the low, middle and high address bytes before accessing the data register.
 A data-port read or write accesses the byte at the current VRAM pointer and
@@ -200,7 +200,7 @@ Blitter: $26 write bit 0 starts, bit 1 selects fill (otherwise forward copy); re
 
 ## Video showcase
 
-Default ROM cycles through 11 stages, each held for 600 vertical blank events: bitmap, 1bpp tiles, 2bpp tiles, XY scrolling, alternating bitmap pages, raster split, sprite expansion/flipping, collision readback, background priority, rectangle fill, rectangle copy. Collision stage changes sprite color based on bits 0 and 1. Repeats indefinitely. Browser backend only; not simulation-tested. Sound and standalone peripherals are not implemented. Rebuild using python build_rom.py.
+Default ROM cycles through 11 stages, each held until a key press: bitmap, 1bpp tiles, 2bpp tiles, XY scrolling, alternating bitmap pages, raster split, sprite expansion/flipping, collision readback, background priority, rectangle fill, rectangle copy. Collision stage changes sprite color based on bits 0 and 1. Repeats indefinitely. Browser backend only; not simulation-tested. Sound and standalone peripherals are not implemented. Rebuild using python build_rom.py.
 
 ## Automated testing
 
@@ -219,3 +219,7 @@ vvp /tmp/video_tb
 Current tests do not establish pixel-level rendering correctness, CPU execution of the showcase, FPGA functional parity, or 8bitworkshop WASM compatibility. Add those regressions next. See the Actions tab for actual results.
 
 The active showcase is the root-level `program.asm`. Archived demos live in `demos/`; run `python build_rom.py` to restore the active showcase after building an archived demo.
+
+## Keyboard (browser)
+
+The top module exposes 8bitworkshop keycode[7:0] and keystrobe. A 16-byte FIFO buffers raw seven-bit codes; bit 7 of input indicates pending. $7FF8 reads and consumes a byte, $7FF9 reads 1 when a key is available (0 otherwise), $7FFA write bit 1 flushes FIFO. No keyboard IRQ. The showcase polls once per vertical blank and advances on any queued key; animation continues between presses. Host auto-repeat events may advance multiple stages. FPGA keyboard adapter is not implemented.
