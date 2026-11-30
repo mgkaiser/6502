@@ -68,7 +68,7 @@ red/green/blue order, with 8 bits per channel:
 - Green: `$FD01 + (index * 3)`
 - Blue: `$FD02 + (index * 3)`
 
-The 6502 program initializes the 256-entry RGB palette and fills the
+The saved bitmap demo initializes the 256-entry RGB palette and fills the
 framebuffer with one successive palette index per scanline. It then redraws the
 240-row framebuffer with a one-index offset on each pass, creating a software-driven
 upward scroll that wraps through all 256 palette entries. The palette uses a smooth six-stage RGB colour-wheel gradient.
@@ -97,9 +97,11 @@ Map offset = row * 32 + column. Glyph address = $01000 + character * 8
 clear bits select background. Map padding is unused by the renderer.
 The maps and glyphs overlap bitmap memory; switching modes does not clear
 or copy VRAM. Software must initialize maps, glyphs and palette before
-displaying tiles. The existing ROM demo remains in bitmap mode.
+displaying tiles. The default ROM demo initializes 32 custom glyphs, all three maps and the palette, then enables tile mode.
 
 ## Building the ROM
+
+The default `program.asm` is the tile demo. The original scrolling rainbow demo is preserved in `bitmap_demo.asm`. Run `python build_rom.py bitmap_demo.asm` to build the bitmap demo, or `python build_rom.py` to restore the tile demo.
 
 Run `python build_rom.py` from the repository. This assembles `program.asm` into `rom.hex` (32 KB) and `rom_init.vh` (direct Verilog initialization). Select `6502_simulator.v` as the main file in 8bitworkshop. No browser assembler or `$readmemh` is required. Rebuild after editing assembly.
 
