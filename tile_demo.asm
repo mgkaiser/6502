@@ -7,6 +7,8 @@ start:
         sta $7FF0
         lda #$01
         sta $7FF4
+        lda #$03
+        sta $7FF2
         lda #$FD
         sta $7FF1
         ldx #$00
