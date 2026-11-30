@@ -90,3 +90,7 @@ Memory arbitration and renderer deadlines must be preserved when adding accelera
 7. Storage and peripherals: turn the design into a standalone computer.
 
 The next functional additions should be programmable video base addresses and hardware scrolling, after validating the FPGA memory subsystem. Actual synthesis resource usage and hardware timing remain unknown.
+
+## Implementation progress
+
+Browser RTL now includes programmable video bases, map dimensions, scrolling and sprite X/Y flipping. Other roadmap items remain pending. FPGA parity and simulation validation remain pending.
