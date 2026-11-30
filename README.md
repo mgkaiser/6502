@@ -7,7 +7,7 @@ The 65C02 program address space is split between RAM, I/O, and ROM:
 | CPU address range | Size | Device | Access |
 |---|---:|---|---|
 | `$0000-$7FEF` | 32,752 bytes | Program RAM | Read/write |
-| `$7FF0-$7FFF` | 16 bytes | Video I/O registers | Read/write |
+| `$7FF0-$7FFF` | 16 bytes | Memory-mapped I/O registers | Read/write |
 | `$8000-$BFFF` | 16 KiB | Switchable ROM | Read-only |
 | `$C000-$FFFF` | 16 KiB | Fixed ROM | Read-only |
 
@@ -141,7 +141,7 @@ Both tile demos use the relocated glyph base $01800.
 Pixel zero is transparent. Sprite 0 wins overlap. Sprites clip at screen
 edges and overlay all background modes. Glyphs are eight bytes, MSB first.
 Reset clears all sprite enable flags. Palette moved to $3FD00-$3FFFF.
-The default sprite demo uses four moving sprites over a fixed 2bpp tile
+The archived sprite demo uses four moving sprites over a fixed 2bpp tile
 background, paced by the one-shot vertical blank NMI. Build the previous
 2bpp demo with python build_rom.py demos/tile2_demo.asm.
 
@@ -151,7 +151,7 @@ The default `program.asm` is the video showcase. The original sprite demo is sav
 
 Run `python build_rom.py` from the repository. This assembles `program.asm` into `rom.hex` (32 KB) and `rom_init.vh` (direct Verilog initialization). Select `6502_simulator.v` as the main file in 8bitworkshop. No browser assembler or `$readmemh` is required. Rebuild after editing assembly.
 
-Reset enters `$8000`; NMI and IRQ/BRK execute RTI at `$FFF8` and `$FFF9`.
+Standalone demo reset enters `$8000`; NMI and IRQ/BRK execute RTI at `$FFF8` and `$FFF9`.
 
 ### Sprite scanline compositor
 
@@ -169,7 +169,7 @@ background and sprite lines in alternating four-lane buffers. Sprite glyph
 fetches may address any VRAM region. Worst-case 2bpp line scheduling uses
 256 clear clocks + 832 tile clocks + 1280 sprite clocks + completion,
 well within 4944 clocks. Background and sprite changes are sampled one
-line ahead; palette remains live. CPU register map and ROMs are unchanged.
+line ahead; palette remains live. FPGA lacks the browser keyboard and extended video controls; BASIC console is browser-only.
 This is an experimental RTL implementation, not a verified board bitstream.
 PLL, board constraints, VGA timing adaptation, clock-domain timing checks,
 synthesis and simulation are still required.
@@ -202,11 +202,11 @@ Blitter: $26 write bit 0 starts, bit 1 selects fill (otherwise forward copy); re
 
 ## Video showcase
 
-Default ROM cycles through 11 stages, each held until a key press: bitmap, 1bpp tiles, 2bpp tiles, XY scrolling, alternating bitmap pages, raster split, sprite expansion/flipping, collision readback, background priority, rectangle fill, rectangle copy. Collision stage changes sprite color based on bits 0 and 1. Repeats indefinitely. Browser backend only; not simulation-tested. Sound and standalone peripherals are not implemented. Rebuild using python build_rom.py.
+The standalone menu offers 11 demos: bitmap, 1bpp tiles, 2bpp tiles, XY scrolling, alternating bitmap pages, raster split, sprite expansion/flipping, collision readback, background priority, rectangle fill, rectangle copy. Collision stage changes sprite color based on bits 0 and 1. Any key returns to the menu. Browser backend only. Sound and standalone peripherals are not implemented. Rebuild using python build_rom.py.
 
 ## Automated testing
 
-GitHub Actions runs .github/workflows/rtl.yml on pushes, pull requests and manual dispatch. It assembles all demos, compares the default ROM with both committed representations, compiles both tops, runs Verilator lint (warnings reported but nonfatal), and runs the browser video register/blitter/NMI testbench.
+GitHub Actions runs .github/workflows/rtl.yml on pushes, pull requests and manual dispatch. It assembles all demos, checks the committed ROM representations and demo bank, compiles both tops, runs Verilator lint (warnings reported but nonfatal), and runs the browser video register/blitter/NMI testbench.
 
 Local Linux commands (install iverilog and verilator first):
 
@@ -224,7 +224,7 @@ The active showcase is the root-level `program.asm`. Archived demos live in `dem
 
 ## Keyboard (browser)
 
-The top module exposes 8bitworkshop keycode[7:0] and keystrobe. A 16-byte FIFO buffers raw seven-bit codes; bit 7 of input indicates pending. $7FF8 reads and consumes a byte, $7FF9 reads 1 when a key is available (0 otherwise), $7FFA write bit 1 flushes FIFO. No keyboard IRQ. The showcase polls once per vertical blank and advances on any queued key; animation continues between presses. Host auto-repeat events may advance multiple stages. FPGA keyboard adapter is not implemented.
+The top module exposes 8bitworkshop keycode[7:0] and keystrobe. A 16-byte FIFO buffers raw seven-bit codes; bit 7 of input indicates pending. $7FF8 reads and consumes a byte, $7FF9 reads 1 when a key is available (0 otherwise), $7FFA write bit 1 flushes FIFO. No keyboard IRQ. The showcase polls for demo selection and exit. Host auto-repeat events may advance multiple stages. FPGA keyboard adapter is not implemented.
 
 ## Interactive menu
 
@@ -232,10 +232,18 @@ The standalone demo ROM starts in a 32x30 ASCII menu. Select A–K (case insensi
 
 ## ROM banking
 
-128 KiB physical ROM: seven selectable 16 KiB banks (0–6) and one fixed 16 KiB region at $C000–$FFFF. Bank 7 reads $EA in the switchable window. $7FFD selects and reads back the bank, reset selects 0. The existing 32 KiB image remains bank 0 plus fixed ROM, so the demo and vectors are unchanged. Optional raw binaries rom_banks/bank1.bin through bank6.bin are linked at $8000 and padded with $EA by build_rom.py; generated rom_banks_init.vh initializes the extra banks. Switch banks only from RAM or fixed ROM; interrupt handlers and their dependencies must be fixed or preserve/restore the bank. Both tops support banking. Future SPI register allocation must avoid $7FFD.
+128 KiB physical ROM: seven selectable 16 KiB banks (0–6) and one fixed 16 KiB region at $C000–$FFFF. Bank 7 reads $EA in the switchable window. $7FFD selects and reads back the bank, reset selects 0. The existing 32 KiB image remains bank 0 plus fixed ROM, with BASIC replacing the fixed reset vector. Optional raw binaries rom_banks/bank1.bin through bank6.bin are linked at $8000 and padded with $EA by build_rom.py; generated rom_banks_init.vh initializes the extra banks. Switch banks only from RAM or fixed ROM; interrupt handlers and their dependencies must be fixed or preserve/restore the bank. Both tops support banking. Future SPI register allocation must avoid $7FFD.
 
 ## Experimental BASIC firmware
 
-The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, currently disabled). The font is in bank 0 at $B800–$BBFF; boot uploads it to VRAM before selecting BASIC bank 1. Fixed ROM $D000–$D3FF is free. Program RAM begins at $0300; automatic memory detection is capped at $7F00. Console state is at $0200. Storage commands, control-C, cursor rendering and a demo-launch command are not implemented.
+The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, carry set on break). The font is in bank 0 at $B800–$BBFF; boot uploads it to VRAM before selecting BASIC bank 1. Fixed ROM $D000–$D3FF is free. Program RAM begins at $0300; exclusive memory ceiling is fixed at $7F00 (31743 bytes initially free). Console state is at $0200. Storage commands and a demo-launch command are not implemented.
 
-The BASIC firmware workflow publishes rom.hex, rom_init.vh and rom_banks_init.vh together to main after successful assembly and RTL compilation. Pull main in 8bitworkshop to boot BASIC. The basic-rom artifact remains available for manual testing. To restore the standalone demo locally, run python build_rom.py; this replaces the generated ROM files. The BASIC build is experimental and has not been verified to boot. Local build: clone mist64/msbasic into a disposable directory (the script edits that checkout), install cc65, then run python3 build_basic.py /path/to/msbasic. Output is in basic_build/. Upstream revisions are currently not pinned.
+The BASIC firmware workflow publishes rom.hex, rom_init.vh and rom_banks_init.vh together to main after successful assembly and RTL compilation. Pull main in 8bitworkshop to boot BASIC. The basic-rom artifact remains available for manual testing. To restore the standalone demo locally, run python build_rom.py; this replaces the generated ROM files. BASIC startup has been observed in 8bitworkshop; interactive execution is not covered by CI. Local build: clone mist64/msbasic into a disposable directory (the script edits that checkout), install cc65, then run python3 build_basic.py /path/to/msbasic. Output is in basic_build/. Upstream revisions are currently not pinned.
+
+### BASIC user guide and extensions
+
+MGK BASIC is derived from Microsoft OSI 6502 BASIC 1.0 revision 3.2, small configuration. The startup questions are bypassed. The 32×30 console uses character, foreground and background maps at $04000/$04400/$04800, font at $05000, black/white palette entries 254/255 and steady block cursor glyph 127 while awaiting input. Input is uppercased; Backspace maps to the original underscore editing code. CR advances lines; the blitter scrolls the screen.
+
+Use numbered program lines, RUN, LIST, NEW, PRINT, GOTO, FOR/NEXT, STOP and CONT. Ctrl+C (ASCII 3) or Esc (ASCII 27) requests BREAK at statement boundaries; CONT uses native BASIC continuation. Ordinary queued keys are discarded during execution; GET is not available in the small configuration. Browser control-key delivery and BREAK/CONT behavior require interactive verification. Reset loses the program. LOAD/SAVE have no storage backend and must not be used. No custom graphics keywords exist yet. Native PEEK/POKE can access hardware registers, but changing the ROM bank or console video configuration can disrupt BASIC.
+
+Example: enter 10 PRINT "HELLO", then 20 GOTO 10, then RUN. Press Esc to stop; enter CONT to resume. The standalone demo is available through a separate ROM build, not a BASIC command.
