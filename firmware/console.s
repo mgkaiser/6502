@@ -33,20 +33,20 @@ boot:
  stz $7ff2
  ldx #0
 @font:
- lda $d000,x
+ lda $b800,x
  sta $7ff3
  inx
  bne @font
  ldx #0
-@f1: lda $d100,x
+@f1: lda $b900,x
  sta $7ff3
  inx
  bne @f1
-@f2: lda $d200,x
+@f2: lda $b1000,x
  sta $7ff3
  inx
  bne @f2
-@f3: lda $d300,x
+@f3: lda $b1100,x
  sta $7ff3
  inx
  bne @f3
