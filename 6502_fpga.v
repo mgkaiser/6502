@@ -23,10 +23,17 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb);
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
+  reg [2:0] rom_bank;
+  wire bank_select = addr_bus == 16'h7FFD;
+  always @(posedge clk) begin
+    if (reset) rom_bank <= 3'd0;
+    else if (bank_select && write_enable) rom_bank <= data_bus_out[2:0];
+  end
   wire [7:0] io_read_data;
 
   // IO reads take priority over RAM; ROM occupies $8000-$FFFF.
   assign data_bus_in = rom_select ? rom_data :
+                       bank_select ? {5'b0,rom_bank} :
                        io_select  ? io_read_data :
                                     ram_data;
 
@@ -44,7 +51,8 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb);
   ) rom (
     .clk(clk),
     .addr(addr_bus[14:0]),
-    .dout(rom_data)
+    .dout(rom_data),
+    .bank(rom_bank)
   );
 
   wire ready = 1'b1;
@@ -69,7 +77,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb);
     .fast_clk(fast_clk),
     .clk(clk),
     .reset(reset),
-    .cs(io_select),
+    .cs(io_select && !bank_select),
     .reg_addr(addr_bus[3:0]),
     .we(write_enable),
     .din(data_bus_out),
