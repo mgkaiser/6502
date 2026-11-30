@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parent
-OPS = {"lda":{"imm":169,"zp":165,"abs":173,"x":189},"sta":{"zp":133,"abs":141},"ldx":{"imm":162},"cpx":{"imm":224},"asl":{"imp":10},"inx":{"imp":232},"bne":{"rel":208},"inc":{"zp":230},"dec":{"zp":198},"cmp":{"imm":201},"adc":{"imm":105},"clc":{"imp":24},"jmp":{"abs":76},"rti":{"imp":64}}
+OPS = {"lda":{"imm":169,"zp":165,"abs":173,"x":189},"sta":{"zp":133,"abs":141},"ldx":{"imm":162},"cpx":{"imm":224},"asl":{"imp":10},"inx":{"imp":232},"bne":{"rel":208},"inc":{"zp":230},"dec":{"zp":198},"cmp":{"imm":201},"adc":{"imm":105,"zp":101},"clc":{"imp":24},"jmp":{"abs":76},"rti":{"imp":64}}
 BASE = 0x8000
 
 def assemble(source):
