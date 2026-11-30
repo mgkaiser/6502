@@ -259,3 +259,7 @@ The BASIC splash displays MGK BASIC BUILD <run number>.<attempt> for GitHub Acti
 ### Extended character set
 
 Bank 0 $B800–$BFFF contains 256 eight-byte glyphs. BASIC uploads all 2048 bytes to VRAM $05000–$057FF. ASCII lowercase remains at $61–$7A; $7F is the solid cursor. Upper glyphs: $80–$8F quadrant masks (TL/TR/BL/BR bits 0/1/2/3), $90–$AF edge bars (left/right/top/bottom groups of eight), $B0–$BF line junctions (up/down/left/right bits), $C0–$CF stipple patterns, $D0–$DF diagonals and lines, $E0–$EF stripes, $F0–$FF inverse junctions. Use VPOKE into the character map to display upper glyphs; BASIC text output masks bit 7. This is a custom graphics set, not PETSCII encoding. The standalone demo still uploads its original ASCII subset.
+
+## SD storage (initial hardware implementation)
+
+$7FFB is SPI transmit/receive data; $7FFC bit 0 selects the card (write), bit 7 reports busy (read). Wait for busy to clear after each byte. SPI mode 0, MSB first, clock CPU/2. Browser top connects spi_controller.v to sd_card_sim.v, a volatile 4 MiB raw sector store (8192 sectors). FPGA top exposes sd_cs_n, sd_sclk, sd_mosi, sd_miso instead; no simulated storage is synthesized. Physical board needs 3.3 V-compatible interface, pull-ups and pin constraints. The model implements a subset of SDHC initialization and single-sector commands. It is initially blank, not formatted. FAT16 and BASIC LOAD/SAVE/CATALOG/MKDIR/RMDIR/CHDIR are pending; bank 2 remains a stub. No persistence across simulator reload. Protocol and browser compatibility not yet verified.
