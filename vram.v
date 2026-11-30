@@ -58,13 +58,16 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [11:0] world_x = {1'b0,scroll_x}+{4'b0,pixel_x};
   wire [11:0] world_y = {1'b0,scroll_y}+{4'b0,pixel_y};
   wire [7:0] bx = world_x[7:0];
-  wire [7:0] by = world_y % 12'd240;
+  wire [11:0] wrapped_y = world_y % 12'd240;
+  wire [7:0] by = wrapped_y[7:0];
   wire [17:0] pixel_addr = bitmap_base + {2'b0,by,bx};
-  wire [8:0] tx = (world_x >> 3) % (map_width == 0 ? 9'd256 : {1'b0,map_width});
-  wire [8:0] ty = (world_y >> 3) % (map_height == 0 ? 9'd256 : {1'b0,map_height});
+  wire [8:0] map_w = map_width == 8'd0 ? 9'd256 : {1'b0,map_width};
+  wire [8:0] tx = world_x[11:3] % map_w;
+  wire [8:0] map_h = map_height == 8'd0 ? 9'd256 : {1'b0,map_height};
+  wire [8:0] ty = world_y[11:3] % map_h;
   // Tile mode reuses bitmap memory: five 32x30 maps and 256 8x8 glyphs.
   // Map rows are 32 bytes; glyph rows are one byte, MSB leftmost.
-  wire [17:0] tile_offset = ty * (map_width == 0 ? 9'd256 : {1'b0,map_width}) + tx;
+  wire [17:0] tile_offset = {9'b0,ty} * {9'b0,map_w} + {9'b0,tx};
   wire [7:0] character = mem[char_base + tile_offset];
   wire [7:0] foreground = mem[fg_base + tile_offset];
   wire [7:0] background = mem[bg_base + tile_offset];
@@ -72,7 +75,8 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [7:0] glyph_row = mem[glyph_addr];
   wire glyph_bit = glyph_row[3'd7 - world_x[2:0]];
   // 2bpp pairs are MSB first; ignore x bit 0 to double pixel width.
-  wire [1:0] glyph_pair = (glyph_row >> {~world_x[2:1], 1'b0});
+  wire [7:0] shifted_glyph = glyph_row >> {~world_x[2:1], 1'b0};
+  wire [1:0] glyph_pair = shifted_glyph[1:0];
   wire [7:0] color2 = mem[color2_base + tile_offset];
   wire [7:0] color3 = mem[color3_base + tile_offset];
   wire [7:0] multi_index =
@@ -109,7 +113,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [7:0] sc3 = mem[desc+18'd8];
   wire active_sprite = flags[0] && next_y < 9'd240 &&
                        dy < (flags[2] ? 9'd16 : 9'd8);
-  wire bg_opaque = line_mode==1 ? glyph_bit : line_mode==2 ? glyph_pair!=0 : pixel_index!=0;
+  wire bg_opaque = line_mode==2'd1 ? glyph_bit : line_mode==2'd2 ? glyph_pair!=2'd0 : pixel_index!=8'd0;
   wire [7:0] composite_index =
       (bank_ready[raster_y[0]] && valid_pixels[{raster_y[0],pixel_x}][0] && !(valid_pixels[{raster_y[0],pixel_x}][1] && bg_opaque))
       ? sprite_pixels[{raster_y[0], pixel_x}] : pixel_index;
@@ -171,12 +175,12 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
       bxcount<=0;bycount<=0;bw<=blit_width;bh<=blit_height;
       bss<=blit_src_stride;bds<=blit_dst_stride;bf<=blit_fill;bv<=blit_value;
     end else if(blit_step) begin
-      if(bxcount==bw-1) begin
-        bxcount<=0;bycount<=bycount+1;
+      if(bxcount==bw-16'd1) begin
+        bxcount<=0;bycount<=bycount+16'd1;
         bsrow<=bsrow+{2'b0,bss};bdrow<=bdrow+{2'b0,bds};
         bs<=bsrow+{2'b0,bss};bd<=bdrow+{2'b0,bds};
-        if(bycount==bh-1) blit_busy<=0;
-      end else begin bxcount<=bxcount+1;bs<=bs+1;bd<=bd+1;end
+        if(bycount==bh-16'd1) blit_busy<=0;
+      end else begin bxcount<=bxcount+16'd1;bs<=bs+18'd1;bd<=bd+18'd1;end
     end
   end
   // Synchronous CPU access port. The display port remains independent.
