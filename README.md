@@ -36,7 +36,9 @@ pointer and a byte-wide data port:
 | `$7FF3` | Data | Read or write VRAM at the current pointer |
 | `$7FF4` | Advance | Pointer increment after each data access |
 | `$7FF5` | Display mode | Bits 1:0: 0 = bitmap, 1 = 1bpp tiles, 2 = 2bpp tiles, 3 = reserved (bitmap fallback); upper bits read zero and writes ignored |
-| `$7FF6-$7FFF` | Undefined | Reads return $FF; writes ignored |
+| `$7FF6` | Interrupt enable | Bit 0 NMI, bit 1 IRQ; each clears on trigger |
+| `$7FF7` | IRQ scanline | 0–239; 240–255 never match |
+| `$7FF8-$7FFF` | Undefined | Reads return $FF; writes ignored |
 
 Write the low, middle and high address bytes before accessing the data register.
 A data-port read or write accesses the byte at the current VRAM pointer and
@@ -89,10 +91,10 @@ independent 8-bit foreground and background palette indices per cell.
 | $00000-$003BF | 960 | Character map |
 | $00400-$007BF | 960 | Foreground map |
 | $00800-$00BBF | 960 | Background map |
-| $01000-$017FF | 2048 | 256 writable glyphs, 8 bytes each |
+| $01800-$01FFF | 2048 | 256 writable glyphs, 8 bytes each |
 | $0FD00-$0FFFF | 768 | Shared RGB palette |
 
-Map offset = row * 32 + column. Glyph address = $01000 + character * 8
+Map offset = row * 32 + column. Glyph address = $01800 + character * 8
 + glyph row. Bit 7 is the leftmost pixel; set bits select foreground,
 clear bits select background. Map padding is unused by the renderer.
 The maps and glyphs overlap bitmap memory; switching modes does not clear
@@ -110,11 +112,23 @@ Each pixel is doubled horizontally, retaining the 32x30 cell grid.
 | 0 | $00800-$00BBF (background) |
 | 1 | $00400-$007BF (foreground) |
 | 2 | $00C00-$00FBF |
-| 3 | $01800-$01BBF |
+| 3 | $01000-$013BF |
 
 Each map contains 960 independent 8-bit palette indices. Glyph definitions
-remain at $01000-$017FF. The default demo initializes all five maps,
+remain at $01800-$01FFF. The default demo initializes all five maps,
 32 glyphs and the shared palette before selecting mode 2.
+
+## Video interrupts
+
+Both sources reset disabled. Write $01 to $7FF6 to arm NMI, $02 to arm
+IRQ, or $03 to arm both. Read $7FF6 for current arm bits. NMI pulses at
+entry to scanline 240; IRQ triggers at entry to the visible scanline
+specified by $7FF7. Each arm bit clears automatically on trigger.
+IRQ is held pending until CPU vector acceptance (or a control write
+with bit 1 clear), so masked IRQs are not lost. CPU IRQ and NMI inputs
+are active high in this core. Software must clear the CPU I flag to
+accept IRQ. Re-arming on the same scanline does not retrigger.
+Both tile demos use the relocated glyph base $01800.
 
 ## Building the ROM
 
