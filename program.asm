@@ -1,4 +1,4 @@
-; Tile demo: repeating custom glyphs with independent foreground/background.
+; 2bpp tile demo: four independent color maps and double-width pixels.
 .org $8000
 start:
         lda #$00
@@ -33,7 +33,7 @@ glyph_loop:
         inx
         bne glyph_loop
 
-        ; Fill three maps, 30 rows of 32 cells each.
+        ; Fill five maps, 30 rows of 32 cells each.
         lda #$00
         sta $7FF0
         sta $7FF1
@@ -109,7 +109,51 @@ bg_cell:
         inc $00
         dec $02
         bne bg_row
-        lda #$01
+        lda #$00
+        sta $7FF0
+        lda #$0C
+        sta $7FF1
+        lda #$1E
+        sta $02
+        lda #$40
+        sta $00
+color2_row:
+        ldx #$00
+color2_cell:
+        lda $00
+        sta $7FF3
+        clc
+        adc #$08
+        sta $00
+        inx
+        cpx #$20
+        bne color2_cell
+        inc $00
+        dec $02
+        bne color2_row
+        lda #$00
+        sta $7FF0
+        lda #$18
+        sta $7FF1
+        lda #$1E
+        sta $02
+        lda #$C0
+        sta $00
+color3_row:
+        ldx #$00
+color3_cell:
+        lda $00
+        sta $7FF3
+        clc
+        adc #$08
+        sta $00
+        inx
+        cpx #$20
+        bne color3_cell
+        inc $00
+        dec $02
+        bne color3_row
+        lda #$02
         sta $7FF5
 idle:
         jmp idle
@@ -173,38 +217,39 @@ blue_table:
 
 .org $8500
 glyph_table:
-        .byte $00,$18,$3c,$7e,$7e,$3c,$18,$00
-        .byte $81,$42,$24,$18,$18,$24,$42,$81
-        .byte $ff,$81,$81,$81,$81,$81,$81,$ff
-        .byte $aa,$55,$aa,$55,$aa,$55,$aa,$55
-        .byte $00,$18,$18,$7e,$7e,$18,$18,$00
-        .byte $80,$c0,$e0,$f0,$f8,$fc,$fe,$ff
-        .byte $3c,$42,$a5,$81,$a5,$99,$42,$3c
-        .byte $00,$00,$ff,$00,$00,$ff,$00,$00
-        .byte $00,$18,$3c,$7e,$7e,$3c,$18,$00
-        .byte $81,$42,$24,$18,$18,$24,$42,$81
-        .byte $ff,$81,$81,$81,$81,$81,$81,$ff
-        .byte $aa,$55,$aa,$55,$aa,$55,$aa,$55
-        .byte $00,$18,$18,$7e,$7e,$18,$18,$00
-        .byte $80,$c0,$e0,$f0,$f8,$fc,$fe,$ff
-        .byte $3c,$42,$a5,$81,$a5,$99,$42,$3c
-        .byte $00,$00,$ff,$00,$00,$ff,$00,$00
-        .byte $00,$18,$3c,$7e,$7e,$3c,$18,$00
-        .byte $81,$42,$24,$18,$18,$24,$42,$81
-        .byte $ff,$81,$81,$81,$81,$81,$81,$ff
-        .byte $aa,$55,$aa,$55,$aa,$55,$aa,$55
-        .byte $00,$18,$18,$7e,$7e,$18,$18,$00
-        .byte $80,$c0,$e0,$f0,$f8,$fc,$fe,$ff
-        .byte $3c,$42,$a5,$81,$a5,$99,$42,$3c
-        .byte $00,$00,$ff,$00,$00,$ff,$00,$00
-        .byte $00,$18,$3c,$7e,$7e,$3c,$18,$00
-        .byte $81,$42,$24,$18,$18,$24,$42,$81
-        .byte $ff,$81,$81,$81,$81,$81,$81,$ff
-        .byte $aa,$55,$aa,$55,$aa,$55,$aa,$55
-        .byte $00,$18,$18,$7e,$7e,$18,$18,$00
-        .byte $80,$c0,$e0,$f0,$f8,$fc,$fe,$ff
-        .byte $3c,$42,$a5,$81,$a5,$99,$42,$3c
-        .byte $00,$00,$ff,$00,$00,$ff,$00,$00
+        .byte $1b,$1b,$1b,$1b,$1b,$1b,$1b,$1b
+        .byte $00,$55,$aa,$ff,$ff,$aa,$55,$00
+        .byte $1b,$6c,$b1,$c6,$1b,$6c,$b1,$c6
+        .byte $00,$14,$69,$6d,$6d,$69,$14,$00
+        .byte $ff,$c3,$db,$e7,$e7,$db,$c3,$ff
+        .byte $03,$0e,$39,$e4,$93,$4e,$39,$e4
+        .byte $11,$44,$bb,$ee,$11,$44,$bb,$ee
+        .byte $1b,$e4,$1b,$e4,$1b,$e4,$1b,$e4
+        .byte $1b,$1b,$1b,$1b,$1b,$1b,$1b,$1b
+        .byte $00,$55,$aa,$ff,$ff,$aa,$55,$00
+        .byte $1b,$6c,$b1,$c6,$1b,$6c,$b1,$c6
+        .byte $00,$14,$69,$6d,$6d,$69,$14,$00
+        .byte $ff,$c3,$db,$e7,$e7,$db,$c3,$ff
+        .byte $03,$0e,$39,$e4,$93,$4e,$39,$e4
+        .byte $11,$44,$bb,$ee,$11,$44,$bb,$ee
+        .byte $1b,$e4,$1b,$e4,$1b,$e4,$1b,$e4
+        .byte $1b,$1b,$1b,$1b,$1b,$1b,$1b,$1b
+        .byte $00,$55,$aa,$ff,$ff,$aa,$55,$00
+        .byte $1b,$6c,$b1,$c6,$1b,$6c,$b1,$c6
+        .byte $00,$14,$69,$6d,$6d,$69,$14,$00
+        .byte $ff,$c3,$db,$e7,$e7,$db,$c3,$ff
+        .byte $03,$0e,$39,$e4,$93,$4e,$39,$e4
+        .byte $11,$44,$bb,$ee,$11,$44,$bb,$ee
+        .byte $1b,$e4,$1b,$e4,$1b,$e4,$1b,$e4
+        .byte $1b,$1b,$1b,$1b,$1b,$1b,$1b,$1b
+        .byte $00,$55,$aa,$ff,$ff,$aa,$55,$00
+        .byte $1b,$6c,$b1,$c6,$1b,$6c,$b1,$c6
+        .byte $00,$14,$69,$6d,$6d,$69,$14,$00
+        .byte $ff,$c3,$db,$e7,$e7,$db,$c3,$ff
+        .byte $03,$0e,$39,$e4,$93,$4e,$39,$e4
+        .byte $11,$44,$bb,$ee,$11,$44,$bb,$ee
+        .byte $1b,$e4,$1b,$e4,$1b,$e4,$1b,$e4
+
 .org $FFF8
 nmi_handler:
     rti
