@@ -43,6 +43,7 @@ module sd_card_sim(input cs_n,sclk,mosi,output miso);
        case(cmd)
         0: begin idle=1;response=1;state=1;end
         8: state=2;
+        9: begin if(idle) state=1;else state=12;end
         55: begin app=1;state=1;end
         41: begin if(app) begin idle=0;response=0;end else response=4;app=0;state=1;end
         58: state=3;
@@ -65,6 +66,8 @@ module sd_card_sim(input cs_n,sclk,mosi,output miso);
      9: begin storage[offset+{13'b0,count}]=inbyte;if(count==511) begin state=10;count=0;end else count=count+10'd1;end
      10: begin if(count==1) state=11;else count=count+10'd1;end
      11: state=0;
+     12: begin state=13;count=0;end
+     13: begin if(count==18) state=0;else count=count+10'd1;end
      default: state=0;
     endcase
    end
@@ -81,6 +84,16 @@ module sd_card_sim(input cs_n,sclk,mosi,output miso);
    5: outbyte=count==0?8'hfe:storage[offset+{13'b0,count}-23'd1];
    6: outbyte=8'hff;
    11: outbyte=8'h05;
+   12: outbyte=response;
+   13: case(count)
+    0:outbyte=8'hfe;
+    1:outbyte=8'h40; // CSD version 2
+    6:outbyte=8'h59; // READ_BL_LEN=9
+    10:outbyte=8'h07; // C_SIZE=7: 8192 sectors
+    16:outbyte=8'h01;
+    17,18:outbyte=8'hff;
+    default:outbyte=0;
+   endcase
    default: outbyte=8'hff;
   endcase
  end
