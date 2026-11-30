@@ -27,7 +27,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   reg [7:0] vram_advance;
   reg [1:0] display_mode;
   reg [7:0] ext_index;
-  reg [7:0] ext_data [0:26];
+  reg [7:0] ext_data [0:57];
   integer e;
   wire [17:0] bitmap_base = {ext_data[2][1:0],ext_data[1],ext_data[0]};
   wire [17:0] char_base = {ext_data[5][1:0],ext_data[4],ext_data[3]};
@@ -42,7 +42,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   always @(posedge clk) begin
     if(reset) begin
       ext_index <= 0;
-      for(e=0;e<27;e=e+1) ext_data[e] = 0;
+      for(e=0;e<58;e=e+1) ext_data[e] = 0;
       ext_data[1] = 8'h0;
       ext_data[4] = 8'h0;
       ext_data[7] = 8'h4;
@@ -53,9 +53,13 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       ext_data[25] = 32; ext_data[26] = 30;
     end else if(cs && we) begin
       if(reg_addr==15) ext_index <= din;
-      if(reg_addr==14 && ext_index<27) ext_data[ext_index] = din;
+      if(reg_addr==14 && ext_index<58) ext_data[ext_index] = din;
     end
   end
+  wire [63:0] collisions;
+  wire blit_busy;
+  wire collision_clear = cs && we && reg_addr==14 && ext_index==8'h25 && din[0];
+  wire blit_start = cs && we && reg_addr==14 && ext_index==8'h26 && din[0];
   wire [17:0] vram_increment =
       (vram_advance == 8'h00) ? 18'd256 : {10'b0, vram_advance};
 
@@ -112,6 +116,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       previous_vpos <= vpos;
       nmi <= 0;
       if (irq_ack) irq <= 0;
+      if(ext_data[37][1] && |collisions && !irq_ack) irq <= 1;
       if (cs && we && reg_addr == 4'd6) begin
         nmi_enable <= din[0];
         irq_enable <= din[1];
@@ -162,6 +167,14 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
     .scroll_y(scroll_y),
     .map_width(map_width),
     .map_height(map_height),
+    .split_line(ext_data[27]), .split_mode(ext_data[28][1:0]), .split_enable(ext_data[28][7]),
+    .collision_clear(collision_clear), .collisions(collisions),
+    .blit_start(blit_start), .blit_fill(din[1]), .blit_busy(blit_busy),
+    .blit_src({ext_data[41][1:0],ext_data[40],ext_data[39]}),
+    .blit_dst({ext_data[44][1:0],ext_data[43],ext_data[42]}),
+    .blit_width({ext_data[46],ext_data[45]}), .blit_height({ext_data[48],ext_data[47]}),
+    .blit_src_stride({ext_data[50],ext_data[49]}), .blit_dst_stride({ext_data[52],ext_data[51]}),
+    .blit_value(ext_data[53]),
     .pixel_x(hpos[7:0]),
     .pixel_y(vpos[7:0]),
     .raster_x(hpos),
