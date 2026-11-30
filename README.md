@@ -201,3 +201,19 @@ Blitter: $26 write bit 0 starts, bit 1 selects fill (otherwise forward copy); re
 ## Video showcase
 
 Default ROM cycles through 11 stages, each held for 600 vertical blank events: bitmap, 1bpp tiles, 2bpp tiles, XY scrolling, alternating bitmap pages, raster split, sprite expansion/flipping, collision readback, background priority, rectangle fill, rectangle copy. Collision stage changes sprite color based on bits 0 and 1. Repeats indefinitely. Browser backend only; not simulation-tested. Sound and standalone peripherals are not implemented. Rebuild using python build_rom.py.
+
+## Automated testing
+
+GitHub Actions runs .github/workflows/rtl.yml on pushes, pull requests and manual dispatch. It assembles all demos, compares the default ROM with both committed representations, compiles both tops, runs Verilator lint (warnings reported but nonfatal), and runs the browser video register/blitter/NMI testbench.
+
+Local Linux commands (install iverilog and verilator first):
+
+```sh
+iverilog -g2012 -I. -s top -o /tmp/browser 6502_simulator.v
+iverilog -g2012 -I. -s top_fpga -o /tmp/fpga 6502_fpga.v
+verilator --lint-only -Wno-fatal --top-module top -I. 6502_simulator.v
+iverilog -g2012 -I. -s video_tb -o /tmp/video_tb video_chip.v tests/video_tb.v
+vvp /tmp/video_tb
+```
+
+Current tests do not establish pixel-level rendering correctness, CPU execution of the showcase, FPGA functional parity, or 8bitworkshop WASM compatibility. Add those regressions next. See the Actions tab for actual results.
