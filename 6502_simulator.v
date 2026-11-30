@@ -1,3 +1,5 @@
+`include "spi_controller.v"
+`include "sd_card_sim.v"
 `include "ALU.v"
 `include "cpu_65c02.v"
 `include "ram.v"
@@ -36,9 +38,17 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire keyboard_select = io_select && (addr_bus[3:0]>=4'd8 && addr_bus[3:0]<=4'd10);
   keyboard kbd(.clk(clk),.reset(reset),.keycode(keycode),.keystrobe(keystrobe),.cs(keyboard_select),.we(write_enable),.addr(addr_bus[1:0]),.din(data_bus_out),.dout(keyboard_data));
 
+  wire spi_select = addr_bus == 16'h7FFB || addr_bus == 16'h7FFC;
+  wire [7:0] spi_data;
+  wire sd_cs_n, sd_sclk, sd_mosi, sd_miso;
+  sd_card_sim card(.cs_n(sd_cs_n),.sclk(sd_sclk),.mosi(sd_mosi),.miso(sd_miso));
+  spi_controller spi(.clk(clk),.reset(reset),.cs(spi_select),.we(write_enable),
+    .addr(addr_bus==16'h7FFC),.din(data_bus_out),.dout(spi_data),
+    .sd_cs_n(sd_cs_n),.sd_sclk(sd_sclk),.sd_mosi(sd_mosi),.sd_miso(sd_miso));
   // IO reads take priority over RAM; ROM occupies $8000-$FFFF.
   assign data_bus_in = rom_select ? rom_data :
                        bank_select ? {5'b0,rom_bank} :
+                       spi_select ? spi_data :
                        keyboard_select ? keyboard_data :
                        io_select  ? io_read_data :
                                     ram_data;
@@ -82,7 +92,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   video_chip video (
     .clk(clk),
     .reset(reset),
-    .cs(io_select && !keyboard_select && !bank_select),
+    .cs(io_select && !keyboard_select && !bank_select && !spi_select),
     .reg_addr(addr_bus[3:0]),
     .we(write_enable),
     .din(data_bus_out),
