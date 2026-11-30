@@ -13,6 +13,8 @@ CTL=$7ffc
 jmp init
 jmp read_sector
 jmp write_sector
+jmp fat_mount
+jmp fat_root
 ; A=outgoing byte, returns incoming byte; X/Y preserved.
 transfer:
  sta SPI
@@ -25,13 +27,17 @@ dummy:
  lda #$ff
  bra transfer
 release:
- stz CTL
+ lda CTL
+ and #2
+ sta CTL
  jmp dummy
 ; A=command number, ARG little endian, CRC supplied.
 command:
  sta CMD
  jsr release
- lda #1
+ lda CTL
+ and #2
+ ora #1
  sta CTL
  jsr dummy
  lda CMD
@@ -72,7 +78,8 @@ zeroarg:
  stz ARG+3
  rts
 init:
- stz CTL
+ lda #2
+ sta CTL
  ldy #10
 @clock:
  jsr dummy
@@ -135,7 +142,11 @@ init:
  jsr dummy
  jsr dummy
  jsr dummy
- jmp success
+ jsr release
+ stz CTL
+ lda #0
+ clc
+ rts
 sectorarg:
  ldx #3
 @copy:
@@ -224,3 +235,5 @@ write_sector:
  jmp fail
 @done:
  jmp success
+
+.include "fat16.inc"
