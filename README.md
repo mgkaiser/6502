@@ -263,3 +263,7 @@ Bank 0 $B800–$BFFF contains 256 eight-byte glyphs. BASIC uploads all 2048 byte
 ## SD storage (initial hardware implementation)
 
 $7FFB is SPI transmit/receive data; $7FFC bit 0 selects the card (write), bit 7 reports busy (read). Wait for busy to clear after each byte. SPI mode 0, MSB first, clock CPU/2. Browser top connects spi_controller.v to sd_card_sim.v, a volatile 4 MiB raw sector store (8192 sectors). FPGA top exposes sd_cs_n, sd_sclk, sd_mosi, sd_miso instead; no simulated storage is synthesized. Physical board needs 3.3 V-compatible interface, pull-ups and pin constraints. The model implements a subset of SDHC initialization and single-sector commands. It is initially blank, not formatted. FAT16 and BASIC LOAD/SAVE/CATALOG/MKDIR/RMDIR/CHDIR are pending; bank 2 remains a stub. No persistence across simulator reload. Protocol and browser compatibility not yet verified.
+
+### Bank 2 raw SD driver
+
+Entry JMPs at $8000 init, $8003 read, $8006 write. Call from fixed ROM or RAM with bank 2 selected. LBA is 32-bit little endian at $7CF0; sector buffer $7D00–$7EFF. Carry clear/A=0 success; carry set/A=last response or token on failure. Clobbers A/X/Y. SDHC only, CMD0/8/55/41/58/17/24, bounded card response/token/busy polling, no data CRC validation. Reserve $7C00–$7EFF before BASIC uses this driver (not yet reserved). No BASIC storage commands or FAT filesystem yet. Physical card initialization needs a slow SPI clock; current controller runs CPU/2 and needs a divider before hardware use.
