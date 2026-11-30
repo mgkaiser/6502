@@ -251,3 +251,7 @@ Example: enter 10 PRINT "HELLO", then 20 GOTO 10, then RUN. Press Esc to stop; e
 ## MGK extension firmware
 
 See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled reserved stubs for storage, graphics, monitor, sound and expansion. Fixed BIOS jump entries $FFD0/$FFD3/$FFD6/$FFD9/$FFDC provide CLS/COLOR/LOCATE/DEMO/bankcall. The initial bankcall is non-reentrant and calls entry $8000 only. Runtime verification is pending.
+
+### ROM build identification
+
+The BASIC splash displays MGK BASIC BUILD <run number>.<attempt> for GitHub Actions builds, or a UTC YYMMDDHHMMSS timestamp for local builds. The artifact includes version.txt with the same identifier. The underlying interpreter remains Microsoft BASIC 1.0 revision 3.2.
