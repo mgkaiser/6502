@@ -13,9 +13,15 @@ p = up / "defines_osi.s"
 s = p.read_text().replace("WIDTH\t\t\t:= 72","WIDTH\t\t\t:= 32").replace("WIDTH2\t\t\t:= 56","WIDTH2\t\t\t:= 18")
 p.write_text(s)
 p = up / "init.s"
-s = p.read_text().replace("L40DD:\n", "L40DD:\n        lda LINNUM+1\n        cmp #$7F\n        beq L40FA\n",1)
-# supply bounded RAM and terminal defaults through startup input instead
-# of probing memory-mapped registers.
+s = p.read_text()
+# Skip the legacy memory-size question and RAM probe entirely.
+# Keep the original initialization labels and downstream setup.
+def replace_once(source, old, new):
+    if source.count(old) != 1:
+        raise ValueError("Unexpected upstream BASIC startup source: " + old)
+    return source.replace(old, new, 1)
+s = replace_once(s, "        lda     #<QT_MEMORY_SIZE\n", "        lda     #$00\n        sta     LINNUM\n        lda     #$7F\n        sta     LINNUM+1\n        jmp     L40FA\n        lda     #<QT_MEMORY_SIZE\n")
+s = replace_once(s, "L4106:\n", "L4106:\n        lda     #32\n        sta     Z17\n        lda     #18\n        sta     Z18\n        jmp     L4136\n")
 p.write_text(s)
 p = up / "msbasic.s"
 p.write_text(p.read_text()+"\n.export COLD_START\n")
