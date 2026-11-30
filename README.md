@@ -35,7 +35,8 @@ pointer and a byte-wide data port:
 | `$7FF2` | Address H | VRAM address bits 17:16 in bits 1:0; upper six bits read zero and writes are ignored |
 | `$7FF3` | Data | Read or write VRAM at the current pointer |
 | `$7FF4` | Advance | Pointer increment after each data access |
-| `$7FF5-$7FFF` | Undefined | Reads return $FF; writes ignored |
+| `$7FF5` | Display mode | Bit 0: 0 = bitmap, 1 = tile; upper bits read zero and writes ignored |
+| `$7FF6-$7FFF` | Undefined | Reads return $FF; writes ignored |
 
 Write the low, middle and high address bytes before accessing the data register.
 A data-port read or write accesses the byte at the current VRAM pointer and
@@ -44,6 +45,7 @@ means 256 bytes. The address registers always report the current pointer,
 including the value after an automatic advance. The pointer wraps at 256 KiB ($3FFFF to $00000); auto-increment carries across all three address registers.
 
 The advance register resets to 1. The address pointer resets to zero.
+Display mode resets to bitmap (0).
 
 ## Video memory layout
 
@@ -75,6 +77,27 @@ always $FF (fully opaque), including black during blanking.
 
 The display read port is asynchronous. The CPU read port is synchronous and
 the CPU write port updates VRAM on the clock edge.
+
+## Tile mode
+
+Write 1 to CPU register $7FF5 to enable tile mode, or 0 for bitmap mode.
+Tile mode displays 32 columns by 30 rows of 8x8 monochrome glyphs with
+independent 8-bit foreground and background palette indices per cell.
+
+| VRAM range | Bytes used | Purpose |
+|---|---:|---|
+| $00000-$003BF | 960 | Character map |
+| $00400-$007BF | 960 | Foreground map |
+| $00800-$00BBF | 960 | Background map |
+| $01000-$017FF | 2048 | 256 writable glyphs, 8 bytes each |
+| $0FD00-$0FFFF | 768 | Shared RGB palette |
+
+Map offset = row * 32 + column. Glyph address = $01000 + character * 8
++ glyph row. Bit 7 is the leftmost pixel; set bits select foreground,
+clear bits select background. Map padding is unused by the renderer.
+The maps and glyphs overlap bitmap memory; switching modes does not clear
+or copy VRAM. Software must initialize maps, glyphs and palette before
+displaying tiles. The existing ROM demo remains in bitmap mode.
 
 ## Building the ROM
 
