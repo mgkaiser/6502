@@ -74,7 +74,9 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       (reg_addr == 4'd6) ? {6'b0, irq_enable, nmi_enable} :
       (reg_addr == 4'd7) ? irq_line :
       (reg_addr == 4'd15) ? ext_index :
-      (reg_addr == 4'd14 && ext_index<27) ? ext_data[ext_index] :
+      (reg_addr == 4'd14 && ext_index>=8'h1D && ext_index<=8'h24) ? (collisions >> ((ext_index-8'h1D)*8)) :
+      (reg_addr == 4'd14 && ext_index==8'h26) ? {7'b0,blit_busy} :
+      (reg_addr == 4'd14 && ext_index<58) ? ext_data[ext_index] :
                                8'hFF;
 
   // I/O register writes and VRAM data accesses are performed on
