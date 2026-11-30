@@ -1,0 +1,85 @@
+`include "ALU.v"
+`include "cpu_65c02.v"
+`include "ram.v"
+`include "rom.v"
+`include "video_chip_fpga.v"
+
+module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb);
+
+  input clk, fast_clk, reset;
+  output hsync, vsync;
+  output [31:0] rgb;
+
+  // 65C02 program memory bus.
+  wire [15:0] addr_bus;
+  wire [7:0] data_bus_in;
+  wire [7:0] data_bus_out;
+  wire write_enable;
+
+  // Video I/O occupies the top 16 bytes of the RAM window.
+  wire io_select = (addr_bus[15:4] == 12'h7FF);
+  wire ram_select = ~addr_bus[15] && !io_select;
+  wire rom_select = addr_bus[15];
+
+  wire [7:0] ram_data;
+  wire [7:0] rom_data;
+  wire [7:0] io_read_data;
+
+  // IO reads take priority over RAM; ROM occupies $8000-$FFFF.
+  assign data_bus_in = rom_select ? rom_data :
+                       io_select  ? io_read_data :
+                                    ram_data;
+
+  RAM_sync #(.A(15), .D(8)) ram (
+    .clk(clk),
+    .addr(addr_bus[14:0]),
+    .din(data_bus_out),
+    .dout(ram_data),
+    .we(write_enable && ram_select)
+  );
+
+  ROM_sync #(
+    .A(15),
+    .D(8)
+  ) rom (
+    .clk(clk),
+    .addr(addr_bus[14:0]),
+    .dout(rom_data)
+  );
+
+  wire ready = 1'b1;
+  wire nmi, irq, irq_ack;
+  wire sync;
+
+  cpu_65c02 cpu (
+    .phi2(clk),
+    .reset(reset),
+    .AB(addr_bus),
+    .DI_s1(data_bus_in),
+    .DO(data_bus_out),
+    .WE(write_enable),
+    .IRQ(irq),
+    .IRQ_ACK(irq_ack),
+    .NMI(nmi),
+    .RDY(ready),
+    .SYNC(sync)
+  );
+
+  video_chip_fpga video (
+    .fast_clk(fast_clk),
+    .clk(clk),
+    .reset(reset),
+    .cs(io_select),
+    .reg_addr(addr_bus[3:0]),
+    .we(write_enable),
+    .din(data_bus_out),
+    .dout(io_read_data),
+    .hsync(hsync),
+    .vsync(vsync),
+    .rgb(rgb),
+    .nmi(nmi),
+    .irq(irq),
+    .irq_ack(irq_ack)
+  );
+
+endmodule
