@@ -57,18 +57,18 @@ directly.
 
 | VRAM address range | Size | Purpose |
 |---|---:|---|
-| `$0000-$EFFF` | 61,440 bytes | 256 x 240 visible pixels, 8bpp |
-| `$F000-$FCFF` | 3,328 bytes | Reserved |
-| `$3FD00-$3FFFF` | 768 bytes | 256-entry RGB palette |
-| `$10000-$3FFFF` | 196,608 bytes | Additional VRAM, CPU accessible |
+| `$00000-$0EFFF` | 61,440 bytes | Bitmap framebuffer, reused for tile maps and glyphs in tile modes |
+| `$0F000-$3F8FF` | 198,912 bytes | General-purpose VRAM |
+| `$3F900-$3FCFF` | 1,024 bytes | 64 sprite descriptors |
+| `$3FD00-$3FFFF` | 768 bytes | Shared 256-entry RGB palette (all modes and sprites) |
 
 The pixel address is row-major: `{2'b00, vpos[7:0], hpos[7:0]}`. Each pixel byte is
 an 8-bit palette index. Palette entries are three consecutive bytes in
 red/green/blue order, with 8 bits per channel:
 
 - Red: `$3FD00 + (index * 3)`
-- Green: `$FD01 + (index * 3)`
-- Blue: `$FD02 + (index * 3)`
+- Green: `$3FD01 + (index * 3)`
+- Blue: `$3FD02 + (index * 3)`
 
 The saved bitmap demo initializes the 256-entry RGB palette and fills the
 framebuffer with one successive palette index per scanline. It then redraws the
@@ -115,7 +115,7 @@ Each pixel is doubled horizontally, retaining the 32x30 cell grid.
 | 3 | $01000-$013BF |
 
 Each map contains 960 independent 8-bit palette indices. Glyph definitions
-remain at $01800-$01FFF. The default demo initializes all five maps,
+remain at $01800-$01FFF. The saved 2bpp tile demo initializes all five maps,
 32 glyphs and the shared palette before selecting mode 2.
 
 ## Video interrupts
@@ -145,7 +145,7 @@ background, paced by the one-shot vertical blank NMI. Build the previous
 
 ## Building the ROM
 
-The default `program.asm` is the 2bpp tile demo. Run `python build_rom.py bitmap_demo.asm` for the bitmap demo, `python build_rom.py tile_demo.asm` for the 1bpp tile demo, or `python build_rom.py` for the 2bpp demo.
+The default `program.asm` is the sprite demo. Run `python build_rom.py bitmap_demo.asm` for the bitmap demo, `python build_rom.py tile_demo.asm` for the 1bpp tile demo, `python build_rom.py tile2_demo.asm` for the 2bpp tile demo, or `python build_rom.py` for the sprite demo.
 
 Run `python build_rom.py` from the repository. This assembles `program.asm` into `rom.hex` (32 KB) and `rom_init.vh` (direct Verilog initialization). Select `6502_simulator.v` as the main file in 8bitworkshop. No browser assembler or `$readmemh` is required. Rebuild after editing assembly.
 
