@@ -3,8 +3,11 @@
 `include "ram.v"
 `include "rom.v"
 `include "video_chip.v"
+`include "keyboard.v"
 
-module top(clk, reset, hsync, vsync, rgb);
+module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
+  input [7:0] keycode;
+  output keystrobe;
 
   input clk, reset;
   output hsync, vsync;
@@ -23,10 +26,13 @@ module top(clk, reset, hsync, vsync, rgb);
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
-  wire [7:0] io_read_data;
+  wire [7:0] io_read_data, keyboard_data;
+  wire keyboard_select = io_select && (addr_bus[3:0]>=4'd8 && addr_bus[3:0]<=4'd10);
+  keyboard kbd(.clk(clk),.reset(reset),.keycode(keycode),.keystrobe(keystrobe),.cs(keyboard_select),.we(write_enable),.addr(addr_bus[1:0]),.din(data_bus_out),.dout(keyboard_data));
 
   // IO reads take priority over RAM; ROM occupies $8000-$FFFF.
   assign data_bus_in = rom_select ? rom_data :
+                       keyboard_select ? keyboard_data :
                        io_select  ? io_read_data :
                                     ram_data;
 
@@ -68,7 +74,7 @@ module top(clk, reset, hsync, vsync, rgb);
   video_chip video (
     .clk(clk),
     .reset(reset),
-    .cs(io_select),
+    .cs(io_select && !keyboard_select),
     .reg_addr(addr_bus[3:0]),
     .we(write_enable),
     .din(data_bus_out),
