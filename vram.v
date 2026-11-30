@@ -13,12 +13,17 @@
  *   Reads are synchronous; writes occur on the rising clock edge.
  */
 module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb, bitmap_base, char_base, fg_base, bg_base, color2_base, color3_base, glyph_base, scroll_x, scroll_y, map_width, map_height,
-            cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re, split_line,split_mode,split_enable,collision_clear,collisions,blit_start,blit_fill,blit_src,blit_dst,blit_width,blit_height,blit_src_stride,blit_dst_stride,blit_value,blit_busy);
+            cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re, split_line,split_mode,split_enable,collision_clear,collisions,collision_select,collision_any,blit_start,blit_fill,blit_src,blit_dst,blit_width,blit_height,blit_src_stride,blit_dst_stride,blit_value,blit_busy);
   input [7:0] split_line;
  input [1:0] split_mode;
  input split_enable;
  input collision_clear;
- output reg [63:0] collisions;
+ output [7:0] collisions;
+  input [2:0] collision_select;
+  output collision_any;
+  reg [7:0] collision_bytes [0:7];
+  assign collisions = collision_bytes[collision_select];
+  assign collision_any = (|collision_bytes[0]) | (|collision_bytes[1]) | (|collision_bytes[2]) | (|collision_bytes[3]) | (|collision_bytes[4]) | (|collision_bytes[5]) | (|collision_bytes[6]) | (|collision_bytes[7]);
  input blit_start,blit_fill;
  input [17:0] blit_src,blit_dst;
  input [15:0] blit_width,blit_height,blit_src_stride,blit_dst_stride;
@@ -116,7 +121,9 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   reg [2:0] gx;
   reg [1:0] code;
   always @(posedge clk) begin
-    if (reset || collision_clear) collisions = 0;
+    if (reset || collision_clear) begin
+      for (clear_x=0; clear_x<8; clear_x=clear_x+1) collision_bytes[clear_x] = 0;
+    end
     if (reset) begin
       bank_ready <= 0;
     end else if (raster_x == 0) begin
@@ -134,8 +141,8 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
                           {1'b0, bits[3'd7-gx]};
         if (dest < 9'd256 && (flags[1] || !offset[3]) && code != 0) begin
           if(valid_pixels[{target_bank,dest[7:0]}][0]) begin
-            collisions[sprite_number] = 1;
-            collisions[owner[{target_bank,dest[7:0]}][5:0]] = 1;
+            collision_bytes[sprite_number[5:3]] = collision_bytes[sprite_number[5:3]] | (8'h01 << sprite_number[2:0]);
+            collision_bytes[owner[{target_bank,dest[7:0]}][5:3]] = collision_bytes[owner[{target_bank,dest[7:0]}][5:3]] | (8'h01 << owner[{target_bank,dest[7:0]}][2:0]);
           end
           owner[{target_bank,dest[7:0]}] = {2'b0,sprite_number};
           sprite_pixels[{target_bank,dest[7:0]}] =
