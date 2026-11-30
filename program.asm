@@ -25,7 +25,7 @@ palette_loop:
         lda #$00
         sta $7FF2
         sta $7FF0
-        lda #$10
+        lda #$18
         sta $7FF1
         ldx #$00
 glyph_loop:
@@ -110,7 +110,7 @@ color2_cell:
         lda #$00
         sta $7FF2
         sta $7FF0
-        lda #$18
+        lda #$10
         sta $7FF1
         lda #$04
         sta $02
