@@ -44,7 +44,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   // I/O register writes and VRAM data accesses are performed on
   // phi2 rising edges. CPU read data is captured on the following
   // falling edge by the 65C02 core.
-  always @(posedge clk or posedge reset) begin
+  always @(posedge clk) begin
     if (reset) begin
       vram_address <= 18'h00000;
       vram_advance <= 8'h01;
@@ -68,7 +68,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
 
   // One-shot sources. IRQ remains asserted until the CPU accepts it.
   // NMI is edge-sensitive in this CPU core.
-  always @(posedge clk or posedge reset) begin
+  always @(posedge clk) begin
     if (reset) begin
       nmi_enable <= 0;
       irq_enable <= 0;
