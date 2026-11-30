@@ -1,23 +1,12 @@
-; 6502 rainbow demo, assembled by build_rom.py.
-; Assemble this file for the 6502 architecture and load the resulting
-; image at $8000. Only NMOS 6502 instructions are used.
-
+; Tile demo: repeating custom glyphs with independent foreground/background.
 .org $8000
-
-; Zero-page working variables:
-; $00 = current row palette index
-; $02 = rows remaining
-; $03 = scrolling palette offset
-
 start:
-        ; Set VRAM auto-increment to one byte.
+        lda #$00
+        sta $7FF5
+        sta $7FF2
+        sta $7FF0
         lda #$01
         sta $7FF4
-
-        ; Write the complete 256-entry RGB palette at $FD00.
-        lda #$00
-        sta $7FF0
-        sta $7FF2
         lda #$FD
         sta $7FF1
         ldx #$00
@@ -31,38 +20,100 @@ palette_loop:
         inx
         bne palette_loop
 
-        ; Start at palette index zero.
+        ; Upload 256 bytes defining 32 custom glyphs.
         lda #$00
-        sta $03
+        sta $7FF2
+        sta $7FF0
+        lda #$10
+        sta $7FF1
+        ldx #$00
+glyph_loop:
+        lda glyph_table,x
+        sta $7FF3
+        inx
+        bne glyph_loop
 
-frame_loop:
+        ; Fill three maps, 30 rows of 32 cells each.
         lda #$00
         sta $7FF0
         sta $7FF1
-        sta $7FF2
-        lda $03
         sta $00
-        lda #$F0
+        lda #$1E
         sta $02
-
-row_loop:
-        lda $00
+char_row:
         ldx #$00
-pixel_loop:
+char_cell:
+        lda $00
         sta $7FF3
+        inc $00
+        lda $00
+        cmp #$20
+        bne char_next
+        lda #$00
+        sta $00
+char_next:
         inx
-        bne pixel_loop
+        cpx #$20
+        bne char_cell
+        inc $00
+        lda $00
+        cmp #$20
+        bne char_row_end
+        lda #$00
+        sta $00
+char_row_end:
+        dec $02
+        bne char_row
 
-        ; Each scanline uses the next palette entry.
+        lda #$00
+        sta $7FF0
+        sta $00
+        lda #$04
+        sta $7FF1
+        lda #$1E
+        sta $02
+fg_row:
+        ldx #$00
+fg_cell:
+        lda $00
+        sta $7FF3
+        clc
+        adc #$08
+        sta $00
+        inx
+        cpx #$20
+        bne fg_cell
         inc $00
         dec $02
-        bne row_loop
+        bne fg_row
 
-        ; Scroll one colour step per redraw, wrapping at 256.
-        inc $03
-        jmp frame_loop
+        lda #$00
+        sta $7FF0
+        lda #$08
+        sta $7FF1
+        lda #$1E
+        sta $02
+        lda #$80
+        sta $00
+bg_row:
+        ldx #$00
+bg_cell:
+        lda $00
+        sta $7FF3
+        clc
+        adc #$08
+        sta $00
+        inx
+        cpx #$20
+        bne bg_cell
+        inc $00
+        dec $02
+        bne bg_row
+        lda #$01
+        sta $7FF5
+idle:
+        jmp idle
 
-; Tables are placed after the executable code in the ROM image.
 .org $8200
 red_table:
         .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
@@ -120,6 +171,40 @@ blue_table:
         .byte $BF,$B9,$B3,$AD,$A7,$A1,$9B,$95,$8F,$89,$83,$7E,$78,$72,$6C,$66
         .byte $60,$5A,$54,$4E,$48,$42,$3C,$36,$30,$2A,$24,$1E,$18,$12,$0C,$06
 
+.org $8500
+glyph_table:
+        .byte $00,$18,$3c,$7e,$7e,$3c,$18,$00
+        .byte $81,$42,$24,$18,$18,$24,$42,$81
+        .byte $ff,$81,$81,$81,$81,$81,$81,$ff
+        .byte $aa,$55,$aa,$55,$aa,$55,$aa,$55
+        .byte $00,$18,$18,$7e,$7e,$18,$18,$00
+        .byte $80,$c0,$e0,$f0,$f8,$fc,$fe,$ff
+        .byte $3c,$42,$a5,$81,$a5,$99,$42,$3c
+        .byte $00,$00,$ff,$00,$00,$ff,$00,$00
+        .byte $00,$18,$3c,$7e,$7e,$3c,$18,$00
+        .byte $81,$42,$24,$18,$18,$24,$42,$81
+        .byte $ff,$81,$81,$81,$81,$81,$81,$ff
+        .byte $aa,$55,$aa,$55,$aa,$55,$aa,$55
+        .byte $00,$18,$18,$7e,$7e,$18,$18,$00
+        .byte $80,$c0,$e0,$f0,$f8,$fc,$fe,$ff
+        .byte $3c,$42,$a5,$81,$a5,$99,$42,$3c
+        .byte $00,$00,$ff,$00,$00,$ff,$00,$00
+        .byte $00,$18,$3c,$7e,$7e,$3c,$18,$00
+        .byte $81,$42,$24,$18,$18,$24,$42,$81
+        .byte $ff,$81,$81,$81,$81,$81,$81,$ff
+        .byte $aa,$55,$aa,$55,$aa,$55,$aa,$55
+        .byte $00,$18,$18,$7e,$7e,$18,$18,$00
+        .byte $80,$c0,$e0,$f0,$f8,$fc,$fe,$ff
+        .byte $3c,$42,$a5,$81,$a5,$99,$42,$3c
+        .byte $00,$00,$ff,$00,$00,$ff,$00,$00
+        .byte $00,$18,$3c,$7e,$7e,$3c,$18,$00
+        .byte $81,$42,$24,$18,$18,$24,$42,$81
+        .byte $ff,$81,$81,$81,$81,$81,$81,$ff
+        .byte $aa,$55,$aa,$55,$aa,$55,$aa,$55
+        .byte $00,$18,$18,$7e,$7e,$18,$18,$00
+        .byte $80,$c0,$e0,$f0,$f8,$fc,$fe,$ff
+        .byte $3c,$42,$a5,$81,$a5,$99,$42,$3c
+        .byte $00,$00,$ff,$00,$00,$ff,$00,$00
 .org $FFF8
 nmi_handler:
     rti
