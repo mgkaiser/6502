@@ -56,7 +56,8 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   // 64 sprites * 4 clocks = 256 clocks, within the 309-clock raster.
   // Four adjacent pixels per clock; the buffer has four write ports.
   reg [7:0] sprite_pixels [0:511];
-  reg [255:0] valid_even, valid_odd;
+  reg [7:0] valid_pixels [0:511];
+  reg [1:0] bank_ready;
   wire [8:0] next_y = raster_y == 9'd261 ? 9'd0 : raster_y + 9'd1;
   wire target_bank = next_y[0];
   wire [8:0] work = raster_x - 9'd1;
@@ -76,21 +77,22 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire active_sprite = flags[0] && next_y < 9'd240 &&
                        dy < (flags[2] ? 9'd16 : 9'd8);
   wire [7:0] composite_index =
-      (raster_y[0] ? valid_odd[pixel_x] : valid_even[pixel_x])
+      (bank_ready[raster_y[0]] && valid_pixels[{raster_y[0],pixel_x}][0])
       ? sprite_pixels[{raster_y[0], pixel_x}] : pixel_index;
 
   integer lane;
+  integer clear_x;
   reg [3:0] offset;
   reg [8:0] dest;
   reg [2:0] gx;
   reg [1:0] code;
   always @(posedge clk) begin
     if (reset) begin
-      valid_even <= 0;
-      valid_odd <= 0;
+      bank_ready <= 0;
     end else if (raster_x == 0) begin
-      if (target_bank) valid_odd <= 0;
-      else valid_even <= 0;
+      for (clear_x = 0; clear_x < 256; clear_x = clear_x + 1)
+        valid_pixels[{target_bank,clear_x[7:0]}] <= 8'd0;
+      bank_ready[target_bank] <= 1'b1;
     end else if (raster_x <= 9'd256 && active_sprite) begin
       // Descending sprite order: opaque lower-numbered sprites overwrite.
       for (lane = 0; lane < 4; lane = lane + 1) begin
@@ -102,8 +104,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
         if (dest < 9'd256 && (flags[1] || !offset[3]) && code != 0) begin
           sprite_pixels[{target_bank,dest[7:0]}] <=
               code == 2'd1 ? sc1 : code == 2'd2 ? sc2 : sc3;
-          if (target_bank) valid_odd[dest[7:0]] <= 1'b1;
-          else valid_even[dest[7:0]] <= 1'b1;
+          valid_pixels[{target_bank,dest[7:0]}] <= 8'd1;
         end
       end
     end
