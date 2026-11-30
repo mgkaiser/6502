@@ -15,6 +15,15 @@ The five I/O registers overlay the corresponding locations in the RAM
 address window; accesses to those addresses go to the I/O registers instead
 of the underlying RAM.
 
+## Video chip
+
+`video_chip.v` encapsulates the video timing generator, VRAM and palette lookup,
+CPU register interface, address pointer and auto-increment logic, and ABGR output.
+Its bus interface is `cs` (active high), `reg_addr[2:0]` (local register offset),
+`we` (high for write, low for read), `din[7:0]` and `dout[7:0]`, plus clock and reset.
+The top-level module decodes `$7FF0-$7FF4` and selects the chip; the video chip
+itself does not depend on the CPU address map.
+
 ## VRAM I/O registers
 
 The 65C02 accesses the independent 64 KB VRAM through a 16-bit address
