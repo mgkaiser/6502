@@ -42,11 +42,11 @@ boot:
  sta $7ff3
  inx
  bne @f1
-@f2: lda $b1000,x
+@f2: lda $ba00,x
  sta $7ff3
  inx
  bne @f2
-@f3: lda $b1100,x
+@f3: lda $bb00,x
  sta $7ff3
  inx
  bne @f3
@@ -146,7 +146,7 @@ newline:
  lda blitvals,x
  sta $7ffe
  inx
- cpx #26
+ cpx #28
  bne @setup
  lda #$26
  sta $7fff
