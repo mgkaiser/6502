@@ -1,0 +1,47 @@
+"""Build optional BASIC boot image; requires cc65 and an upstream checkout."""
+from pathlib import Path
+import subprocess, sys, re
+from build_rom import assemble
+ROOT = Path(__file__).resolve().parent
+up = Path(sys.argv[1]).resolve()
+out = ROOT / "basic_build"
+out.mkdir(exist_ok=True)
+def run(*args, cwd=ROOT):
+    subprocess.run(args, cwd=cwd, check=True)
+# Adapt OSI configuration, retaining the upstream source and attribution.
+p = up / "defines_osi.s"
+s = p.read_text().replace("WIDTH\t\t\t:= 72","WIDTH\t\t\t:= 32").replace("WIDTH2\t\t\t:= 56","WIDTH2\t\t\t:= 18")
+p.write_text(s)
+p = up / "init.s"
+s = p.read_text().replace("L40DD:\n", "L40DD:\n        lda LINNUM+1\n        cmp #$7F\n        beq L40FA\n",1)
+# supply bounded RAM and terminal defaults through startup input instead
+# of probing memory-mapped registers.
+p.write_text(s)
+p = up / "msbasic.s"
+p.write_text(p.read_text()+"\n.export COLD_START\n")
+p = up / "osi.cfg"
+cfg = p.read_text().replace("start = $A000, size = $3F00","start = $8003, size = $3FFD")
+(out/"basic.cfg").write_text(cfg)
+run("ca65","-D","osi","msbasic.s","-o",str(out/"basic.o"),cwd=up)
+run("ld65","-C",str(out/"basic.cfg"),str(out/"basic.o"),"-o",str(out/"basic.bin"),"-Ln",str(out/"basic.lbl"),cwd=up)
+run("ca65",str(ROOT/"firmware/console.s"),"-o",str(out/"console.o"))
+run("ld65","-C",str(ROOT/"firmware/console.cfg"),str(out/"console.o"),"-o",str(out/"console.bin"),"-Ln",str(out/"console.lbl"))
+def symbol(file,name):
+    for line in file.read_text().splitlines():
+        fields=line.split()
+        if len(fields)==3 and fields[2].lstrip(".")==name:
+            return int(fields[1],16)
+    raise ValueError("missing symbol "+name)
+def jump(addr):
+    return bytes([0x4c,addr&255,addr>>8])
+image=assemble((ROOT/"program.asm").read_text())
+image[0x6000:0x7000]=(out/"console.bin").read_bytes()
+for addr,name in [(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck")]:
+    image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
+boot=symbol(out/"console.lbl","boot")
+image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")
+bank=jump(symbol(out/"basic.lbl","COLD_START"))+(out/"basic.bin").read_bytes()
+assert len(bank)<=16384
+(out/"rom.hex").write_text("".join(f"{b:02X}\n" for b in image))
+(out/"rom_init.vh").write_text("".join(f"    rom[15'h{i:04X}] = 8'h{b:02X};\n" for i,b in enumerate(image) if b!=0xea))
+(out/"rom_banks_init.vh").write_text("".join(f"    extra_rom[17'h{i:05X}] = 8'h{b:02X};\n" for i,b in enumerate(bank) if b!=0xea))
