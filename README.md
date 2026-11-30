@@ -232,11 +232,11 @@ The standalone demo ROM starts in a 32x30 ASCII menu. Select A–K (case insensi
 
 ## ROM banking
 
-128 KiB physical ROM: seven selectable 16 KiB banks (0–6) and one fixed 16 KiB region at $C000–$FFFF. Bank 7 reads $EA in the switchable window. $7FFD selects and reads back the bank, reset selects 0. The existing 32 KiB image remains bank 0 plus fixed ROM, with BASIC replacing the fixed reset vector. Optional raw binaries rom_banks/bank1.bin through bank6.bin are linked at $8000 and padded with $EA by build_rom.py; generated rom_banks_init.vh initializes the extra banks. Switch banks only from RAM or fixed ROM; interrupt handlers and their dependencies must be fixed or preserve/restore the bank. Both tops support banking. Future SPI register allocation must avoid $7FFD.
+128 KiB physical ROM: seven selectable 16 KiB banks (0–6) and one fixed 16 KiB region at $C000–$FFFF. Bank 7 reads $EA in the switchable window. $7FFD selects and reads back the bank, reset selects 0. The existing 32 KiB image remains bank 0 plus fixed ROM, with BASIC replacing the fixed reset vector. Optional raw binaries rom_banks/bank1.bin through bank6.bin are linked at $8000 and padded with $EA by build_rom.py; generated rom_banks_init.vh initializes the extra banks. Switch banks only from RAM or fixed ROM; interrupt handlers and their dependencies must be fixed or preserve/restore the bank. Both tops support banking. SPI uses $7FFB–$7FFC.
 
 ## Experimental BASIC firmware
 
-The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, carry set on break). The font is in bank 0 at $B800–$BFFF; boot uploads it to VRAM before selecting BASIC bank 1. Fixed ROM $D000–$D3FF is free. Program RAM begins at $0300; exclusive memory ceiling is fixed at $7F00 (31743 bytes initially free). Console state is at $0200. Storage commands are not implemented.
+The BASIC firmware workflow (.github/workflows/basic.yml) builds an OSI-derived Microsoft BASIC from https://github.com/mist64/msbasic using ca65/ld65. Bank 1 contains BASIC; fixed ROM at $E000 contains the console, with entry points at $FFEB (input), $FFEE (output), $FFF1 (stop check, carry set on break). The font is in bank 0 at $B800–$BFFF; boot uploads it to VRAM before selecting BASIC bank 1. Fixed ROM $D000–$D3FF is free. Program RAM begins at $0300; exclusive memory ceiling is fixed at $7C00 (30975 bytes initially free). Console state is at $0200. Storage commands are not implemented.
 
 The BASIC firmware workflow publishes rom.hex, rom_init.vh and rom_banks_init.vh together to main after successful assembly and RTL compilation. Pull main in 8bitworkshop to boot BASIC. The basic-rom artifact remains available for manual testing. To restore the standalone demo locally, run python build_rom.py; this replaces the generated ROM files. BASIC startup has been observed in 8bitworkshop; interactive execution is not covered by CI. Local build: clone mist64/msbasic into a disposable directory (the script edits that checkout), install cc65, then run python3 build_basic.py /path/to/msbasic. Output is in basic_build/. Upstream revisions are currently not pinned.
 
@@ -250,7 +250,7 @@ Example: enter 10 PRINT "HELLO", then 20 GOTO 10, then RUN. Press Esc to stop; e
 
 ## MGK extension firmware
 
-See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled reserved stubs for storage, graphics, monitor, sound and expansion. Fixed BIOS jump entries $FFD0/$FFD3/$FFD6/$FFD9/$FFDC provide CLS/COLOR/LOCATE/DEMO/bankcall. The initial bankcall is non-reentrant and calls entry $8000 only. Runtime verification is pending.
+See [extension reference](firmware/basic/README.md). Bank 2 contains SD/FAT16 firmware; banks 3–6 are reserved for graphics, monitor, sound and expansion. Fixed BIOS jump entries $FFD0/$FFD3/$FFD6/$FFD9/$FFDC provide CLS/COLOR/LOCATE/DEMO/bankcall. The initial bankcall is non-reentrant and calls entry $8000 only. Runtime verification is pending.
 
 ### ROM build identification
 
@@ -262,12 +262,36 @@ Bank 0 $B800–$BFFF contains 256 eight-byte glyphs. BASIC uploads all 2048 byte
 
 ## SD storage (initial hardware implementation)
 
-$7FFB is SPI transmit/receive data; $7FFC bit 0 selects the card (write), bit 7 reports busy (read). Wait for busy to clear after each byte. SPI mode 0, MSB first, clock CPU/2. Browser top connects spi_controller.v to sd_card_sim.v, a volatile 4 MiB raw sector store (8192 sectors). FPGA top exposes sd_cs_n, sd_sclk, sd_mosi, sd_miso instead; no simulated storage is synthesized. Physical board needs 3.3 V-compatible interface, pull-ups and pin constraints. The model implements a subset of SDHC initialization and single-sector commands. It is initially blank, not formatted. FAT16 and BASIC LOAD/SAVE/CATALOG/MKDIR/RMDIR/CHDIR are pending; bank 2 remains a stub. No persistence across simulator reload. Protocol and browser compatibility not yet verified.
+$7FFB is SPI transmit/receive data; $7FFC bit 0 selects the card (write), bit 7 reports busy (read). Wait for busy to clear after each byte. SPI mode 0, MSB first, clock CPU/2. Browser top connects spi_controller.v to sd_card_sim.v, a volatile 4 MiB raw sector store (8192 sectors). FPGA top exposes sd_cs_n, sd_sclk, sd_mosi, sd_miso instead; no simulated storage is synthesized. Physical board needs 3.3 V-compatible interface, pull-ups and pin constraints. The model implements a subset of SDHC initialization and single-sector commands. It initializes with an empty FAT16 filesystem. BASIC storage commands are pending. No persistence across simulator reload. Protocol and browser compatibility not yet verified.
 
 ### Bank 2 raw SD driver
 
-Entry JMPs at $8000 init, $8003 read, $8006 write. Call from fixed ROM or RAM with bank 2 selected. LBA is 32-bit little endian at $7CF0; sector buffer $7D00–$7EFF. Carry clear/A=0 success; carry set/A=last response or token on failure. Clobbers A/X/Y. SDHC only, CMD0/8/55/41/58/17/24, bounded card response/token/busy polling, no data CRC validation. Reserve $7C00–$7EFF before BASIC uses this driver (not yet reserved). No BASIC storage commands or FAT filesystem yet. Physical card initialization needs a slow SPI clock; current controller runs CPU/2 and needs a divider before hardware use.
+Entry JMPs at $8000 init, $8003 read, $8006 write. Call from fixed ROM or RAM with bank 2 selected. LBA is 32-bit little endian at $7CF0; sector buffer $7D00–$7EFF. Carry clear/A=0 success; carry set/A=last response or token on failure. Clobbers A/X/Y. SDHC only, CMD0/8/55/41/58/17/24, bounded card response/token/busy polling, no data CRC validation. $7C00–$7EFF is reserved from BASIC. SPI initialization uses CPU/32, then CPU/2. BASIC storage commands are pending.
 
 ### FAT16 foundation
 
-The simulated 4 MiB card initializes as an empty FAT16 superfloppy: 8192 sectors, one sector per cluster, two 32-sector FATs, 512 root entries. FAT starts at LBA 1, root at 65, data at 97. Bank 2 adds $8009 mount and $800C read first root sector, carry clear on success. Mount supports unpartitioned FAT16 volumes with 512-byte sectors, one sector per cluster and 16-bit total sector count; partitioned cards and other cluster sizes are not yet supported. Layout workspace $7C00–$7C0D, BASIC exclusive memory ceiling $7C00, sector buffer $7D00–$7EFF. SPI control bit 1 selects slow clock (CPU/32), cleared after successful initialization; fast clock CPU/2. Directory traversal, allocation, file operations and BASIC storage commands remain pending. No physical card or runtime verification yet.
+The simulated 4 MiB card initializes as an empty FAT16 superfloppy: 8192 sectors, one sector per cluster, two 32-sector FATs, 512 root entries. FAT starts at LBA 1, root at 65, data at 97. Bank 2 adds $8009 mount and $800C read first root sector, carry clear on success. Mount supports unpartitioned FAT16 volumes with 512-byte sectors, one sector per cluster and 16-bit total sector count; partitioned cards and other cluster sizes are not yet supported. Layout workspace $7C00–$7C0D, BASIC exclusive memory ceiling $7C00, sector buffer $7D00–$7EFF. SPI control bit 1 selects slow clock (CPU/32), cleared after successful initialization; fast clock CPU/2. Root directory traversal, short-name lookup and FAT allocation are implemented; subdirectories, file operations and BASIC commands remain pending. No physical card or runtime verification yet.
+
+## Computer block diagram
+
+![Computer architecture](computer.svg)
+
+## Storage API and formatting plan
+
+| Bank 2 entry | Function |
+|---|---|
+| $8000 | SD init |
+| $8003 | Sector read |
+| $8006 | Sector write |
+| $8009 | FAT mount |
+| $800C | First root sector |
+| $800F | FAT get |
+| $8012 | FAT set (mirrored) |
+| $8015 | Allocate cluster |
+| $8018 | Open root iterator |
+| $801B | Next root entry |
+| $801E | Find short name |
+
+Cluster input $7C10, FAT value $7C12 (both little endian), 11-byte uppercase padded short name $7C20, returned 32-byte directory entry $7C30. All routines return carry set on error. Root iterator only; no runtime validation yet.
+
+Planned BASIC syntax: `FORMAT "YES"` (destructive, explicit confirmation), `LOAD "FILE.BAS"`, `SAVE "FILE.BAS"`, `CATALOG`, `MKDIR "DIR"`, `RMDIR "DIR"`, `CHDIR "DIR"`. These commands are not implemented yet. Formatting must determine actual card capacity before writing, reject unsupported layouts, initialize boot sector, both FATs and root directory using the raw sector driver, then remount. Never automatically format physical media. Initial formatter target is the 8192-sector simulated FAT16 layout; real cards require capacity discovery and appropriate geometry. Formatting is not secure erasure.
