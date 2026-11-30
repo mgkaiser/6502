@@ -117,6 +117,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   wire [23:0] vram_rgb;
   VRAM vram (
     .clk(clk),
+    .reset(reset),
     .display_mode(display_mode),
     .pixel_x(hpos[7:0]),
     .pixel_y(vpos[7:0]),
