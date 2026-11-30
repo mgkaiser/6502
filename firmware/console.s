@@ -50,17 +50,22 @@ boot:
  sta $7ff3
  inx
  bne @f3
- ; Install a solid block in unused glyph 127.
- lda #$f8
- sta $7ff0
- lda #$53
- sta $7ff1
- stz $7ff2
- ldx #8
- lda #$ff
-@cursorfont: sta $7ff3
- dex
- bne @cursorfont
+@f4: lda $bc00,x
+ sta $7ff3
+ inx
+ bne @f4
+@f5: lda $bd00,x
+ sta $7ff3
+ inx
+ bne @f5
+@f6: lda $be00,x
+ sta $7ff3
+ inx
+ bne @f6
+@f7: lda $bf00,x
+ sta $7ff3
+ inx
+ bne @f7
  lda #$fa
  sta $7ff0
  lda #$ff
@@ -156,6 +161,7 @@ cout:
  pha
  phx
  phy
+ and #$7f
  cmp #13
  beq newline
  cmp #10
