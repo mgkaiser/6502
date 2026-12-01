@@ -13,35 +13,3 @@ bankcall:
         sta $7ffd
         pla
         rts
-
-; Fixed-ROM storage dispatch: X=0 format, 1 mount, 2 next entry.
-.export diskcall
-diskcall:
- lda $7ffd
- pha
- lda #2
- sta $7ffd
- cpx #0
- beq @format
- cpx #1
- beq @mount
- jsr $801b
- bra @return
-@format:
- jsr $8024
- bra @return
-@mount:
- jsr $8009
- bcs @return
- jsr $8018
-@return:
- php
- tay
- pla
- tax
- pla
- sta $7ffd
- phx
- tya
- plp
- rts
