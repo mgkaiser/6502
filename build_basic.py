@@ -122,6 +122,26 @@ s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keywo
 p.write_text(s)
 p = up / "eval.s"
 s = p.read_text()
+# OSI BASIC inherits the original page-boundary return-address bug in
+# FRM_STACK2. Always use the upstream CONFIG_2B carry-aware variant,
+# without changing the rest of the OSI configuration.
+s = replace_once(s, """.ifndef CONFIG_2B
+        inc     INDEX ; bug: assumes not on page boundary
+; bug exists on AppleSoft II
+.endif
+        pla
+        sta     INDEX+1
+.ifdef CONFIG_2B
+        inc     INDEX
+        bne     LEB69
+        inc     INDEX+1
+LEB69:
+.endif""", """        pla
+        sta     INDEX+1
+        inc     INDEX
+        bne     LEB69
+        inc     INDEX+1
+LEB69:""")
 s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n        cmp #TOKEN_MGK_BPEEK\n        bne :+\n        jmp MGK_BPEEK\n:\n")
 p.write_text(s)
 p = up / "flow1.s"

@@ -116,3 +116,7 @@ BASIC: bank 1 interpreter, fixed console BIOS, bank 0 font, fixed startup config
 ## MGK extension firmware
 
 See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled reserved stubs for storage, graphics, monitor, sound and expansion. Fixed BIOS jump entries $FFD0/$FFD3/$FFD6/$FFD9/$FFDC provide CLS/COLOR/LOCATE/DEMO/bankcall. The initial bankcall is non-reentrant and calls entry $8000 only. Runtime verification is pending.
+
+### Arithmetic regression
+- User reproduced `?1+1` failing with `?SN ERROR IN 11736`, independent of VRAM and loops. Identified upstream OSI FRM_STACK2 return-address increment without page carry as a plausible layout-sensitive cause; selected upstream carry-aware implementation locally. Rebuild and runtime confirmation pending; do not mark resolved until arithmetic and FOR/NEXT tests pass.
+- Firmware rule: keep conditional branches local, use inverse branch plus JMP or long-branch macros for distant targets, and verify assembly before declaring completion.
