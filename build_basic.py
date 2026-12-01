@@ -118,6 +118,11 @@ s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
 s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
 s = replace_once(s, 'keyword_rts "LOAD", LOAD', 'keyword_rts "LOAD", MGK_LOAD')
 s = replace_once(s, 'keyword_rts "SAVE", SAVE', 'keyword_rts "SAVE", MGK_SAVE')
+s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        .segment "KEYWORDS"\n\t\t.byte   0')
+p.write_text(s)
+p = up / "eval.s"
+s = p.read_text()
+s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n")
 p.write_text(s)
 (up/"mgk_extensions.s").write_text((ROOT/"firmware/basic/extensions.s").read_text())
 p = up / "msbasic.s"

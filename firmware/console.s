@@ -144,17 +144,18 @@ rdkey:
  bcs @done
  and #$df
 @done: rts
-; Carry set requests BREAK. Ordinary keys discarded during execution.
+; Carry set requests BREAK. Leave ordinary keys queued.
 stopcheck:
  pha
 @poll:
  lda $7ff9
+ and #2
  beq @none
  lda $7ff8
  cmp #3
  beq @break
  cmp #27
- bne @poll
+ bne @none
 @break:
  pla
  sec

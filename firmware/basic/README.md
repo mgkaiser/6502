@@ -7,3 +7,5 @@ Bank 0 demo/font, bank 1 BASIC, bank 2 storage, bank 3 graphics, bank 4 monitor,
 `CATALOG`, `SAVE "TEST.BAS"`, `LOAD "TEST.BAS"`, `DELETE "TEST.BAS"`, `MKDIR "GAMES"`, `CHDIR "GAMES"`, `CHDIR ".."`, `RMDIR "GAMES"` operate on the current FAT16 directory. Names are single 8.3 components (letters and digits); SAVE refuses overwrite, RMDIR refuses nonempty directories. FORMAT is not implemented. Tokenized files are not yet guaranteed compatible across firmware revisions.
 
 See [KERNAL API](../KERNAL.md) and [assembler include](../kernal.inc) for the fixed ROM interface used by BASIC and assembly programs.
+
+`GET$` returns one raw queued character or an empty string without waiting. No parentheses. BREAK checks the FIFO head without discarding ordinary keys; a queued ordinary key ahead of Escape or Ctrl-C must be consumed first. New expression tokens append to the locked table and dispatch before legacy unary functions.

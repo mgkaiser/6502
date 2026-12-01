@@ -477,7 +477,7 @@ fat_free_slot:
  jsr dir_follow
  bcc @read
  cmp #$e2
- jne fat_return
+ jne fat_error
  lda DCUR
  ora DCUR+1
  jeq fat_invalid
@@ -706,7 +706,7 @@ disk_command:
  plp
  jcc fat_invalid
  cmp #$e2
- jne fat_return
+ jne fat_error
  lda DSAVE
  sta $7c50
  lda DSAVE+1
@@ -785,7 +785,7 @@ disk_mkdir:
  jsr fat_find
  jcc fat_invalid
  cmp #$e2
- jne fat_return
+ jne fat_error
  jsr fat_free_slot
  jcs fat_return
  jsr fat_alloc
@@ -840,3 +840,7 @@ disk_mkdir:
  lda DNEW+1
  sta DIRENT+27
  jmp fat_entry_write
+
+fat_error:
+ sec
+ rts

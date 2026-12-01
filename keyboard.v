@@ -10,11 +10,12 @@ reg [7:0] fifo [0:15];
 reg [3:0] head,tail;
 reg [4:0] count;
 reg accepted;
+wire break_head = count!=0 && (fifo[head]==8'd3 || fifo[head]==8'd27);
 reg [7:0] read_data;
 wire pop = cs && !we && addr==2'd0 && count!=0;
 wire flush = cs && we && addr==2'd2 && din[1];
 wire push = keycode[7] && !accepted && (count<5'd16 || pop) && !flush;
-assign dout = addr==2'd0 ? read_data : addr==2'd1 ? {7'b0,(count!=0)} : 8'd0;
+assign dout = addr==2'd0 ? read_data : addr==2'd1 ? {6'b0,break_head,(count!=0)} : 8'd0;
 always @(posedge clk) begin
  if(reset) begin head<=0;tail<=0;count<=0;accepted<=0;keystrobe<=0;read_data<=0;end
  else begin

@@ -225,3 +225,25 @@ mgk_dir_command:
  jsr $fff4
  bcs mgk_disk_error
  rts
+
+; Parameterless extension function, appended token preserves legacy ABI.
+MGK_GET:
+        lda $7ff9
+        and #1
+        beq @empty
+        lda $7ff8
+        pha
+        lda #1
+        jsr STRSPA
+        pla
+        ldy #0
+        sta (FAC+1),y
+        jmp @finish
+@empty:
+        lda #0
+        sta FAC
+        sta FAC+1
+        sta FAC+2
+@finish:
+        jsr PUTNEW
+        jmp CHRGET
