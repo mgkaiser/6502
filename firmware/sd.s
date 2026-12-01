@@ -449,11 +449,11 @@ test_directory:
  jne test_return
  jsr fat_free_slot
  jcs test_return
- lda $7c40
+ lda $7c50
  sta $7c66
- lda $7c41
+ lda $7c51
  sta $7c67
- lda $7c42
+ lda $7c52
  sta $7c68
  jsr test_alloc
  jcs test_return
@@ -518,13 +518,13 @@ test_directory:
  bne @cleanup
  jsr fat_free_slot
  bcs @cleanup
- lda $7c40
+ lda $7c50
  cmp $7c66
  bne @bad
- lda $7c41
+ lda $7c51
  cmp $7c67
  bne @bad
- lda $7c42
+ lda $7c52
  cmp $7c68
  bne @bad
  jmp test_release

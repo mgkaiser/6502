@@ -325,11 +325,11 @@ fat_dir_next:
  bne @uppercopy
 @advance:
  lda DIRLBA
- sta $7c40
+ sta $7c50
  lda DIRLBA+1
- sta $7c41
+ sta $7c51
  lda DIRINDEX
- sta $7c42
+ sta $7c52
  inc DIRINDEX
  lda DIRINDEX
  cmp #16
@@ -379,18 +379,18 @@ fat_find:
  clc
  rts
 
-; Directory entry writeback: $7c40/41 sector, $7c42 slot.
+; Directory entry writeback: $7c50/41 sector, $7c52 slot.
 ; DIRENT contains the replacement entry.
 fat_entry_write:
- lda $7c40
+ lda $7c50
  sta LBA
- lda $7c41
+ lda $7c51
  sta LBA+1
  stz LBA+2
  stz LBA+3
  jsr read_sector
  jcs fat_return
- lda $7c42
+ lda $7c52
  and #7
  asl
  asl
@@ -398,7 +398,7 @@ fat_entry_write:
  asl
  asl
  tax
- lda $7c42
+ lda $7c52
  and #8
  bne @upper
  ldy #0
@@ -492,10 +492,10 @@ fat_free_slot:
  dec DIRLEFT
  bra @sector
 @found:
- sty $7c42
+ sty $7c52
  lda DIRLBA
- sta $7c40
+ sta $7c50
  lda DIRLBA+1
- sta $7c41
+ sta $7c51
  clc
  rts
