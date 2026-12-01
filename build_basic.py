@@ -126,7 +126,7 @@ s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne
 p.write_text(s)
 p = up / "flow1.s"
 s = p.read_text()
-s = replace_once(s, "EXECUTE_STATEMENT1:\n", "EXECUTE_STATEMENT1:\n        cmp #TOKEN_MGK_MODE\n        bne :+\n        jsr CHRGET\n        jmp MGK_MODE\n:\n        cmp #TOKEN_MGK_PLOT\n        bne :+\n        jsr CHRGET\n        jmp MGK_PLOT\n:\n        cmp #TOKEN_MGK_LINE\n        bne :+\n        jsr CHRGET\n        jmp MGK_LINE\n:\n        cmp #TOKEN_MGK_SCROLL\n        bne :+\n        jsr CHRGET\n        jmp MGK_SCROLL\n:\n        cmp #TOKEN_MGK_BLIT\n        bne :+\n        jsr CHRGET\n        jmp MGK_BLIT\n:\n        cmp #TOKEN_MGK_BPOKE\n        bne :+\n        jsr CHRGET\n        jmp MGK_BPOKE\n:\n        sec\n")
+s = replace_once(s, "EXECUTE_STATEMENT1:\n", "EXECUTE_STATEMENT1:\n        jmp MGK_DISPATCH\nMGK_LEGACY_STATEMENT:\n        sec\n")
 s = replace_once(s, "        beq     RET1\n", "        jeq     RET1\n")
 p.write_text(s)
 (up/"mgk_extensions.s").write_text((ROOT/"firmware/basic/extensions.s").read_text())

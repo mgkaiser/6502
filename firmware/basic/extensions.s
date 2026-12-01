@@ -570,3 +570,37 @@ MGK_BLIT:
 gfx_regs: .byte $27,$28,$2a,$2b,$2d,$2f
 gfx_vals: .byte 0,1,2,3,13,14
 gfx_fixed: .byte $29,1,$2c,1,$2e,0,$30,0,$31,0,$32,1,$33,0,$34,1
+
+; Out-of-line dispatch keeps upstream relative branches in range.
+MGK_DISPATCH:
+ cmp #TOKEN_MGK_MODE
+ bne :+
+ jsr CHRGET
+ jmp MGK_MODE
+:
+ cmp #TOKEN_MGK_PLOT
+ bne :+
+ jsr CHRGET
+ jmp MGK_PLOT
+:
+ cmp #TOKEN_MGK_LINE
+ bne :+
+ jsr CHRGET
+ jmp MGK_LINE
+:
+ cmp #TOKEN_MGK_SCROLL
+ bne :+
+ jsr CHRGET
+ jmp MGK_SCROLL
+:
+ cmp #TOKEN_MGK_BLIT
+ bne :+
+ jsr CHRGET
+ jmp MGK_BLIT
+:
+ cmp #TOKEN_MGK_BPOKE
+ bne :+
+ jsr CHRGET
+ jmp MGK_BPOKE
+:
+ jmp MGK_LEGACY_STATEMENT
