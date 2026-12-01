@@ -27,6 +27,7 @@ module sd_card_sim(input cs_n,sclk,mosi,output miso);
   storage[510]=8'h55;storage[511]=8'haa;
   storage[512]=8'hf8;storage[513]=8'hff;storage[514]=8'hff;storage[515]=8'hff;
   storage[16896]=8'hf8;storage[16897]=8'hff;storage[16898]=8'hff;storage[16899]=8'hff;
+  `include "sd_tests_init.vh"
  end
  always @(posedge sclk or posedge cs_n) begin
   if(cs_n) begin bits=0;cmdpos=0;state=0;inbyte=0;end
