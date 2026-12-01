@@ -1,6 +1,6 @@
 .setcpu "65C02"
 .segment "CODE"
-.export boot, rdkey, cout, stopcheck, cls, color, locate, demo, bankcall
+.export boot, rdkey, cout, stopcheck, cls, color, locate, demo, bankcall, banktest
 col=$0200
 row=$0201
 ch=$0202

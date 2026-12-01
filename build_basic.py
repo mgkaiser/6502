@@ -105,7 +105,7 @@ def jump(addr):
     return bytes([0x4c,addr&255,addr>>8])
 image=assemble((ROOT/"program.asm").read_text())
 image[0x6000:0x7000]=(out/"console.bin").read_bytes()
-for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck")]:
+for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffdf,"banktest"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 boot=symbol(out/"console.lbl","boot")
 image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")
