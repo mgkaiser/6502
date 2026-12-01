@@ -4,6 +4,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 OPS = {"lda":{"imm":169,"zp":165,"abs":173,"x":189},"sta":{"zp":133,"abs":141},"ldx":{"imm":162},"cpx":{"imm":224},"asl":{"imp":10},"inx":{"imp":232},"bne":{"rel":208},"inc":{"zp":230},"dec":{"zp":198},"cmp":{"imm":201},"adc":{"imm":105,"zp":101},"clc":{"imp":24},"jmp":{"abs":76},"rti":{"imp":64}}
+OPS.update({"jsr":{"abs":32},"bcc":{"rel":144},"beq":{"rel":240},"lsr":{"imp":74},"tax":{"imp":170},"and":{"imm":41}})
 BASE = 0x8000
 
 def assemble(source):
@@ -39,7 +40,7 @@ def assemble(source):
                 else:
                     if not arg or arg == 'a':
                         mode = 'imp'
-                    elif op == 'bne':
+                    elif op in ('bne','bcc','beq'):
                         mode = 'rel'
                     elif arg.startswith('#'):
                         mode, arg = 'imm', arg[1:]
