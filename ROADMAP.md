@@ -123,3 +123,14 @@ See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled r
 
 ### Sprite service increment
 - Build 104.1 and RTL 151 passed; user confirmed good checkpoint. Source adds fixed-ROM NMI service for eight sprites, DDA movement and independent frame cycling, tokens D7–DB, reserved RAM $7B00–$7B83. Short non-prefix command names avoid tokenizer ambiguity. Hardware still supports 64 sprites; software service initially limited to eight. Build/runtime validation pending. Verify NMI register preservation, timing, animation and arithmetic before expanding.
+
+## Approved architecture migration (2026-12-01)
+Rollback: checkpoint/pre-reu-memory-map at 4bc6936704aa28547484d6daa237d8dcb1d33c3a.
+This section supersedes earlier memory-map and banked-RAM plans. Implementation pending.
+
+- $0000–$BEFF: unbanked RAM; $BF00–$BFFF: 256-byte I/O page; $C000–$DFFF: fifteen selectable 8 KiB ROM banks; $E000–$FFFF: fixed 8 KiB ROM. Physical ROM remains 128 KiB.
+- Existing I/O offsets move from $7FF0–$7FFF to $BFF0–$BFFF. Reserve $BF40–$BF7F for sound and $BFC0–$BFCF for REU. Unassigned ports must not alias video registers.
+- Remove CPU-mapped expansion RAM; replace with REU-style DMA. Preserve BASIC token IDs; explicitly document replacement semantics for BPEEK/BPOKE rather than silently reusing tokens.
+- REU address width 24 bits; physical capacity configurable. Support main RAM/REU transfers, then asynchronous REU/VRAM transfers in both directions. VRAM-only transfers must not stall CPU execution except contended CPU VRAM accesses; renderer deadlines take priority. Busy, completion, error and optional IRQ status; latch descriptors at start; reject invalid addresses and writes into ROM/I/O. VRAM addressing must cover all 256 KiB (18 bits), not just the 16-bit CPU address field.
+- Stage 1: relocate I/O and workspace, repartition BASIC and showcase, rebuild ROM layout and update both tops and tests together. Preserve fixed KERNAL entry points. Generate linker-based ROM utilization map. Stage 2: REU main RAM DMA and tests. Stage 3: VRAM DMA arbitration and asynchronous execution tests. Stage 4: BASIC/KERNAL APIs and preloaded demos.
+- Keep conditional branches in range; verify assembly, ROM bank boundaries, arithmetic, disk, sprites and DMA before merging. Do not publish incompatible generated ROMs to main.
