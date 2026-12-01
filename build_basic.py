@@ -82,7 +82,6 @@ s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
         keyword_rts "LOCATE", MGK_LOCATE
         keyword_rts "VPOKE", MGK_VPOKE
         keyword_rts "DEMO", MGK_DEMO
-        keyword_rts "CATALOG", MGK_CATALOG
         count_tokens""")
 s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
 p.write_text(s)
