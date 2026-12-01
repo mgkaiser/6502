@@ -474,9 +474,9 @@ test_directory:
  tya
  adc #0
  cmp TESTCL+1
- bne @bad
+ jne @bad
  cpx TESTCL
- bne @bad
+ jne @bad
  ldx #31
  lda #0
 @clear:
