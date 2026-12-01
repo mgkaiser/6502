@@ -15,6 +15,11 @@ boot:
  stz $7c90
  stz $7c91
  stz $7ff6
+ ldx #0
+@sprites_clear:
+ stz $7b00,x
+ inx
+ bpl @sprites_clear
  lda #1
  sta $7ff4
  sta $7ff5
@@ -290,6 +295,7 @@ locate:
  stx row
  rts
 demo:
+ stz $7ff6
  sei
  ldx #$ff
  txs
@@ -363,3 +369,166 @@ bpoke:
  sta $7ffd
  plp
  rts
+
+.export sprite_arm, sprite_nmi
+sp=$7b00
+sprite_arm:
+ lda $7ff6
+ ora #1
+ sta $7ff6
+ rts
+; Preserve foreground VRAM pointer and increment; no BASIC zero page.
+sprite_nmi:
+ pha
+ phx
+ phy
+ cld
+ lda $7ff0
+ pha
+ lda $7ff1
+ pha
+ lda $7ff2
+ pha
+ lda $7ff4
+ pha
+ lda #1
+ sta $7ff4
+ ldx #0
+@slot:
+ lda sp+15,x
+ bne :+
+ jmp @next
+:
+ lda sp+2,x
+ beq @animation
+ ; DDA: add absolute distance each frame, subtract duration
+ ; repeatedly; move one pixel toward target per subtraction.
+ lda sp+8,x
+ clc
+ adc sp+5,x
+ ldy #0
+ bcc @xcheck
+ iny
+@xcheck:
+ cpy #0
+ bne @xstep
+ cmp sp+7,x
+ bcc @xsave
+@xstep:
+ sec
+ sbc sp+7,x
+ bcs :+
+ dey
+:
+ pha
+ lda sp,x
+ cmp sp+3,x
+ beq @xdone
+ bcc @xinc
+ dec sp,x
+ bra @xdone
+@xinc:
+ inc sp,x
+@xdone:
+ pla
+ bra @xcheck
+@xsave:
+ sta sp+8,x
+ lda sp+9,x
+ clc
+ adc sp+6,x
+ ldy #0
+ bcc @ycheck
+ iny
+@ycheck:
+ cpy #0
+ bne @ystep
+ cmp sp+7,x
+ bcc @ysave
+@ystep:
+ sec
+ sbc sp+7,x
+ bcs :+
+ dey
+:
+ pha
+ lda sp+1,x
+ cmp sp+4,x
+ beq @ydone
+ bcc @yinc
+ dec sp+1,x
+ bra @ydone
+@yinc:
+ inc sp+1,x
+@ydone:
+ pla
+ bra @ycheck
+@ysave:
+ sta sp+9,x
+ dec sp+2,x
+@animation:
+ lda sp+10,x
+ beq @position
+ dec sp+14,x
+ bne @position
+ lda sp+10,x
+ sta sp+14,x
+ lda sp+13,x
+ cmp sp+12,x
+ bcc :+
+ lda sp+11,x
+ bra @frame
+:
+ inc a
+@frame:
+ sta sp+13,x
+@position:
+ stx $7ff0
+ lda #$f9
+ sta $7ff1
+ lda #3
+ sta $7ff2
+ lda sp,x
+ sta $7ff3
+ lda sp+1,x
+ sta $7ff3
+ lda sp+10,x
+ beq @next
+ ; 1bpp frame glyphs at $06000, 8 bytes each.
+ lda sp+13,x
+ asl
+ asl
+ asl
+ sta $7ff3
+ lda sp+13,x
+ lsr
+ lsr
+ lsr
+ lsr
+ lsr
+ ora #$60
+ sta $7ff3
+ stz $7ff3
+@next:
+ txa
+ clc
+ adc #16
+ tax
+ bmi :+
+ jmp @slot
+:
+ pla
+ sta $7ff4
+ pla
+ sta $7ff2
+ pla
+ sta $7ff1
+ pla
+ sta $7ff0
+ lda $7ff6
+ ora #1
+ sta $7ff6
+ ply
+ plx
+ pla
+ rti

@@ -573,6 +573,26 @@ gfx_fixed: .byte $29,1,$2c,1,$2e,0,$30,0,$31,0,$32,1,$33,0,$34,1
 
 ; Out-of-line dispatch keeps upstream relative branches in range.
 MGK_DISPATCH:
+ cmp #TOKEN_MGK_SPRMOVE
+ bne :+
+ jsr CHRGET
+ jmp MGK_SPRMOVE
+:
+ cmp #TOKEN_MGK_SPRANIM
+ bne :+
+ jsr CHRGET
+ jmp MGK_SPRANIM
+:
+ cmp #TOKEN_MGK_SPRSTOP
+ bne :+
+ jsr CHRGET
+ jmp MGK_SPRSTOP
+:
+ cmp #TOKEN_MGK_SPRITE
+ bne :+
+ jsr CHRGET
+ jmp MGK_SPRITE
+:
  cmp #TOKEN_MGK_MODE
  bne :+
  jsr CHRGET
@@ -604,3 +624,131 @@ MGK_DISPATCH:
  jmp MGK_BPOKE
 :
  jmp MGK_LEGACY_STATEMENT
+
+; Eight software-managed sprites; 16-byte records at $7b00.
+sp=$7b00
+sp_slot=$7b80
+sp_x=$7b81
+sp_y=$7b82
+sp_t=$7b83
+sp_index:
+ cpx #8
+ bcc :+
+ jmp IQERR
+:
+ txa
+ asl
+ asl
+ asl
+ asl
+ tax
+ rts
+sp_parse:
+ jsr GETBYT
+ jsr sp_index
+ stx sp_slot
+ rts
+sp_xy:
+ jsr sp_parse
+ jsr COMBYTE
+ stx sp_x
+ jsr COMBYTE
+ stx sp_y
+ rts
+MGK_SPRITE:
+ jsr sp_xy
+ ldx sp_slot
+ lda #0
+ sta sp+2,x
+ lda sp_x
+ sta sp,x
+ lda sp_y
+ sta sp+1,x
+ lda #1
+ sta sp+15,x
+ jmp $f006
+MGK_SPRMOVE:
+ jsr sp_xy
+ jsr COMBYTE
+ cpx #0
+ bne :+
+ jmp IQERR
+:
+ stx sp_t
+ ldx sp_slot
+ lda #0
+ sta sp+2,x
+ lda sp_x
+ sta sp+3,x
+ sec
+ sbc sp,x
+ bcs :+
+ eor #$ff
+ clc
+ adc #1
+:
+ sta sp+5,x
+ lda sp_y
+ sta sp+4,x
+ sec
+ sbc sp+1,x
+ bcs :+
+ eor #$ff
+ clc
+ adc #1
+:
+ sta sp+6,x
+ lda #0
+ sta sp+8,x
+ sta sp+9,x
+ lda sp_t
+ sta sp+7,x
+ sta sp+2,x
+ lda #1
+ sta sp+15,x
+ jmp $f006
+MGK_SPRSTOP:
+ jsr sp_parse
+ lda #0
+ sta sp+2,x
+ sta sp+10,x
+ rts
+MGK_SPRANIM:
+ jsr sp_xy
+ lda sp_x
+ cmp sp_y
+ bcc :+
+ beq :+
+ jmp IQERR
+:
+ jsr COMBYTE
+ cpx #0
+ bne :+
+ jmp IQERR
+:
+ stx sp_t
+ ldx sp_slot
+ lda #0
+ sta sp+10,x
+ lda sp_x
+ sta sp+11,x
+ sta sp+13,x
+ lda sp_y
+ sta sp+12,x
+ lda sp_t
+ sta sp+14,x
+ sta sp+10,x
+ lda #1
+ sta sp+15,x
+ jmp $f006
+MGK_SPRBUSY:
+ jsr CHRGET
+ jsr CHKOPN
+ jsr GETBYT
+ jsr sp_index
+ lda sp+2,x
+ pha
+ jsr CHKCLS
+ pla
+ tay
+ jmp SNGFLT

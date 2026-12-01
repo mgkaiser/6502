@@ -118,7 +118,7 @@ s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
 s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
 s = replace_once(s, 'keyword_rts "LOAD", LOAD', 'keyword_rts "LOAD", MGK_LOAD')
 s = replace_once(s, 'keyword_rts "SAVE", SAVE', 'keyword_rts "SAVE", MGK_SAVE')
-s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        keyword "BPEEK", TOKEN_MGK_BPEEK\n        keyword "BPOKE", TOKEN_MGK_BPOKE\n        keyword "MODE", TOKEN_MGK_MODE\n        keyword "PLOT", TOKEN_MGK_PLOT\n        keyword "LINE", TOKEN_MGK_LINE\n        keyword "SCROLL", TOKEN_MGK_SCROLL\n        keyword "BLIT", TOKEN_MGK_BLIT\n        .segment "KEYWORDS"\n\t\t.byte   0')
+s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        keyword "BPEEK", TOKEN_MGK_BPEEK\n        keyword "BPOKE", TOKEN_MGK_BPOKE\n        keyword "MODE", TOKEN_MGK_MODE\n        keyword "PLOT", TOKEN_MGK_PLOT\n        keyword "LINE", TOKEN_MGK_LINE\n        keyword "SCROLL", TOKEN_MGK_SCROLL\n        keyword "BLIT", TOKEN_MGK_BLIT\n        keyword "SPRMOVE", TOKEN_MGK_SPRMOVE\n        keyword "SPRANIM", TOKEN_MGK_SPRANIM\n        keyword "SPRSTOP", TOKEN_MGK_SPRSTOP\n        keyword "SPRBUSY", TOKEN_MGK_SPRBUSY\n        keyword "SPRITE", TOKEN_MGK_SPRITE\n        .segment "KEYWORDS"\n\t\t.byte   0')
 p.write_text(s)
 p = up / "eval.s"
 s = p.read_text()
@@ -142,7 +142,7 @@ LEB69:
         bne     LEB69
         inc     INDEX+1
 LEB69:""")
-s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n        cmp #TOKEN_MGK_BPEEK\n        bne :+\n        jmp MGK_BPEEK\n:\n")
+s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n        cmp #TOKEN_MGK_SPRBUSY\n        bne :+\n        jmp MGK_SPRBUSY\n:\n        cmp #TOKEN_MGK_BPEEK\n        bne :+\n        jmp MGK_BPEEK\n:\n")
 p.write_text(s)
 p = up / "flow1.s"
 s = p.read_text()
@@ -173,6 +173,9 @@ for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"dem
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 for addr,name in [(0xf000,"bpeek"),(0xf003,"bpoke")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
+for addr,name in [(0xf006,"sprite_arm")]:
+    image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
+image[0x7ffa:0x7ffc]=symbol(out/"console.lbl","sprite_nmi").to_bytes(2,"little")
 boot=symbol(out/"console.lbl","boot")
 image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")
 # Verify actual assembled keyword bytes, not just source order.

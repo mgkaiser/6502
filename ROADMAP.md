@@ -120,3 +120,6 @@ See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled r
 ### Arithmetic regression
 - User reproduced `?1+1` failing with `?SN ERROR IN 11736`, independent of VRAM and loops. Identified upstream OSI FRM_STACK2 return-address increment without page carry as a plausible layout-sensitive cause; selected upstream carry-aware implementation locally. Rebuild and runtime confirmation pending; do not mark resolved until arithmetic and FOR/NEXT tests pass.
 - Firmware rule: keep conditional branches local, use inverse branch plus JMP or long-branch macros for distant targets, and verify assembly before declaring completion.
+
+### Sprite service increment
+- Build 104.1 and RTL 151 passed; user confirmed good checkpoint. Source adds fixed-ROM NMI service for eight sprites, DDA movement and independent frame cycling, tokens D7–DB, reserved RAM $7B00–$7B83. Short non-prefix command names avoid tokenizer ambiguity. Hardware still supports 64 sprites; software service initially limited to eight. Build/runtime validation pending. Verify NMI register preservation, timing, animation and arithmetic before expanding.

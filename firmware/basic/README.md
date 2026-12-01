@@ -17,3 +17,6 @@ Banked RAM: `BPOKE 0,123,42` writes offset 123 of RAM bank 0; `PRINT BPEEK(0,123
 
 ## Graphics (browser backend; pending build/runtime validation)
 MODE 0 selects bitmap at $10000; MODE 1 restores text mode, MODE 2 selects 2bpp tiles. MODE resets scroll but does not clear VRAM. PLOT x,y,color and LINE x1,y1,x2,y2,color draw into the fixed bitmap (x 0–255, y 0–239, color 0–255). SCROLL x,y sets absolute hardware scroll. BLIT sx,sy,dx,dy,width,height copies a rectangle within the bitmap, forward only; overlapping copies are not generally safe. Width and height are 1–255 and rectangles must fit. These commands change video I/O registers. Use MODE 1 before returning to the text prompt. GRAPHICS contains FAN.BAS, SCROLL.BAS and MOSAIC.BAS; load from the root with CHDIR "GRAPHICS". Press a key to return to text. Demos change the shared palette; reset restores console colors.
+
+### Autonomous sprites (initial eight-slot service)
+SPRITE n,x,y sets position; SPRMOVE n,x,y,t moves over 1–255 video frames; SPRANIM n,first,last,t cycles 1bpp glyphs at $06000 + frame*8; SPRSTOP n stops both; SPRBUSY(n) returns remaining movement frames (zero when idle). n=0–7. Configure descriptor enable/color with VPOKE before use. The service owns position and animated glyph fields. BASIC RAM ends at $7B00. Pending runtime validation.
