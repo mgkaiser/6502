@@ -8195,7 +8195,7 @@
     extra_rom[17'h02018] = 8'h44;
     extra_rom[17'h02019] = 8'h20;
     extra_rom[17'h0201A] = 8'h36;
-    extra_rom[17'h0201B] = 8'h36;
+    extra_rom[17'h0201B] = 8'h37;
     extra_rom[17'h0201C] = 8'h2E;
     extra_rom[17'h0201D] = 8'h31;
     extra_rom[17'h0201E] = 8'h0D;
