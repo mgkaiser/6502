@@ -118,11 +118,15 @@ s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
 s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
 s = replace_once(s, 'keyword_rts "LOAD", LOAD', 'keyword_rts "LOAD", MGK_LOAD')
 s = replace_once(s, 'keyword_rts "SAVE", SAVE', 'keyword_rts "SAVE", MGK_SAVE')
-s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        .segment "KEYWORDS"\n\t\t.byte   0')
+s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        keyword "BPEEK", TOKEN_MGK_BPEEK\n        keyword "BPOKE", TOKEN_MGK_BPOKE\n        .segment "KEYWORDS"\n\t\t.byte   0')
 p.write_text(s)
 p = up / "eval.s"
 s = p.read_text()
-s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n")
+s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n        cmp #TOKEN_MGK_BPEEK\n        bne :+\n        jmp MGK_BPEEK\n:\n")
+p.write_text(s)
+p = up / "flow1.s"
+s = p.read_text()
+s = replace_once(s, "EXECUTE_STATEMENT1:\n", "EXECUTE_STATEMENT1:\n        cmp #TOKEN_MGK_BPOKE\n        bne :+\n        jsr CHRGET\n        jmp MGK_BPOKE\n:\n        sec\n")
 p.write_text(s)
 (up/"mgk_extensions.s").write_text((ROOT/"firmware/basic/extensions.s").read_text())
 p = up / "msbasic.s"
@@ -145,6 +149,8 @@ def jump(addr):
 image=assemble((ROOT/"program.asm").read_text())
 image[0x6000:0x7000]=(out/"console.bin").read_bytes()
 for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffdf,"banktest"),(0xffe2,"catalog"),(0xffe5,"file_save_fixed"),(0xffe8,"file_load_fixed"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck"),(0xfff4,"disk_fixed")]:
+    image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
+for addr,name in [(0xf000,"bpeek"),(0xf003,"bpoke")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 boot=symbol(out/"console.lbl","boot")
 image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")

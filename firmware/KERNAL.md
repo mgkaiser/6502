@@ -108,3 +108,6 @@ resolve all cases. Do not infer that these planned features are available.
 ## Planned sprite animation API
 
 SPRMOVE sprite,x1,y1,x2,y2,frames schedules autonomous linear motion at vertical blank; SPRBUSY(sprite) reports active movement; SPRSTOP sprite cancels. Duration is in video frames, not interpreter iterations. Design requires interrupt-safe VRAM register preservation and per-sprite state. Not implemented yet.
+
+## Banked RAM
+$7FFD is now an eight-bit selector. $80/$81 map two independent 16 KiB RAM banks at $8000–$BFFF. Fixed ROM remains mapped. $F000 BPEEK and $F003 BPOKE accept A=$80/$81, X=offset low, Y=offset high (0–63); BPEEK returns A and clobbers X, BPOKE takes value at $0210. Both restore the caller bank and preserve $06/$07 and interrupt flags. Call only with valid inputs; NMI handlers must not use these scratch locations. BASIC stays in bank 1 and uses these fixed-ROM services.

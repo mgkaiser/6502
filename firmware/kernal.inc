@@ -23,3 +23,7 @@ K_CHDIR     = 2
 K_RMDIR     = 3
 K_ERR_FAT   = $E1
 K_ERR_END   = $E2
+
+K_BPEEK = $F000
+K_BPOKE = $F003
+K_BANK_VALUE = $0210

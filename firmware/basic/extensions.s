@@ -247,3 +247,54 @@ MGK_GET:
 @finish:
         jsr PUTNEW
         jmp CHRGET
+
+; BPEEK(bank,offset), BPOKE bank,offset,value. Banks numbered 0/1.
+mgk_bargs:
+ jsr GETBYT
+ cpx #2
+ bcc :+
+ jmp IQERR
+:
+ txa
+ ora #$80
+ pha
+ jsr CHKCOM
+ jsr FRMNUM
+ jsr mgk_addr
+ lda $020a
+ bne @bad
+ lda $0209
+ cmp #$40
+ bcs @bad
+ pla
+ rts
+@bad:
+ pla
+ jmp IQERR
+MGK_BPEEK:
+ jsr CHRGET
+ jsr CHKOPN
+ jsr mgk_bargs
+ pha
+ jsr CHKCLS
+ pla
+ ldx $0208
+ ldy $0209
+ jsr $f000
+ tay
+ jmp SNGFLT
+MGK_BPOKE:
+ jsr mgk_bargs
+ pha
+ lda $0208
+ pha
+ lda $0209
+ pha
+ jsr COMBYTE
+ stx $0210
+ pla
+ tay
+ pla
+ tax
+ pla
+ jmp $f003

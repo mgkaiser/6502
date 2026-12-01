@@ -12,3 +12,5 @@ See [KERNAL API](../KERNAL.md) and [assembler include](../kernal.inc) for the fi
 
 ## Preloaded tests
 The volatile simulator SD card starts with TESTS containing seven tokenized BASIC programs. CHDIR "TESTS", CATALOG, LOAD "KEYBOARD.BAS", RUN. Sources are in tests/basic; build_sd_tests.py regenerates sd_tests_init.vh from tokens.lock. DISK.BAS creates and removes TEMP; use a fresh card or remove a leftover TEMP before rerunning. The FPGA uses a physical SD card and is not preloaded.
+
+Banked RAM: `BPOKE 0,123,42` writes offset 123 of RAM bank 0; `PRINT BPEEK(0,123)` reads it. Bank 0 or 1, offset 0–16383. BASIC program memory is unchanged. Do not POKE the bank selector from BASIC. BANK.BAS tests both banks.

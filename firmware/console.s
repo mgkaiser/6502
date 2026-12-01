@@ -296,3 +296,70 @@ demo:
  stz $7ffd
  jmp $8000
 .include "bankcall.s"
+
+.export bpeek, bpoke
+; A=bank selector ($80/$81), X=offset low, Y=offset high ($00-$3f).
+; Fixed code, self-contained pointer in reserved RAM; preserve caller bank.
+bpeek:
+ php
+ sei
+ sta $020d
+ stx $020e
+ tya
+ ora #$80
+ sta $020f
+ lda $7ffd
+ pha
+ lda $020d
+ sta $7ffd
+ ; use a saved zero-page pointer for indirect access
+ lda $06
+ pha
+ lda $07
+ pha
+ lda $020e
+ sta $06
+ lda $020f
+ sta $07
+ lda ($06)
+ tax
+ pla
+ sta $07
+ pla
+ sta $06
+ pla
+ sta $7ffd
+ txa
+ plp
+ rts
+; Write value in $0210; same bank/offset inputs.
+bpoke:
+ php
+ sei
+ sta $020d
+ stx $020e
+ tya
+ ora #$80
+ sta $020f
+ lda $7ffd
+ pha
+ lda $020d
+ sta $7ffd
+ lda $06
+ pha
+ lda $07
+ pha
+ lda $020e
+ sta $06
+ lda $020f
+ sta $07
+ lda $0210
+ sta ($06)
+ pla
+ sta $07
+ pla
+ sta $06
+ pla
+ sta $7ffd
+ plp
+ rts
