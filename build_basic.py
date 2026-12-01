@@ -127,6 +127,7 @@ p.write_text(s)
 p = up / "flow1.s"
 s = p.read_text()
 s = replace_once(s, "EXECUTE_STATEMENT1:\n", "EXECUTE_STATEMENT1:\n        cmp #TOKEN_MGK_BPOKE\n        bne :+\n        jsr CHRGET\n        jmp MGK_BPOKE\n:\n        sec\n")
+s = replace_once(s, "        beq     RET1\n", "        jeq     RET1\n")
 p.write_text(s)
 (up/"mgk_extensions.s").write_text((ROOT/"firmware/basic/extensions.s").read_text())
 p = up / "msbasic.s"
