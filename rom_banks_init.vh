@@ -8137,8 +8137,8 @@
     extra_rom[17'h01FDE] = 8'h4C;
     extra_rom[17'h01FDF] = 8'h44;
     extra_rom[17'h01FE0] = 8'h20;
-    extra_rom[17'h01FE1] = 8'h35;
-    extra_rom[17'h01FE2] = 8'h39;
+    extra_rom[17'h01FE1] = 8'h36;
+    extra_rom[17'h01FE2] = 8'h30;
     extra_rom[17'h01FE3] = 8'h2E;
     extra_rom[17'h01FE4] = 8'h31;
     extra_rom[17'h01FE5] = 8'h0D;
