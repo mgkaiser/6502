@@ -653,7 +653,7 @@ disk_command:
  beq @directory
  cmp #0
  jne fat_invalid
- bra @remove
+ jmp @remove
 @directory:
  cmp #$10
  jne fat_invalid
