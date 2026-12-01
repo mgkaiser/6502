@@ -92,6 +92,16 @@ for label in ("L25F5", "L25FD"):
     s = replace_once(s, label+":\n        iny\n        lda     TOKEN_NAME_TABLE,y", label+":\n        iny\n        bne :+\n        inc INDEX+1\n:\n        lda (INDEX),y")
 p.write_text(s)
 
+# Console owns physical wrapping. Synchronize BASIC's logical column after
+# every character, including direct KERNAL output and cursor positioning.
+p = up / "print.s"
+s = p.read_text()
+s = replace_once(s, "OUTDO:\n", "OUTDO:\n        pha\n        lda $0200\n        sta POSX\n        pla\n")
+s = replace_once(s, "        jsr     MONCOUT\n", "        jsr     MONCOUT\n        pha\n        lda $0200\n        sta POSX\n        pla\n")
+# Do not generate a second CR at the width boundary; console defers wrap.
+s = replace_once(s, "        jsr     CRDO\n  .endif\nL2A4C:", "        nop\n        nop\n        nop\n  .endif\nL2A4C:")
+p.write_text(s)
+
 p = up / "token.s"
 s = p.read_text()
 s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
@@ -111,7 +121,7 @@ s = replace_once(s, 'keyword_rts "SAVE", SAVE', 'keyword_rts "SAVE", MGK_SAVE')
 p.write_text(s)
 (up/"mgk_extensions.s").write_text((ROOT/"firmware/basic/extensions.s").read_text())
 p = up / "msbasic.s"
-p.write_text(p.read_text()+"\n.include \"mgk_extensions.s\"\n.export COLD_START\n")
+p.write_text(p.read_text()+"\n.include \"mgk_extensions.s\"\n.export COLD_START\n.export TOKEN_NAME_TABLE\n")
 p = up / "osi.cfg"
 cfg = p.read_text().replace("start = $A000, size = $3F00","start = $8003, size = $3FFD")
 (out/"basic.cfg").write_text(cfg)
@@ -133,6 +143,21 @@ for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"dem
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 boot=symbol(out/"console.lbl","boot")
 image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")
+# Verify actual assembled keyword bytes, not just source order.
+raw = (out/"basic.bin").read_bytes()
+offset = symbol(out/"basic.lbl","TOKEN_NAME_TABLE") - 0x8003
+actual = []
+word = ""
+for b in raw[offset:]:
+    if b == 0:
+        break
+    word += chr(b & 127)
+    if b & 128:
+        actual.append(word)
+        word = ""
+expected = [line.split(" ",1)[1] for line in (ROOT/"firmware/basic/tokens.lock").read_text().splitlines()]
+if actual != expected:
+    raise ValueError("BASIC token ABI mismatch: " + repr(actual))
 bank=jump(symbol(out/"basic.lbl","COLD_START"))+(out/"basic.bin").read_bytes()
 assert len(bank)<=16384
 bank = bank.ljust(16384, bytes([0xea]))

@@ -104,3 +104,7 @@ public raw-sector wrappers, richer error codes, permanent BASIC token assignment
 and saved-program format versioning. The double-newline wrap issue remains open:
 BASIC and console track columns separately; deferred console wrap alone did not
 resolve all cases. Do not infer that these planned features are available.
+
+## Planned sprite animation API
+
+SPRMOVE sprite,x1,y1,x2,y2,frames schedules autonomous linear motion at vertical blank; SPRBUSY(sprite) reports active movement; SPRSTOP sprite cancels. Duration is in video frames, not interpreter iterations. Design requires interrupt-safe VRAM register preservation and per-sprite state. Not implemented yet.
