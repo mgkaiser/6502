@@ -45,7 +45,7 @@ memory_prompt = """        lda     #<QT_MEMORY_SIZE
 """
 s = replace_once(s, memory_prompt, """        lda     #$00
         sta     LINNUM
-        lda     #$7F
+        lda     #$7C
         sta     LINNUM+1
         jmp     L40FA
 """)
