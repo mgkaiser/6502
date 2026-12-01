@@ -111,6 +111,11 @@ fill:
 rdkey:
  phx
  phy
+ lda col
+ cmp #32
+ bcc :+
+ jsr advance_row
+:
  jsr position
  lda #127
  sta $7ff3
@@ -172,19 +177,25 @@ cout:
  cmp #32
  bcc done
  sta ch
+ lda col
+ cmp #32
+ bcc @write
+ jsr advance_row
+@write:
  jsr position
  lda ch
  sta $7ff3
  inc col
- lda col
- cmp #32
- bcc done
+ bra done
 newline:
+ jsr advance_row
+ bra done
+advance_row:
  stz col
  inc row
  lda row
  cmp #30
- bcc done
+ bcc @return
  dec row
  ; copy rows 1..29 upward using rectangular blitter
  ldx #0
@@ -211,7 +222,8 @@ newline:
 @clear: sta $7ff3
  dex
  bne @clear
- bra done
+@return:
+ rts
 back:
  lda col
  beq done
