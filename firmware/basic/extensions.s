@@ -298,3 +298,275 @@ MGK_BPOKE:
  tax
  pla
  jmp $f003
+
+; BASIC graphics workspace (below program start $0301).
+gx=$0211
+gy=$0212
+ex=$0213
+ey=$0214
+gc=$0215
+dx=$0216
+dy=$0217
+sx=$0218
+sy=$0219
+major=$021a
+count=$021b
+ax=$021c
+ay=$021d
+gw=$021e
+gh=$021f
+; Bitmap lives at $10000, separate from console maps and font.
+MGK_MODE:
+ jsr GETBYT
+ cpx #3
+ bcc :+
+ jmp IQERR
+:
+ lda #0
+ sta $7fff
+ sta $7ffe
+ lda #1
+ sta $7fff
+ lda #0
+ sta $7ffe
+ lda #2
+ sta $7fff
+ lda #1
+ sta $7ffe
+ lda #$15
+ sta $7fff
+ lda #0
+ sta $7ffe
+ lda #$16
+ sta $7fff
+ lda #0
+ sta $7ffe
+ lda #$17
+ sta $7fff
+ lda #0
+ sta $7ffe
+ lda #$18
+ sta $7fff
+ lda #0
+ sta $7ffe
+ stx $7ff5
+ rts
+gfx_y:
+ cpx #240
+ bcc :+
+ jmp IQERR
+:
+ rts
+gfx_xy:
+ jsr GETBYT
+ stx gx
+ jsr COMBYTE
+ jsr gfx_y
+ stx gy
+ rts
+gfx_end:
+ jsr COMBYTE
+ stx ex
+ jsr COMBYTE
+ jsr gfx_y
+ stx ey
+ rts
+gfx_pixel:
+ lda gx
+ sta $7ff0
+ lda gy
+ sta $7ff1
+ lda #1
+ sta $7ff2
+ lda gc
+ sta $7ff3
+ rts
+MGK_PLOT:
+ jsr gfx_xy
+ jsr COMBYTE
+ stx gc
+ jmp gfx_pixel
+MGK_LINE:
+ jsr gfx_xy
+ jsr gfx_end
+ jsr COMBYTE
+ stx gc
+ lda #1
+ sta sx
+ sta sy
+ lda ex
+ sec
+ sbc gx
+ bcs :+
+ eor #$ff
+ clc
+ adc #1
+ ldx #$ff
+ stx sx
+:
+ sta dx
+ lda ey
+ sec
+ sbc gy
+ bcs :+
+ eor #$ff
+ clc
+ adc #1
+ ldx #$ff
+ stx sy
+:
+ sta dy
+ cmp dx
+ bcs :+
+ lda dx
+:
+ sta major
+ sta count
+ lsr
+ sta ax
+ sta ay
+@loop:
+ jsr gfx_pixel
+ lda count
+ beq @done
+ dec count
+ lda ax
+ clc
+ adc dx
+ bcs @stepx
+ cmp major
+ bcc @savex
+@stepx:
+ sec
+ sbc major
+ pha
+ lda gx
+ clc
+ adc sx
+ sta gx
+ pla
+@savex:
+ sta ax
+ lda ay
+ clc
+ adc dy
+ bcs @stepy
+ cmp major
+ bcc @savey
+@stepy:
+ sec
+ sbc major
+ pha
+ lda gy
+ clc
+ adc sy
+ sta gy
+ pla
+@savey:
+ sta ay
+ jmp @loop
+@done:
+ rts
+; Absolute pixel scroll, 0..255 X, 0..239 Y.
+MGK_SCROLL:
+ jsr gfx_xy
+ lda #$15
+ sta $7fff
+ lda gx
+ sta $7ffe
+ lda #$16
+ sta $7fff
+ lda #0
+ sta $7ffe
+ lda #$17
+ sta $7fff
+ lda gy
+ sta $7ffe
+ lda #$18
+ sta $7fff
+ lda #0
+ sta $7ffe
+ rts
+; Forward rectangular bitmap copy; reject out-of-bounds rectangles.
+MGK_BLIT:
+ jsr gfx_xy
+ jsr gfx_end
+ jsr COMBYTE
+ stx gw
+ jsr COMBYTE
+ stx gh
+ lda gw
+ beq @bad
+ lda gh
+ beq @bad
+ lda gw
+ sec
+ sbc #1
+ clc
+ adc gx
+ bcs @bad
+ lda gw
+ sec
+ sbc #1
+ clc
+ adc ex
+ bcs @bad
+ lda gh
+ sec
+ sbc #1
+ clc
+ adc gy
+ bcs @bad
+ cmp #240
+ bcs @bad
+ lda gh
+ sec
+ sbc #1
+ clc
+ adc ey
+ bcs @bad
+ cmp #240
+ bcs @bad
+ jmp @setup
+@bad:
+ jmp IQERR
+@setup:
+ lda #$26
+ sta $7fff
+@wait:
+ lda $7ffe
+ and #1
+ bne @wait
+ ldx #0
+@regs:
+ lda gfx_regs,x
+ sta $7fff
+ lda gfx_vals,x
+ tay
+ lda $0211,y
+ sta $7ffe
+ inx
+ cpx #6
+ bne @regs
+ ldx #0
+@fixed:
+ lda gfx_fixed,x
+ sta $7fff
+ inx
+ lda gfx_fixed,x
+ sta $7ffe
+ inx
+ cpx #16
+ bne @fixed
+ lda #$26
+ sta $7fff
+ lda #1
+ sta $7ffe
+@finish:
+ lda $7ffe
+ and #1
+ bne @finish
+ rts
+gfx_regs: .byte $27,$28,$2a,$2b,$2d,$2f
+gfx_vals: .byte 0,1,2,3,13,14
+gfx_fixed: .byte $29,1,$2c,1,$2e,0,$30,0,$31,0,$32,1,$33,0,$34,1

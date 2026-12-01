@@ -1,5 +1,14 @@
 # Development roadmap
 
+## Current checkpoint (2026-12-01)
+
+Authoritative status: update this section with every implementation commit; distinguish source implementation, generated build and runtime validation. Historical proposals below are retained for context.
+
+- Previous published ROM checkpoint: 17bf94be2610548e7f7ce2131e7ef51c8c7a2467. Disk commands, KERNAL API, GET$, simulator TESTS directory, banked RAM BPEEK/BPOKE and BANK.BAS are implemented. Cursor-key mapping deferred. FORMAT pending.
+- New source implementation: MODE, PLOT, LINE, SCROLL, BLIT; bitmap at $10000 protects console maps/font. Appended tokens D2–D6 preserve existing token IDs. GRAPHICS directory contains FAN, SCROLL and MOSAIC demos; SD generator updated. Browser backend only.
+- **Validation pending:** assemble firmware, regenerate ROM/SD images, verify graphics commands and demos, run existing BASIC regressions. Do not treat source changes as a published working ROM until CI succeeds and runtime tests pass.
+- Next: verify graphics and existing sprite support, then interrupt-driven sprite movement and frame cycling as needed. FPGA parity, synthesis and timing remain unverified.
+
 This roadmap tracks proposed improvements and implementation progress. See README.md for the current register map. Preserve the existing browser simulator, CPU register interface, VRAM addresses, three display modes, 64 sprites and saved demo ROMs wherever possible. The experimental FPGA backend has not yet been simulation- or synthesis-validated.
 
 ## 1. Hardware reliability and FPGA readiness

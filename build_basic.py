@@ -118,7 +118,7 @@ s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
 s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
 s = replace_once(s, 'keyword_rts "LOAD", LOAD', 'keyword_rts "LOAD", MGK_LOAD')
 s = replace_once(s, 'keyword_rts "SAVE", SAVE', 'keyword_rts "SAVE", MGK_SAVE')
-s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        keyword "BPEEK", TOKEN_MGK_BPEEK\n        keyword "BPOKE", TOKEN_MGK_BPOKE\n        .segment "KEYWORDS"\n\t\t.byte   0')
+s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        keyword "BPEEK", TOKEN_MGK_BPEEK\n        keyword "BPOKE", TOKEN_MGK_BPOKE\n        keyword "MODE", TOKEN_MGK_MODE\n        keyword "PLOT", TOKEN_MGK_PLOT\n        keyword "LINE", TOKEN_MGK_LINE\n        keyword "SCROLL", TOKEN_MGK_SCROLL\n        keyword "BLIT", TOKEN_MGK_BLIT\n        .segment "KEYWORDS"\n\t\t.byte   0')
 p.write_text(s)
 p = up / "eval.s"
 s = p.read_text()
@@ -126,7 +126,7 @@ s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne
 p.write_text(s)
 p = up / "flow1.s"
 s = p.read_text()
-s = replace_once(s, "EXECUTE_STATEMENT1:\n", "EXECUTE_STATEMENT1:\n        cmp #TOKEN_MGK_BPOKE\n        bne :+\n        jsr CHRGET\n        jmp MGK_BPOKE\n:\n        sec\n")
+s = replace_once(s, "EXECUTE_STATEMENT1:\n", "EXECUTE_STATEMENT1:\n        cmp #TOKEN_MGK_MODE\n        bne :+\n        jsr CHRGET\n        jmp MGK_MODE\n:\n        cmp #TOKEN_MGK_PLOT\n        bne :+\n        jsr CHRGET\n        jmp MGK_PLOT\n:\n        cmp #TOKEN_MGK_LINE\n        bne :+\n        jsr CHRGET\n        jmp MGK_LINE\n:\n        cmp #TOKEN_MGK_SCROLL\n        bne :+\n        jsr CHRGET\n        jmp MGK_SCROLL\n:\n        cmp #TOKEN_MGK_BLIT\n        bne :+\n        jsr CHRGET\n        jmp MGK_BLIT\n:\n        cmp #TOKEN_MGK_BPOKE\n        bne :+\n        jsr CHRGET\n        jmp MGK_BPOKE\n:\n        sec\n")
 s = replace_once(s, "        beq     RET1\n", "        jeq     RET1\n")
 p.write_text(s)
 (up/"mgk_extensions.s").write_text((ROOT/"firmware/basic/extensions.s").read_text())
