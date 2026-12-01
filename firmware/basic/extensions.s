@@ -74,3 +74,6 @@ MGK_VPEEK:
         jmp SNGFLT
 MGK_DEMO:
         jmp $ffd9
+
+MGK_CATALOG:
+        jmp $ffe2

@@ -51,3 +51,79 @@ banktest:
         pla
         plp
         rts
+
+; CATALOG fixed-ROM service. No interpreter zero page used.
+catalog:
+        php
+        phx
+        phy
+        lda $7ffd
+        pha
+        lda #2
+        sta $7ffd
+        jsr $8009
+        bcs @mount_error
+        jsr $8018
+        bcs @read_error
+        stz $7c72
+@next:
+        jsr $801b
+        bcs @end
+        lda #1
+        sta $7c72
+        ldx #0
+@name:
+        lda $7c30,x
+        jsr cout
+        inx
+        cpx #8
+        bne @name
+        lda #'.'
+        jsr cout
+@ext:
+        lda $7c30,x
+        jsr cout
+        inx
+        cpx #11
+        bne @ext
+        lda #13
+        jsr cout
+        bra @next
+@end:
+        cmp #$e2
+        bne @read_error
+        lda $7c72
+        bne @return
+        ldx #0
+@empty:
+        lda catalog_empty,x
+        beq @return
+        jsr cout
+        inx
+        bra @empty
+@mount_error:
+        ldx #0
+@mount_msg:
+        lda catalog_mount_error,x
+        beq @return
+        jsr cout
+        inx
+        bra @mount_msg
+@read_error:
+        ldx #0
+@read_msg:
+        lda catalog_read_error,x
+        beq @return
+        jsr cout
+        inx
+        bra @read_msg
+@return:
+        pla
+        sta $7ffd
+        ply
+        plx
+        plp
+        rts
+catalog_empty: .byte "EMPTY DIRECTORY",13,0
+catalog_mount_error: .byte "SD/FAT16 MOUNT ERROR",13,0
+catalog_read_error: .byte "DIRECTORY READ ERROR",13,0
