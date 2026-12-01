@@ -139,3 +139,29 @@ MGK_CATALOG:
  rts
 @bad:
  jmp IQERR
+
+; FRE(1/2) report unallocated bank capacity until managed heaps exist.
+; Preserve traditional FRE for strings and all other numeric arguments.
+MGK_FRE:
+ lda VALTYP
+ bne @legacy
+ lda FACSIGN
+ bmi @legacy
+ lda FAC
+ cmp #$81
+ beq @one
+ cmp #$82
+ bne @legacy
+@one:
+ ; QINT converts the FAC; compare exact integers using mantissa first.
+ lda FAC+1
+ and #$7f
+ bne @legacy
+ lda FAC+2
+ ora FAC+3
+ bne @legacy
+ lda #$40
+ ldy #0
+ jmp GIVAYF
+@legacy:
+ jmp FRE
