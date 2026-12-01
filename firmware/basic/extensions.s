@@ -77,6 +77,10 @@ MGK_DEMO:
 
 ; Literal confirmation only; CHRGET advances past each character.
 MGK_FORMAT:
+ pha
+ lda #'P'
+ jsr $ffee
+ pla
  cmp #$22
  bne @bad
  jsr CHRGET
@@ -93,6 +97,8 @@ MGK_FORMAT:
  bne @bad
  jsr CHRGET
  bne @bad
+ lda #'B'
+ jsr $ffee
  ldx #0
  jsr $ffdf
  bcs @bad
@@ -100,6 +106,8 @@ MGK_FORMAT:
 @bad:
  jmp IQERR
 MGK_CATALOG:
+ lda #'B'
+ jsr $ffee
  ldx #1
  jsr $ffdf
  bcs @bad
