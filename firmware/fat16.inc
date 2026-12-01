@@ -324,6 +324,12 @@ fat_dir_next:
  cpy #32
  bne @uppercopy
 @advance:
+ lda DIRLBA
+ sta $7c40
+ lda DIRLBA+1
+ sta $7c41
+ lda DIRINDEX
+ sta $7c42
  inc DIRINDEX
  lda DIRINDEX
  cmp #16
@@ -370,5 +376,126 @@ fat_find:
  cpx #11
  bne @compare
  lda #0
+ clc
+ rts
+
+; Directory entry writeback: $7c40/41 sector, $7c42 slot.
+; DIRENT contains the replacement entry.
+fat_entry_write:
+ lda $7c40
+ sta LBA
+ lda $7c41
+ sta LBA+1
+ stz LBA+2
+ stz LBA+3
+ jsr read_sector
+ jcs fat_return
+ lda $7c42
+ and #7
+ asl
+ asl
+ asl
+ asl
+ asl
+ tax
+ lda $7c42
+ and #8
+ bne @upper
+ ldy #0
+@lower:
+ lda DIRENT,y
+ sta BUF,x
+ inx
+ iny
+ cpy #32
+ bne @lower
+ jmp write_sector
+@upper:
+ ldy #0
+@copy:
+ lda DIRENT,y
+ sta BUF+256,x
+ inx
+ iny
+ cpy #32
+ bne @copy
+ jmp write_sector
+
+; Convert validated cluster to data-sector LBA.
+fat_data_lba:
+ jsr fat_address
+ jcs fat_return
+ sec
+ lda CLUSTER
+ sbc #2
+ tax
+ lda CLUSTER+1
+ sbc #0
+ tay
+ txa
+ clc
+ adc DATASTART
+ sta LBA
+ tya
+ adc DATASTART+1
+ sta LBA+1
+ clc
+ rts
+
+; Find free root slot, including deleted entries.
+fat_free_slot:
+ jsr fat_dir_open
+@sector:
+ lda DIRLEFT
+ ora DIRLEFT+1
+ jeq fat_invalid
+ lda DIRLBA
+ sta LBA
+ lda DIRLBA+1
+ sta LBA+1
+ stz LBA+2
+ stz LBA+3
+ jsr read_sector
+ jcs fat_return
+ ldx #0
+ ldy #0
+@scan:
+ lda BUF,x
+ beq @found
+ cmp #$e5
+ beq @found
+ iny
+ txa
+ clc
+ adc #32
+ tax
+ bne @scan
+@scan2:
+ lda BUF+256,x
+ beq @found
+ cmp #$e5
+ beq @found
+ iny
+ txa
+ clc
+ adc #32
+ tax
+ bne @scan2
+ inc DIRLBA
+ bne :+
+ inc DIRLBA+1
+:
+ lda DIRLEFT
+ bne :+
+ dec DIRLEFT+1
+:
+ dec DIRLEFT
+ bra @sector
+@found:
+ sty $7c42
+ lda DIRLBA
+ sta $7c40
+ lda DIRLBA+1
+ sta $7c41
  clc
  rts

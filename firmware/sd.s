@@ -24,6 +24,9 @@ jmp fat_find
 jmp test_alloc
 jmp test_data
 jmp test_release
+jmp fat_entry_write
+jmp fat_data_lba
+jmp fat_free_slot
 ; A=outgoing byte, returns incoming byte; X/Y preserved.
 transfer:
  sta SPI
