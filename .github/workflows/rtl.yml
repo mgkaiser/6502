@@ -7,12 +7,12 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Install simulators
-        run: sudo apt-get update && sudo apt-get install -y iverilog verilator
+        run: sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y iverilog verilator
       - name: Verify ROM assembly
         run: |
           python3 - <<'PY'
