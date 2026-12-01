@@ -84,9 +84,13 @@ mgk_filename:
  jsr FRMEVL
  jsr FRESTR
  cmp #1
- bcc @bad
+ bcs :+
+ jmp IQERR
+:
  cmp #13
- bcs @bad
+ bcc :+
+ jmp IQERR
+:
  sta $7c8e
  ldx #10
  lda #' '
@@ -96,6 +100,23 @@ mgk_filename:
  bpl @pad
  ldy #0
  ldx #0
+ lda (INDEX),y
+ cmp #'.'
+ bne @next
+ lda $7c8e
+ cmp #1
+ beq @special
+ cmp #2
+ bne @bad
+ iny
+ lda (INDEX),y
+ cmp #'.'
+ bne @bad
+ sta $7c21
+@special:
+ lda #'.'
+ sta $7c20
+ rts
 @next:
  lda (INDEX),y
  cmp #'.'
@@ -136,6 +157,7 @@ mgk_filename:
  iny
  cpy $7c8e
  bne @next
+ jmp @bad
 @popbad:
  pla
 @bad:
@@ -144,6 +166,9 @@ mgk_file_args:
  lda #0
  sta $7c8f
  jsr mgk_filename
+ lda $7c20
+ cmp #'.'
+ beq mgk_disk_error
  lda TXTTAB
  sta $7c80
  lda TXTTAB+1
@@ -179,3 +204,24 @@ MGK_LOAD:
  jmp CLEAR
 mgk_disk_error:
  jmp IQERR
+
+MGK_DELETE:
+ lda #0
+ beq mgk_dir_command
+MGK_MKDIR:
+ lda #1
+ bne mgk_dir_command
+MGK_CHDIR:
+ lda #2
+ bne mgk_dir_command
+MGK_RMDIR:
+ lda #3
+mgk_dir_command:
+ pha
+ lda #0
+ sta $7c8f
+ jsr mgk_filename
+ pla
+ jsr $fff4
+ bcs mgk_disk_error
+ rts

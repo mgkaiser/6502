@@ -100,6 +100,10 @@ s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
         keyword_rts "VPOKE", MGK_VPOKE
         keyword_rts "DEMO", MGK_DEMO
         keyword_rts "CATALOG", MGK_CATALOG
+        keyword_rts "DELETE", MGK_DELETE
+        keyword_rts "MKDIR", MGK_MKDIR
+        keyword_rts "CHDIR", MGK_CHDIR
+        keyword_rts "RMDIR", MGK_RMDIR
         count_tokens""")
 s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
 s = replace_once(s, 'keyword_rts "LOAD", LOAD', 'keyword_rts "LOAD", MGK_LOAD')
@@ -125,7 +129,7 @@ def jump(addr):
     return bytes([0x4c,addr&255,addr>>8])
 image=assemble((ROOT/"program.asm").read_text())
 image[0x6000:0x7000]=(out/"console.bin").read_bytes()
-for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffdf,"banktest"),(0xffe2,"catalog"),(0xffe5,"file_save_fixed"),(0xffe8,"file_load_fixed"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck")]:
+for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffdf,"banktest"),(0xffe2,"catalog"),(0xffe5,"file_save_fixed"),(0xffe8,"file_load_fixed"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck"),(0xfff4,"disk_fixed")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 boot=symbol(out/"console.lbl","boot")
 image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")

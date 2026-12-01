@@ -86,6 +86,12 @@ catalog:
         inx
         cpx #11
         bne @ext
+        lda $7c3b
+        and #$10
+        beq :+
+        lda #'/'
+        jsr cout
+:
         lda #13
         jsr cout
         bra @next
@@ -160,6 +166,27 @@ file_fixed:
  sta $07
  pla
  sta $06
+ phx
+ plp
+ lda $7c8d
+ rts
+
+disk_fixed:
+ pha
+ lda $7ffd
+ pha
+ lda #2
+ sta $7ffd
+ tsx
+ lda $0102,x
+ jsr $803c
+ sta $7c8d
+ php
+ pla
+ tax
+ pla
+ sta $7ffd
+ pla
  phx
  plp
  lda $7c8d

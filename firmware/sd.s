@@ -30,6 +30,7 @@ jmp fat_free_slot
 jmp test_directory
 jmp file_save
 jmp file_load
+jmp disk_command
 ; A=outgoing byte, returns incoming byte; X/Y preserved.
 transfer:
  sta SPI

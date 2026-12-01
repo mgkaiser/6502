@@ -270,6 +270,24 @@ fat_alloc:
 ; Root iterator: return next live short entry in DIRENT.
 ; A=$e2, carry set at end. Skips deleted, LFN and volume labels.
 fat_dir_open:
+ stz DIRINDEX
+ lda CWD
+ ora CWD+1
+ beq @root
+ lda CWD
+ sta CLUSTER
+ sta DCUR
+ lda CWD+1
+ sta CLUSTER+1
+ sta DCUR+1
+ lda TOTAL
+ sta DCOUNT
+ lda TOTAL+1
+ sta DCOUNT+1
+ jmp dir_cluster
+@root:
+ stz DCUR
+ stz DCUR+1
  lda ROOTSTART
  sta DIRLBA
  lda ROOTSTART+1
@@ -285,7 +303,10 @@ fat_dir_open:
 fat_dir_next:
  lda DIRLEFT
  ora DIRLEFT+1
- jeq @end
+ bne @read
+ jsr dir_follow
+ jcs fat_return
+@read:
  lda DIRLBA
  sta LBA
  lda DIRLBA+1
@@ -356,6 +377,8 @@ fat_dir_next:
  clc
  rts
 @end:
+ stz DCUR
+ stz DCUR+1
  stz DIRLEFT
  stz DIRLEFT+1
  lda #$e2
@@ -364,6 +387,7 @@ fat_dir_next:
 ; Find exact uppercase, space-padded 11-byte NAME83 in root.
 fat_find:
  jsr fat_dir_open
+ jcs fat_return
 @next:
  jsr fat_dir_next
  jcs fat_return
@@ -445,10 +469,21 @@ fat_data_lba:
 ; Find free root slot, including deleted entries.
 fat_free_slot:
  jsr fat_dir_open
+ jcs fat_return
 @sector:
  lda DIRLEFT
  ora DIRLEFT+1
+ bne @read
+ jsr dir_follow
+ bcc @read
+ cmp #$e2
+ jne fat_return
+ lda DCUR
+ ora DCUR+1
  jeq fat_invalid
+ jsr dir_extend
+ jcs fat_return
+@read:
  lda DIRLBA
  sta LBA
  lda DIRLBA+1
@@ -499,3 +534,309 @@ fat_free_slot:
  sta $7c51
  clc
  rts
+
+; Directory state, separate from entry and file workspace.
+CWD=$7c90
+DCUR=$7c92
+DCOUNT=$7c94
+DNEW=$7c96
+DOLD=$7c98
+DSAVE=$7c9a
+DNEXT=$7c9c
+DOP=$7c9e
+dir_cluster:
+ jsr fat_data_lba
+ jcs fat_return
+ lda LBA
+ sta DIRLBA
+ lda LBA+1
+ sta DIRLBA+1
+ lda #1
+ sta DIRLEFT
+ stz DIRLEFT+1
+ stz DIRINDEX
+ clc
+ rts
+dir_follow:
+ lda DCUR
+ ora DCUR+1
+ beq dir_end
+ lda DCOUNT
+ ora DCOUNT+1
+ jeq fat_invalid
+ lda DCOUNT
+ bne :+
+ dec DCOUNT+1
+:
+ dec DCOUNT
+ lda DCUR
+ sta CLUSTER
+ lda DCUR+1
+ sta CLUSTER+1
+ jsr fat_get
+ jcs fat_return
+ lda FATVAL+1
+ cmp #$ff
+ bne @next
+ lda FATVAL
+ cmp #$f8
+ bcs dir_end
+@next:
+ lda FATVAL
+ sta DCUR
+ sta CLUSTER
+ lda FATVAL+1
+ sta DCUR+1
+ sta CLUSTER+1
+ jmp dir_cluster
+dir_end:
+ lda #$e2
+ sec
+ rts
+dir_zero:
+ ldx #0
+ lda #0
+@loop:
+ sta BUF,x
+ sta BUF+256,x
+ inx
+ bne @loop
+ rts
+dir_extend:
+ jsr fat_alloc
+ jcs fat_return
+ lda CLUSTER
+ sta DNEW
+ lda CLUSTER+1
+ sta DNEW+1
+ jsr fat_data_lba
+ jcs fat_return
+ jsr dir_zero
+ jsr write_sector
+ jcs fat_return
+ lda DCUR
+ sta CLUSTER
+ lda DCUR+1
+ sta CLUSTER+1
+ lda DNEW
+ sta FATVAL
+ lda DNEW+1
+ sta FATVAL+1
+ jsr fat_set
+ jcs fat_return
+ lda DNEW
+ sta DCUR
+ sta CLUSTER
+ lda DNEW+1
+ sta DCUR+1
+ sta CLUSTER+1
+ jmp dir_cluster
+; A=0 DELETE,1 MKDIR,2 CHDIR,3 RMDIR.
+disk_command:
+ sta DOP
+ jsr fat_mount
+ jcs fat_return
+ lda DOP
+ cmp #1
+ jeq disk_mkdir
+ cmp #2
+ jeq disk_chdir
+ lda NAME83
+ cmp #'.'
+ jeq fat_invalid
+ jsr fat_find
+ jcs fat_return
+ lda DIRENT+11
+ and #$10
+ ldx DOP
+ cpx #3
+ beq @directory
+ cmp #0
+ jne fat_invalid
+ bra @remove
+@directory:
+ cmp #$10
+ jne fat_invalid
+ ; Save parent entry location and target cluster across emptiness scan.
+ lda $7c50
+ sta DSAVE
+ lda $7c51
+ sta DSAVE+1
+ lda $7c52
+ sta DSAVE+2
+ lda CWD
+ sta DOLD
+ lda CWD+1
+ sta DOLD+1
+ lda DIRENT+26
+ sta CWD
+ sta DNEXT
+ lda DIRENT+27
+ sta CWD+1
+ sta DNEXT+1
+ ora CWD
+ beq @restore_bad
+ jsr fat_dir_open
+ bcs @restore
+@scan:
+ jsr fat_dir_next
+ bcs @restore
+ lda DIRENT
+ cmp #'.'
+ bne @restore_bad
+ lda DIRENT+1
+ cmp #' '
+ beq @scan
+ cmp #'.'
+ bne @restore_bad
+ lda DIRENT+2
+ cmp #' '
+ beq @scan
+@restore_bad:
+ lda #$e1
+ sec
+@restore:
+ php
+ pha
+ lda DOLD
+ sta CWD
+ lda DOLD+1
+ sta CWD+1
+ pla
+ plp
+ jcc fat_invalid
+ cmp #$e2
+ jne fat_return
+ lda DSAVE
+ sta $7c50
+ lda DSAVE+1
+ sta $7c51
+ lda DSAVE+2
+ sta $7c52
+ ; Re-read actual parent entry before marking deleted.
+ jsr fat_find
+ jcs fat_return
+@remove:
+ lda DIRENT+26
+ sta DNEXT
+ lda DIRENT+27
+ sta DNEXT+1
+ lda #$e5
+ sta DIRENT
+ jsr fat_entry_write
+ jcs fat_return
+ ; Release chain after unlinking entry.
+@release:
+ lda DNEXT
+ ora DNEXT+1
+ beq @ok
+ lda DNEXT
+ sta CLUSTER
+ lda DNEXT+1
+ sta CLUSTER+1
+ jsr fat_get
+ jcs fat_return
+ lda FATVAL
+ sta DNEXT
+ lda FATVAL+1
+ sta DNEXT+1
+ stz FATVAL
+ stz FATVAL+1
+ jsr fat_set
+ jcs fat_return
+ lda DNEXT+1
+ cmp #$ff
+ bne @release
+ lda DNEXT
+ cmp #$f8
+ bcc @release
+@ok:
+ lda #0
+ clc
+ rts
+disk_chdir:
+ lda NAME83
+ cmp #'.'
+ bne @find
+ lda NAME83+1
+ cmp #' '
+ beq @ok
+ lda CWD
+ ora CWD+1
+ beq @ok
+@find:
+ jsr fat_find
+ jcs fat_return
+ lda DIRENT+11
+ and #$10
+ jeq fat_invalid
+ lda DIRENT+26
+ sta CWD
+ lda DIRENT+27
+ sta CWD+1
+@ok:
+ lda #0
+ clc
+ rts
+disk_mkdir:
+ lda NAME83
+ cmp #'.'
+ jeq fat_invalid
+ jsr fat_find
+ jcc fat_invalid
+ cmp #$e2
+ jne fat_return
+ jsr fat_free_slot
+ jcs fat_return
+ jsr fat_alloc
+ jcs fat_return
+ lda CLUSTER
+ sta DNEW
+ lda CLUSTER+1
+ sta DNEW+1
+ jsr fat_data_lba
+ jcs fat_return
+ jsr dir_zero
+ ldx #10
+ lda #' '
+@pad:
+ sta BUF,x
+ sta BUF+32,x
+ dex
+ bpl @pad
+ lda #'.'
+ sta BUF
+ sta BUF+32
+ sta BUF+33
+ lda #$10
+ sta BUF+11
+ sta BUF+43
+ lda DNEW
+ sta BUF+26
+ lda DNEW+1
+ sta BUF+27
+ lda CWD
+ sta BUF+58
+ lda CWD+1
+ sta BUF+59
+ jsr write_sector
+ jcs fat_return
+ ldx #31
+ lda #0
+@clear:
+ sta DIRENT,x
+ dex
+ bpl @clear
+ ldx #10
+@name:
+ lda NAME83,x
+ sta DIRENT,x
+ dex
+ bpl @name
+ lda #$10
+ sta DIRENT+11
+ lda DNEW
+ sta DIRENT+26
+ lda DNEW+1
+ sta DIRENT+27
+ jmp fat_entry_write
