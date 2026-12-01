@@ -12,11 +12,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get -o Acquire::Retries=5 update && sudo apt-get -o Acquire::Retries=5 install -y cc65 iverilog
+      - run: sudo apt-get update && sudo apt-get install -y cc65 iverilog
       - run: git clone --depth 1 https://github.com/mist64/msbasic.git /tmp/msbasic
       - run: python3 build_basic.py /tmp/msbasic
       - name: Check BASIC ROM and compile both Verilog tops

@@ -45,7 +45,7 @@ memory_prompt = """        lda     #<QT_MEMORY_SIZE
 """
 s = replace_once(s, memory_prompt, """        lda     #$00
         sta     LINNUM
-        lda     #$7C
+        lda     #$7F
         sta     LINNUM+1
         jmp     L40FA
 """)
@@ -67,6 +67,12 @@ p.write_text(s)
 p = up / "osi_iscntc.s"
 p.write_text(""".segment "CODE"
 ISCNTC:
+        jsr MONISCNTC
+        bcc @return
+        lda #0
+        sec
+        jmp STOP
+@return:
         rts
 """)
 p = up / "token.s"

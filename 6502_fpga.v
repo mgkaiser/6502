@@ -21,17 +21,16 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
 
   // Video I/O occupies the top 16 bytes of the RAM window.
   wire io_select = (addr_bus[15:4] == 12'h7FF);
-  wire bank_ram = addr_bus[15] && !addr_bus[14] && (rom_bank == 8'h80 || rom_bank == 8'h81);
   wire ram_select = ~addr_bus[15] && !io_select;
-  wire rom_select = addr_bus[15] && !bank_ram;
+  wire rom_select = addr_bus[15];
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
-  reg [7:0] rom_bank;
+  reg [2:0] rom_bank;
   wire bank_select = addr_bus == 16'h7FFD;
   always @(posedge clk) begin
-    if (reset) rom_bank <= 8'd0;
-    else if (bank_select && write_enable) rom_bank <= data_bus_out;
+    if (reset) rom_bank <= 3'd0;
+    else if (bank_select && write_enable) rom_bank <= data_bus_out[2:0];
   end
   wire [7:0] io_read_data;
 
@@ -42,16 +41,10 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .sd_cs_n(sd_cs_n),.sd_sclk(sd_sclk),.sd_mosi(sd_mosi),.sd_miso(sd_miso));
   // IO reads take priority over RAM; ROM occupies $8000-$FFFF.
   assign data_bus_in = rom_select ? rom_data :
-                       bank_select ? rom_bank :
+                       bank_select ? {5'b0,rom_bank} :
                        spi_select ? spi_data :
                        io_select  ? io_read_data :
-                                    bank_ram ? bank_ram_data : ram_data;
-
-  wire [7:0] bank_ram_data;
-  RAM_sync #(.A(15), .D(8)) expansion_ram (
-    .clk(clk), .addr({rom_bank[0],addr_bus[13:0]}),
-    .din(data_bus_out), .dout(bank_ram_data), .we(write_enable && bank_ram)
-  );
+                                    ram_data;
 
   RAM_sync #(.A(15), .D(8)) ram (
     .clk(clk),
@@ -68,7 +61,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .clk(clk),
     .addr(addr_bus[14:0]),
     .dout(rom_data),
-    .bank(rom_bank[2:0])
+    .bank(rom_bank)
   );
 
   wire ready = 1'b1;

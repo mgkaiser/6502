@@ -299,11 +299,3 @@ Planned BASIC syntax: `FORMAT "YES"` (destructive, explicit confirmation), `LOAD
 ### Capacity and format implementation
 
 Bank 2 $8021 reads CMD9 CSD v2 and returns a 32-bit sector count at $7C50. $8024 initializes and formats only cards reporting exactly 8192 sectors; other capacities are rejected before writes. FORMAT "YES" invokes this routine via fixed BIOS $FFDF. CATALOG mounts and lists root short entries. Both are experimental and not runtime-tested. Formatting writes metadata only, not secure erasure. Other disk commands remain pending.
-
-## Banked RAM expansion
-
-Both tops now provide 64 KiB physical program RAM: fixed lower 32 KiB (I/O overlays $7FF0–$7FFF), plus two 16 KiB RAM banks mapped at $8000–$BFFF by writing $80 or $81 to $7FFD. Register readback preserves all eight bits. Other values retain legacy low-three-bit ROM selection. Fixed ROM remains $C000–$FFFF. Switch only from fixed ROM or fixed RAM; BASIC memory ceiling unchanged. FORMAT prints I (init), C (capacity), F (format), a dot per eight metadata sectors, M (remount). Runtime verification pending.
-
-### BASIC memory reporting
-
-BASIC uses conventional RAM only. Native FRE behavior is retained for all arguments. The two hardware RAM banks remain available to fixed-ROM or fixed-RAM machine code, but are not managed by BASIC.
