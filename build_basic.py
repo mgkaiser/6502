@@ -75,6 +75,23 @@ ISCNTC:
 @return:
         rts
 """)
+
+# Expand keyword scanning to a 16-bit pointer (INDEX is scratch in both
+# tokenizer and LIST; LIST's line pointer is LOWTR).
+p = up / "program.s"
+s = p.read_text()
+s = replace_once(s, "L248C:\n", "L248C:\n        lda #<TOKEN_NAME_TABLE\n        sta INDEX\n        lda #>TOKEN_NAME_TABLE\n        sta INDEX+1\n")
+s = replace_once(s, "L2496:\n        iny\n", "L2496:\n        iny\n        bne L2497\n        inc INDEX+1\n")
+# Initial Y is FF; initial entry falls through L2496, so compensate.
+s = replace_once(s, "        stx     TXTPTR\n        dex\nL2496:", "        stx     TXTPTR\n        dex\n        dec INDEX+1\nL2496:")
+s = replace_once(s, "        sbc     TOKEN_NAME_TABLE,y", "        sbc     (INDEX),y")
+s = replace_once(s, "L24DB:\n        iny\n        lda     MATHTBL+28+1,y", "L24DB:\n        iny\n        bne :+\n        inc INDEX+1\n:\n        ; previous byte, including across a page boundary\n        dey\n        cpy #$ff\n        bne :+\n        dec INDEX+1\n:\n        lda (INDEX),y\n        php\n        iny\n        bne :+\n        inc INDEX+1\n:\n        plp")
+s = replace_once(s, "        lda     TOKEN_NAME_TABLE,y\n        bne     L2498", "        lda     (INDEX),y\n        bne     L2498")
+s = replace_once(s, "        sty     FORPNT\n        ldy     #$FF\nL25F2:", "        sty     FORPNT\n        lda #<TOKEN_NAME_TABLE\n        sta INDEX\n        lda #(>TOKEN_NAME_TABLE)-1\n        sta INDEX+1\n        ldy #$FF\nL25F2:")
+for label in ("L25F5", "L25FD"):
+    s = replace_once(s, label+":\n        iny\n        lda     TOKEN_NAME_TABLE,y", label+":\n        iny\n        bne :+\n        inc INDEX+1\n:\n        lda (INDEX),y")
+p.write_text(s)
+
 p = up / "token.s"
 s = p.read_text()
 s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
