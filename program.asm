@@ -2578,23 +2578,31 @@ sd_clear_loop:
         sta $7ff3
         lda #$20
         sta $7ff3
+        lda #$57
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$49
+        sta $7ff3
+        lda #$54
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$2f
+        sta $7ff3
         lda #$52
         sta $7ff3
         lda #$45
         sta $7ff3
-        lda #$41
+        lda #$53
         sta $7ff3
-        lda #$44
-        sta $7ff3
-        lda #$20
+        lda #$54
         sta $7ff3
         lda #$4f
         sta $7ff3
-        lda #$4e
+        lda #$52
         sta $7ff3
-        lda #$4c
-        sta $7ff3
-        lda #$59
+        lda #$45
         sta $7ff3
         lda #$40
         sta $7ff0
@@ -2951,11 +2959,212 @@ sd_done:
         sta $7ff0
         lda #$41
         sta $7ff1
+        lda #$46
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$54
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$4c
+        sta $7ff3
+        lda #$4c
+        sta $7ff3
+        lda #$4f
+        sta $7ff3
+        lda #$43
+        sta $7ff3
+        lda #$2f
+        sta $7ff3
+        lda #$56
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$49
+        sta $7ff3
+        lda #$46
+        sta $7ff3
+        lda #$59
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$02
+        sta $7ffd
+        jsr $8021
+        sta $03
+        lda #$00
+        sta $7ffd
+        bcc sd_extra_ok14
+        jmp sd_error
+sd_extra_ok14:
+        lda #$50
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$0
+        sta $7ff0
+        lda #$42
+        sta $7ff1
+        lda #$57
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$49
+        sta $7ff3
+        lda #$54
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$2f
+        sta $7ff3
         lda #$52
         sta $7ff3
         lda #$45
         sta $7ff3
         lda #$41
+        sta $7ff3
+        lda #$44
+        sta $7ff3
+        lda #$2f
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$54
+        sta $7ff3
+        lda #$4f
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$02
+        sta $7ffd
+        jsr $8024
+        sta $03
+        lda #$00
+        sta $7ffd
+        bcc sd_extra_ok16
+        jmp sd_error
+sd_extra_ok16:
+        lda #$50
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$40
+        sta $7ff0
+        lda #$42
+        sta $7ff1
+        lda #$46
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$54
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$4c
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$2f
+        sta $7ff3
+        lda #$56
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$49
+        sta $7ff3
+        lda #$46
+        sta $7ff3
+        lda #$59
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$02
+        sta $7ffd
+        jsr $8027
+        sta $03
+        lda #$00
+        sta $7ffd
+        bcc sd_extra_ok18
+        jmp sd_error
+sd_extra_ok18:
+        lda #$50
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$80
+        sta $7ff0
+        lda #$42
+        sta $7ff1
+        lda #$41
+        sta $7ff3
+        lda #$4c
+        sta $7ff3
+        lda #$4c
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$53
         sta $7ff3
         lda #$44
         sta $7ff3
@@ -2986,7 +3195,7 @@ sd_done:
         lda #$44
         sta $7ff3
 sd_wait_message:
-        lda #$0
+        lda #$c0
         sta $7ff0
         lda #$42
         sta $7ff1
