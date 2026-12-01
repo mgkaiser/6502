@@ -78,3 +78,104 @@ MGK_DEMO:
 
 MGK_CATALOG:
         jmp $ffe2
+
+; Parse string expression into uppercase padded 8.3 name.
+mgk_filename:
+ jsr FRMEVL
+ jsr FRESTR
+ cmp #1
+ bcc @bad
+ cmp #13
+ bcs @bad
+ sta $7c8e
+ ldx #10
+ lda #' '
+@pad:
+ sta $7c20,x
+ dex
+ bpl @pad
+ ldy #0
+ ldx #0
+@next:
+ lda (INDEX),y
+ cmp #'.'
+ beq @dot
+ cmp #'0'
+ bcc @bad
+ cmp #'9'+1
+ bcc @char
+ and #$df
+ cmp #'A'
+ bcc @bad
+ cmp #'Z'+1
+ bcs @bad
+@char:
+ cpx #11
+ bcs @bad
+ pha
+ lda $7c8f
+ bne @extok
+ cpx #8
+ bcs @popbad
+@extok:
+ pla
+@store:
+ sta $7c20,x
+ inx
+ iny
+ cpy $7c8e
+ bne @next
+ rts
+@dot:
+ cpx #0
+ beq @bad
+ lda $7c8f
+ bne @bad
+ inc $7c8f
+ ldx #8
+ iny
+ cpy $7c8e
+ bne @next
+@popbad:
+ pla
+@bad:
+ jmp IQERR
+mgk_file_args:
+ lda #0
+ sta $7c8f
+ jsr mgk_filename
+ lda TXTTAB
+ sta $7c80
+ lda TXTTAB+1
+ sta $7c81
+ rts
+MGK_SAVE:
+ jsr mgk_file_args
+ sec
+ lda VARTAB
+ sbc TXTTAB
+ sta $7c82
+ lda VARTAB+1
+ sbc TXTTAB+1
+ sta $7c83
+ jsr $ffe5
+ bcs mgk_disk_error
+ rts
+MGK_LOAD:
+ jsr mgk_file_args
+ sec
+ lda MEMSIZ
+ sbc TXTTAB
+ sta $7c82
+ lda MEMSIZ+1
+ sbc TXTTAB+1
+ sta $7c83
+ jsr $ffe8
+ bcs mgk_disk_error
+ lda $7c80
+ sta VARTAB
+ lda $7c81
+ sta VARTAB+1
+ jmp CLEAR
+mgk_disk_error:
+ jmp IQERR

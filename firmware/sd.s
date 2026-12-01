@@ -28,6 +28,8 @@ jmp fat_entry_write
 jmp fat_data_lba
 jmp fat_free_slot
 jmp test_directory
+jmp file_save
+jmp file_load
 ; A=outgoing byte, returns incoming byte; X/Y preserved.
 transfer:
  sta SPI
@@ -536,3 +538,210 @@ test_directory:
  sec
  rts
 test_name: .byte "TEST    DAT"
+
+; File ABI: NAME83, $7c80 pointer, $7c82 byte count/capacity.
+; $7c84 first cluster, $7c86 previous, $7c88 original length.
+; Zero page $06/07 saved by fixed ROM wrapper.
+file_save:
+ jsr fat_mount
+ jcs fat_return
+ jsr fat_find
+ jcc fat_invalid
+ cmp #$e2
+ jne fat_return
+ jsr fat_free_slot
+ jcs fat_return
+ stz $7c84
+ stz $7c85
+ stz $7c86
+ stz $7c87
+ lda $7c82
+ sta $7c88
+ lda $7c83
+ sta $7c89
+@sector:
+ jsr fat_alloc
+ jcs fat_return
+ lda CLUSTER
+ sta $7c8a
+ lda CLUSTER+1
+ sta $7c8b
+ lda $7c84
+ ora $7c85
+ bne @link
+ lda CLUSTER
+ sta $7c84
+ lda CLUSTER+1
+ sta $7c85
+ bra @data
+@link:
+ lda CLUSTER
+ sta FATVAL
+ lda CLUSTER+1
+ sta FATVAL+1
+ lda $7c86
+ sta CLUSTER
+ lda $7c87
+ sta CLUSTER+1
+ jsr fat_set
+ jcs fat_return
+@data:
+ lda $7c8a
+ sta CLUSTER
+ sta $7c86
+ lda $7c8b
+ sta CLUSTER+1
+ sta $7c87
+ jsr fat_data_lba
+ jcs fat_return
+ jsr file_pointer
+ ldx #0
+ ldy #0
+@lo:
+ jsr file_take
+ sta BUF,x
+ inx
+ bne @lo
+@hi:
+ jsr file_take
+ sta BUF+256,x
+ inx
+ bne @hi
+ jsr file_store_pointer
+ jsr write_sector
+ jcs fat_return
+ lda $7c82
+ ora $7c83
+ jne @sector
+ ldx #31
+ lda #0
+@clear:
+ sta DIRENT,x
+ dex
+ bpl @clear
+ ldx #10
+@name:
+ lda NAME83,x
+ sta DIRENT,x
+ dex
+ bpl @name
+ lda #$20
+ sta DIRENT+11
+ lda $7c84
+ sta DIRENT+26
+ lda $7c85
+ sta DIRENT+27
+ lda $7c88
+ sta DIRENT+28
+ lda $7c89
+ sta DIRENT+29
+ jmp fat_entry_write
+file_pointer:
+ lda $7c80
+ sta $06
+ lda $7c81
+ sta $07
+ rts
+file_store_pointer:
+ lda $06
+ sta $7c80
+ lda $07
+ sta $7c81
+ rts
+file_take:
+ lda $7c82
+ ora $7c83
+ beq @zero
+ lda ($06)
+ pha
+ jsr file_advance
+ pla
+ rts
+@zero:
+ lda #0
+ rts
+file_advance:
+ inc $06
+ bne :+
+ inc $07
+:
+ lda $7c82
+ bne :+
+ dec $7c83
+:
+ dec $7c82
+ rts
+file_load:
+ jsr fat_mount
+ jcs fat_return
+ jsr fat_find
+ jcs fat_return
+ lda DIRENT+11
+ and #$18
+ jne fat_invalid
+ lda DIRENT+30
+ ora DIRENT+31
+ jne fat_invalid
+ lda DIRENT+29
+ cmp $7c83
+ bcc @size
+ jne fat_invalid
+ lda DIRENT+28
+ cmp $7c82
+ bcc @size
+ jne fat_invalid
+@size:
+ lda DIRENT+28
+ sta $7c82
+ lda DIRENT+29
+ sta $7c83
+ lda $7c82
+ ora $7c83
+ jeq fat_invalid
+ lda DIRENT+26
+ sta CLUSTER
+ lda DIRENT+27
+ sta CLUSTER+1
+@sector:
+ jsr fat_data_lba
+ jcs fat_return
+ jsr read_sector
+ jcs fat_return
+ jsr file_pointer
+ ldx #0
+@lo:
+ lda BUF,x
+ jsr file_put
+ inx
+ bne @lo
+@hi:
+ lda BUF+256,x
+ jsr file_put
+ inx
+ bne @hi
+ jsr file_store_pointer
+ lda $7c82
+ ora $7c83
+ beq @done
+ jsr fat_get
+ jcs fat_return
+ lda FATVAL
+ sta CLUSTER
+ lda FATVAL+1
+ sta CLUSTER+1
+ bra @sector
+@done:
+ lda #0
+ clc
+ rts
+file_put:
+ pha
+ lda $7c82
+ ora $7c83
+ beq @skip
+ pla
+ sta ($06)
+ jmp file_advance
+@skip:
+ pla
+ rts

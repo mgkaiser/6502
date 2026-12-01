@@ -127,3 +127,40 @@ catalog:
 catalog_empty: .byte "EMPTY DIRECTORY",13,0
 catalog_mount_error: .byte "SD/FAT16 MOUNT ERROR",13,0
 catalog_read_error: .byte "DIRECTORY READ ERROR",13,0
+
+file_save_fixed:
+ lda #0
+ bra file_fixed
+file_load_fixed:
+ lda #1
+file_fixed:
+ sta $7c8c
+ lda $06
+ pha
+ lda $07
+ pha
+ lda $7ffd
+ pha
+ lda #2
+ sta $7ffd
+ lda $7c8c
+ bne @load
+ jsr $8036
+ bra @return
+@load:
+ jsr $8039
+@return:
+ sta $7c8d
+ php
+ pla
+ tax
+ pla
+ sta $7ffd
+ pla
+ sta $07
+ pla
+ sta $06
+ phx
+ plp
+ lda $7c8d
+ rts

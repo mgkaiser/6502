@@ -1,5 +1,6 @@
 .setcpu "65C02"
 .segment "CODE"
+.export file_save_fixed, file_load_fixed
 .export boot, rdkey, cout, stopcheck, cls, color, locate, demo, bankcall, banktest, catalog
 col=$0200
 row=$0201
