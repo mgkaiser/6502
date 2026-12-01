@@ -303,3 +303,7 @@ Bank 2 $8021 reads CMD9 CSD v2 and returns a 32-bit sector count at $7C50. $8024
 ## Banked RAM expansion
 
 Both tops now provide 64 KiB physical program RAM: fixed lower 32 KiB (I/O overlays $7FF0–$7FFF), plus two 16 KiB RAM banks mapped at $8000–$BFFF by writing $80 or $81 to $7FFD. Register readback preserves all eight bits. Other values retain legacy low-three-bit ROM selection. Fixed ROM remains $C000–$FFFF. Switch only from fixed ROM or fixed RAM; BASIC memory ceiling unchanged. FORMAT prints I (init), C (capacity), F (format), a dot per eight metadata sectors, M (remount). Runtime verification pending.
+
+### BASIC memory reporting
+
+FRE(0) retains native free conventional memory reporting. FRE(1) and FRE(2) report 16384 bytes each, the currently unallocated banked RAM capacity. Managed arrays and string heaps are not implemented yet; these are capacity reports, not allocation counters. Other arguments retain legacy FRE behavior.
