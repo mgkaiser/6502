@@ -67,12 +67,6 @@ p.write_text(s)
 p = up / "osi_iscntc.s"
 p.write_text(""".segment "CODE"
 ISCNTC:
-        jsr MONISCNTC
-        bcc @return
-        lda #0
-        sec
-        jmp STOP
-@return:
         rts
 """)
 p = up / "token.s"
