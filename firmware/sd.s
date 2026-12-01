@@ -378,9 +378,15 @@ capacity:
 ; Initial formatter accepts only the supported 8192-sector geometry.
 ; Refuse all other capacities before writing anything.
 format_card:
+ lda #13
+ jsr $ffee
+ lda #'I'
+ jsr $ffee
  stz MOUNTED
  jsr init
  jcs fat_return
+ lda #'C'
+ jsr $ffee
  jsr capacity
  jcs fat_return
  lda CAP
@@ -390,6 +396,8 @@ format_card:
  lda CAP+1
  cmp #32
  jne fat_invalid
+ lda #'F'
+ jsr $ffee
  jsr clear_buffer
  ldx #0
 @bpb:
@@ -434,9 +442,24 @@ format_card:
  stz BUF+3
  inc LBA
  lda LBA
+ and #7
+ bne @nodot
+ lda #'.'
+ jsr $ffee
+@nodot:
+ lda LBA
  cmp #97
  bne @sector
- jmp fat_mount
+ lda #'M'
+ jsr $ffee
+ jsr fat_mount
+ php
+ pha
+ lda #13
+ jsr $ffee
+ pla
+ plp
+ rts
 clear_buffer:
  lda #0
  tax
