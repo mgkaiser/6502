@@ -10,25 +10,94 @@ CMD=$7cf9
 BUF=$7d00
 SPI=$7ffb
 CTL=$7ffc
-jmp init
-jmp read_sector
-jmp write_sector
-jmp fat_mount
-jmp fat_root
-jmp fat_get
-jmp fat_set
-jmp fat_alloc
-jmp fat_dir_open
-jmp fat_dir_next
-jmp fat_find
-jmp capacity
-jmp format_card
+jmp entry_init
+jmp entry_read_sector
+jmp entry_write_sector
+jmp entry_fat_mount
+jmp entry_fat_root
+jmp entry_fat_get
+jmp entry_fat_set
+jmp entry_fat_alloc
+jmp entry_fat_dir_open
+jmp entry_fat_dir_next
+jmp entry_fat_find
+jmp entry_capacity
+jmp entry_format_card
+entry_init:
+ tsx
+ stx $7c54
+ jmp init
+entry_read_sector:
+ tsx
+ stx $7c54
+ jmp read_sector
+entry_write_sector:
+ tsx
+ stx $7c54
+ jmp write_sector
+entry_fat_mount:
+ tsx
+ stx $7c54
+ jmp fat_mount
+entry_fat_root:
+ tsx
+ stx $7c54
+ jmp fat_root
+entry_fat_get:
+ tsx
+ stx $7c54
+ jmp fat_get
+entry_fat_set:
+ tsx
+ stx $7c54
+ jmp fat_set
+entry_fat_alloc:
+ tsx
+ stx $7c54
+ jmp fat_alloc
+entry_fat_dir_open:
+ tsx
+ stx $7c54
+ jmp fat_dir_open
+entry_fat_dir_next:
+ tsx
+ stx $7c54
+ jmp fat_dir_next
+entry_fat_find:
+ tsx
+ stx $7c54
+ jmp fat_find
+entry_capacity:
+ tsx
+ stx $7c54
+ jmp capacity
+entry_format_card:
+ tsx
+ stx $7c54
+ jmp format_card
 ; A=outgoing byte, returns incoming byte; X/Y preserved.
 transfer:
  sta SPI
+ phx
+ phy
+ ldx #0
+ ldy #4
 @wait:
  bit CTL
- bmi @wait
+ bpl @ready
+ dex
+ bne @wait
+ dey
+ bne @wait
+ ; Abort entire disk operation using saved entry stack pointer.
+ ldx $7c54
+ txs
+ lda #$e3
+ sec
+ rts
+@ready:
+ ply
+ plx
  lda SPI
  rts
 dummy:
