@@ -3156,6 +3156,71 @@ sd_extra_ok18:
         sta $7ff0
         lda #$42
         sta $7ff1
+        lda #$44
+        sta $7ff3
+        lda #$49
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$43
+        sta $7ff3
+        lda #$52
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$54
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$2f
+        sta $7ff3
+        lda #$44
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$4c
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$54
+        sta $7ff3
+        lda #$45
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$2e
+        sta $7ff3
+        lda #$20
+        sta $7ff3
+        lda #$02
+        sta $7ffd
+        jsr $8033
+        sta $03
+        lda #$00
+        sta $7ffd
+        bcc sd_dir_ok
+        jmp sd_error
+sd_dir_ok:
+        lda #$50
+        sta $7ff3
+        lda #$41
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$53
+        sta $7ff3
+        lda #$c0
+        sta $7ff0
+        lda #$42
+        sta $7ff1
         lda #$41
         sta $7ff3
         lda #$4c
@@ -3195,9 +3260,9 @@ sd_extra_ok18:
         lda #$44
         sta $7ff3
 sd_wait_message:
-        lda #$c0
+        lda #$00
         sta $7ff0
-        lda #$42
+        lda #$43
         sta $7ff1
         lda #$50
         sta $7ff3

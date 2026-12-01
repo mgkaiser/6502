@@ -27,6 +27,7 @@ jmp test_release
 jmp fat_entry_write
 jmp fat_data_lba
 jmp fat_free_slot
+jmp test_directory
 ; A=outgoing byte, returns incoming byte; X/Y preserved.
 transfer:
  sta SPI
@@ -433,3 +434,105 @@ test_set_lba:
  stz LBA+2
  stz LBA+3
  rts
+
+; Directory lifecycle test. Refuse to overwrite an existing TEST.DAT.
+test_directory:
+ ldx #10
+@name:
+ lda test_name,x
+ sta NAME83,x
+ dex
+ bpl @name
+ jsr fat_find
+ jcc test_bad
+ cmp #$e2
+ jne test_return
+ jsr fat_free_slot
+ jcs test_return
+ lda $7c40
+ sta $7c66
+ lda $7c41
+ sta $7c67
+ lda $7c42
+ sta $7c68
+ jsr test_alloc
+ jcs test_return
+ jsr fat_data_lba
+ jcs @cleanup
+ ; Independently verify LBA - DATASTART + 2 = allocated cluster.
+ sec
+ lda LBA
+ sbc DATASTART
+ tax
+ lda LBA+1
+ sbc DATASTART+1
+ tay
+ txa
+ clc
+ adc #2
+ tax
+ tya
+ adc #0
+ cmp TESTCL+1
+ bne @bad
+ cpx TESTCL
+ bne @bad
+ ldx #31
+ lda #0
+@clear:
+ sta DIRENT,x
+ dex
+ bpl @clear
+ ldx #10
+@copy:
+ lda NAME83,x
+ sta DIRENT,x
+ dex
+ bpl @copy
+ lda #$20
+ sta DIRENT+11
+ lda TESTCL
+ sta DIRENT+26
+ lda TESTCL+1
+ sta DIRENT+27
+ jsr fat_entry_write
+ jcs @cleanup
+ jsr fat_find
+ jcs @cleanup
+ lda DIRENT+26
+ cmp TESTCL
+ bne @bad
+ lda DIRENT+27
+ cmp TESTCL+1
+ bne @bad
+ lda DIRENT+11
+ cmp #$20
+ bne @bad
+ lda #$e5
+ sta DIRENT
+ jsr fat_entry_write
+ jcs @cleanup
+ jsr fat_find
+ bcc @bad
+ cmp #$e2
+ bne @cleanup
+ jsr fat_free_slot
+ bcs @cleanup
+ lda $7c40
+ cmp $7c66
+ bne @bad
+ lda $7c41
+ cmp $7c67
+ bne @bad
+ lda $7c42
+ cmp $7c68
+ bne @bad
+ jmp test_release
+@bad:
+ lda #$e3
+@cleanup:
+ ; On error leave allocation intact if directory write may have occurred.
+ ; Avoid releasing a cluster potentially referenced by a live entry.
+ sec
+ rts
+test_name: .byte "TEST    DAT"
