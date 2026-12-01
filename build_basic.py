@@ -86,7 +86,6 @@ s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
         keyword_rts "CATALOG", MGK_CATALOG
         count_tokens""")
 s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
-s = replace_once(s, 'keyword_addr "FRE", FRE', 'keyword_addr "FRE", MGK_FRE')
 p.write_text(s)
 (up/"mgk_extensions.s").write_text((ROOT/"firmware/basic/extensions.s").read_text())
 p = up / "msbasic.s"
