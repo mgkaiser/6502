@@ -17,10 +17,14 @@ bankcall:
 ; Fixed-ROM storage dispatch: X=0 format, 1 mount, 2 next entry.
 .export diskcall
 diskcall:
+ lda #'D'
+ jsr $ffee
  lda $7ffd
  pha
  lda #2
  sta $7ffd
+ lda #'2'
+ jsr $ffee
  cpx #0
  beq @format
  cpx #1
