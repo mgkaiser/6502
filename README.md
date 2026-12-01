@@ -306,4 +306,4 @@ Both tops now provide 64 KiB physical program RAM: fixed lower 32 KiB (I/O overl
 
 ### BASIC memory reporting
 
-FRE(0) retains native free conventional memory reporting. FRE(1) and FRE(2) report 16384 bytes each, the currently unallocated banked RAM capacity. Managed arrays and string heaps are not implemented yet; these are capacity reports, not allocation counters. Other arguments retain legacy FRE behavior.
+BASIC uses conventional RAM only. Native FRE behavior is retained for all arguments. The two hardware RAM banks remain available to fixed-ROM or fixed-RAM machine code, but are not managed by BASIC.
