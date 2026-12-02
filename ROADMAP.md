@@ -300,3 +300,5 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: KERNAL F027 GDC_SUBMIT A=0 line,1 rectangle,2 filled rectangle,3 REU list; XY points to existing nine-byte descriptor (list: pointer LMH, budget LM, three reserved bytes, IRQ enable). F01E remains line-only. Invalid opcode A=$80/C set, busy A=1/C set. Added DEMO GA rectangle/IRQ pending/readback and GB invalid opcode (59 expected total). CI and browser validation pending.
 
 2026-12-02: 8bit Studio rejected 256-bit crossing mask (cannot load 32 bytes, >64 bits unsupported). Replaced with 32 independently addressed 8-bit words, byte-local toggle and per-row clear. Browser retest pending.
+
+2026-12-02: User confirms DEMO 59/59 on browser after crossing-mask compatibility fix 45aa7de. GA/GB accepted. Optimized polygon visual demo and comprehensive concave polygon coverage not separately confirmed. Next: framebuffer clear, vblank page flip, XOR drawing.
