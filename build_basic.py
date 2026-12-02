@@ -130,7 +130,7 @@ s = replace_once(s, "\t\tcount_tokens", """        keyword_rts "CLS", MGK_CLS
 s = replace_once(s, '\t\tkeyword_addr "LEN", LEN', '        keyword_addr "VPEEK", MGK_VPEEK\n\t\tkeyword_addr "LEN", LEN')
 s = replace_once(s, 'keyword_rts "LOAD", LOAD', 'keyword_rts "LOAD", MGK_LOAD')
 s = replace_once(s, 'keyword_rts "SAVE", SAVE', 'keyword_rts "SAVE", MGK_SAVE')
-s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        keyword "BPEEK", TOKEN_MGK_BPEEK\n        keyword "BPOKE", TOKEN_MGK_BPOKE\n        keyword "MODE", TOKEN_MGK_MODE\n        keyword "PLOT", TOKEN_MGK_PLOT\n        keyword "LINE", TOKEN_MGK_LINE\n        keyword "SCROLL", TOKEN_MGK_SCROLL\n        keyword "BLIT", TOKEN_MGK_BLIT\n        keyword "SPRMOVE", TOKEN_MGK_SPRMOVE\n        keyword "SPRANIM", TOKEN_MGK_SPRANIM\n        keyword "SPRSTOP", TOKEN_MGK_SPRSTOP\n        keyword "SPRBUSY", TOKEN_MGK_SPRBUSY\n        keyword "SPRITE", TOKEN_MGK_SPRITE\n        .segment "KEYWORDS"\n\t\t.byte   0')
+s = replace_once(s, '        .segment "KEYWORDS"\n\t\t.byte   0', '        keyword "GET$", TOKEN_MGK_GET\n        keyword "BPEEK", TOKEN_MGK_BPEEK\n        keyword "BPOKE", TOKEN_MGK_BPOKE\n        keyword "MODE", TOKEN_MGK_MODE\n        keyword "PLOT", TOKEN_MGK_PLOT\n        keyword "LINE", TOKEN_MGK_LINE\n        keyword "SCROLL", TOKEN_MGK_SCROLL\n        keyword "BLIT", TOKEN_MGK_BLIT\n        keyword "SPRMOVE", TOKEN_MGK_SPRMOVE\n        keyword "SPRANIM", TOKEN_MGK_SPRANIM\n        keyword "SPRSTOP", TOKEN_MGK_SPRSTOP\n        keyword "SPRBUSY", TOKEN_MGK_SPRBUSY\n        keyword "SPRITE", TOKEN_MGK_SPRITE\n        keyword "REUSAVE", TOKEN_MGK_REUSAVE\n        keyword "REULOAD", TOKEN_MGK_REULOAD\n        keyword "REUVSAVE", TOKEN_MGK_REUVSAVE\n        keyword "REUVLOAD", TOKEN_MGK_REUVLOAD\n        keyword "REUFILL", TOKEN_MGK_REUFILL\n        keyword "REUWAIT", TOKEN_MGK_REUWAIT\n        keyword "REUBUSY", TOKEN_MGK_REUBUSY\n        keyword "REUSTATUS", TOKEN_MGK_REUSTATUS\n        keyword "REUSIZE", TOKEN_MGK_REUSIZE\n        .segment "KEYWORDS"\n\t\t.byte   0')
 p.write_text(s)
 p = up / "eval.s"
 s = p.read_text()
@@ -154,7 +154,7 @@ LEB69:
         bne     LEB69
         inc     INDEX+1
 LEB69:""")
-s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n        cmp #TOKEN_MGK_SPRBUSY\n        bne :+\n        jmp MGK_SPRBUSY\n:\n        cmp #TOKEN_MGK_BPEEK\n        bne :+\n        jmp MGK_BPEEK\n:\n")
+s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n        cmp #TOKEN_MGK_SPRBUSY\n        bne :+\n        jmp MGK_SPRBUSY\n:\n        cmp #TOKEN_MGK_REUBUSY\n        bne :+\n        jmp MGK_REUBUSY\n:\n        cmp #TOKEN_MGK_REUSTATUS\n        bne :+\n        jmp MGK_REUSTATUS\n:\n        cmp #TOKEN_MGK_REUSIZE\n        bne :+\n        jmp MGK_REUSIZE\n:\n        cmp #TOKEN_MGK_BPEEK\n        bne :+\n        jmp MGK_BPEEK\n:\n")
 p.write_text(s)
 # OSI's legacy substring trampoline increments only the low byte of
 # the saved JSR return address. Firmware layout can put that address

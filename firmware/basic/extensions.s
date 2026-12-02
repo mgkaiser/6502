@@ -499,6 +499,17 @@ gfx_fixed: .byte $29,1,$2c,1,$2e,0,$30,0,$31,0,$32,1,$33,0,$34,1
 
 ; Out-of-line dispatch keeps upstream relative branches in range.
 MGK_DISPATCH:
+ cmp #TOKEN_MGK_REUSAVE
+ bcc @old
+ cmp #TOKEN_MGK_REUWAIT+1
+ bcs @old
+ sec
+ sbc #TOKEN_MGK_REUSAVE
+ pha
+ jsr CHRGET
+ pla
+ jmp reu_statement
+@old:
  cmp #TOKEN_MGK_SPRMOVE
  bne :+
  jsr CHRGET
@@ -684,3 +695,185 @@ MGK_SPRBUSY:
  pla
  tay
  jmp SNGFLT
+
+; REU BASIC arguments: unsigned 24-bit integers (fraction truncated as POKE).
+; Scratch $0220-$0229, no nested REU statements in numeric expressions.
+ra=$0220
+rb=$0223
+rl=$0226
+rop=$0229
+reu_bad:
+ jmp IQERR
+reu_num:
+ jsr FRMNUM
+ lda FACSIGN
+ bpl :+
+ jmp reu_bad
+:
+ lda FAC
+ cmp #$99
+ bcc :+
+ jmp reu_bad
+:
+ jsr QINT
+ rts
+reu_comnum:
+ jsr CHKCOM
+ jmp reu_num
+reu_statement:
+ sta rop
+ cmp #5
+ bne :+
+ jmp reu_wait_basic
+:
+ lda $bfc0
+ and #1
+ beq :+
+ jmp reu_bad
+:
+ jsr reu_num
+ lda FAC_LAST
+ sta ra
+ lda FAC_LAST-1
+ sta ra+1
+ lda FAC_LAST-2
+ sta ra+2
+ jsr reu_comnum
+ lda FAC_LAST
+ sta rb
+ lda FAC_LAST-1
+ sta rb+1
+ lda FAC_LAST-2
+ sta rb+2
+ lda rop
+ cmp #4
+ bne :+
+ jmp reu_fill_basic
+:
+ jsr reu_comnum
+ jsr reu_length
+ ; Odd commands load: first argument REU, second host.
+ lda rop
+ and #1
+ beq @save
+ ldx #2
+@swap:
+ lda ra,x
+ ldy rb,x
+ sty ra,x
+ sta rb,x
+ dex
+ bpl @swap
+@save:
+ lda rop
+ cmp #2
+ bcs @video
+ lda ra+2
+ beq :+
+ jmp reu_bad
+:
+ bra @host
+@video:
+ lda ra+2
+ cmp #4
+ bcc :+
+ jmp reu_bad
+:
+@host:
+ lda ra
+ sta $bfc2
+ lda ra+1
+ sta $bfc3
+ lda ra+2
+ sta $bfc9
+ lda rb
+ sta $bfc4
+ lda rb+1
+ sta $bfc5
+ lda rb+2
+ sta $bfc6
+ lda rop
+ cmp #2
+ bcc @start
+ adc #0 ; carry set: map 2/3 to 3/4
+@start:
+ ora #$80
+ sta $bfc1
+ jmp reu_check
+reu_wait_basic:
+ lda $bfc0
+ and #1
+ bne reu_wait_basic
+ jmp reu_check
+reu_fill_basic:
+ ; First argument REU address, second length, third byte.
+ lda rb
+ sta FAC_LAST
+ lda rb+1
+ sta FAC_LAST-1
+ lda rb+2
+ sta FAC_LAST-2
+ jsr reu_length
+ jsr COMBYTE
+ stx $bfcb
+ lda ra
+ sta $bfc4
+ lda ra+1
+ sta $bfc5
+ lda ra+2
+ sta $bfc6
+ lda #$82
+ sta $bfc1
+reu_check:
+ lda $bfc0
+ and #4
+ beq :+
+ jmp IQERR
+:
+ rts
+reu_length:
+ lda FAC_LAST-2
+ beq @short
+ cmp #1
+ bne @bad
+ lda FAC_LAST
+ ora FAC_LAST-1
+ bne @bad
+ bra @write
+@short:
+ lda FAC_LAST
+ ora FAC_LAST-1
+ beq @bad
+@write:
+ lda FAC_LAST
+ sta $bfc7
+ lda FAC_LAST-1
+ sta $bfc8
+ rts
+@bad:
+ jmp IQERR
+MGK_REUBUSY:
+ jsr reu_parens
+ lda $bfc0
+ and #1
+ tay
+ jmp SNGFLT
+MGK_REUSTATUS:
+ jsr reu_parens
+ lda $bfc0
+ tay
+ jmp SNGFLT
+MGK_REUSIZE:
+ jsr reu_parens
+ ; 2^capacity exponent, using normalized floating point representation.
+ ldy #1
+ jsr SNGFLT
+ lda $bfcc
+ clc
+ adc #$81
+ sta FAC
+ rts
+reu_parens:
+ jsr CHRGET
+ jsr CHKOPN
+ jmp CHKCLS
