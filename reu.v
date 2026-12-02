@@ -1,0 +1,81 @@
+`ifndef MGK_REU_H
+`define MGK_REU_H
+// Standalone DMA engine, synchronous memory bus. Grant must remain high
+// for the entire transaction; arbiter must isolate CPU writes while granted.
+module mgk_reu #(parameter A=18)(
+ input clk,reset,cs,we,input [3:0] addr,input [7:0] din,
+ output reg [7:0] dout,output busy,output reg event_irq,
+ input grant,output [15:0] ram_addr,output [7:0] ram_din,
+ input [7:0] ram_dout,output ram_we);
+ reg [7:0] mem [0:(1<<A)-1];
+ reg [15:0] host_cfg,host;
+ reg [23:0] reu_cfg,offset;
+ reg [15:0] len_cfg;
+ reg [16:0] remaining;
+ reg [7:0] fill_cfg,fill_byte;
+ reg [1:0] operation;
+ reg irq_enable,done,error;
+ reg [2:0] state;
+ localparam IDLE=0,READ=1,WRITE=2;
+ wire [16:0] length = len_cfg==0 ? 17'd65536 : {1'b0,len_cfg};
+ wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
+ wire [16:0] host_end={1'b0,host_cfg}+length;
+ assign busy=state!=IDLE;
+ assign ram_addr=host;
+ reg [7:0] reu_read;
+ assign ram_din=reu_read;
+ assign ram_we=grant && state==WRITE && operation==1;
+ always @* begin
+  case(addr)
+   0:dout={5'b0,error,done,busy};
+   1:dout=0;
+   2:dout=host_cfg[7:0];3:dout=host_cfg[15:8];
+   4:dout=reu_cfg[7:0];5:dout=reu_cfg[15:8];6:dout=reu_cfg[23:16];
+   7:dout=len_cfg[7:0];8:dout=len_cfg[15:8];
+   10:dout={7'b0,irq_enable};11:dout=fill_cfg;
+   12:dout=A;
+   default:dout=8'hff;
+  endcase
+ end
+ always @(posedge clk) begin
+  event_irq<=0;
+  if(reset) begin
+   state<=IDLE;host_cfg<=0;reu_cfg<=0;len_cfg<=0;fill_cfg<=0;
+   irq_enable<=0;done<=0;error<=0;host<=0;offset<=0;
+   remaining<=0;operation<=0;fill_byte<=0;reu_read<=0;
+  end else begin
+   if(cs && we && !busy) case(addr)
+    0:begin if(din[1])done<=0;if(din[2])error<=0;end
+    1:if(din[7]) begin
+     done<=0;error<=0;
+     if(din[6:0]>2 || reu_end>(25'd1<<A) ||
+        (din[1:0]!=2 && host_end>17'h0bf00)) begin
+      error<=1;event_irq<=irq_enable;
+     end else begin
+      host<=host_cfg;offset<=reu_cfg;remaining<=length;
+      operation<=din[1:0];fill_byte<=fill_cfg;state<=READ;
+     end
+    end
+    2:host_cfg[7:0]<=din;3:host_cfg[15:8]<=din;
+    4:reu_cfg[7:0]<=din;5:reu_cfg[15:8]<=din;6:reu_cfg[23:16]<=din;
+    7:len_cfg[7:0]<=din;8:len_cfg[15:8]<=din;
+    10:irq_enable<=din[0];11:fill_cfg<=din;
+    default:;
+   endcase
+   if(grant) case(state)
+    READ:begin
+     if(operation==1)reu_read<=mem[offset[A-1:0]];
+     state<=WRITE;
+    end
+    WRITE:begin
+     if(operation==0)mem[offset[A-1:0]]<=ram_dout;
+     if(operation==2)mem[offset[A-1:0]]<=fill_byte;
+     if(remaining==1)begin state<=IDLE;done<=1;event_irq<=irq_enable;remaining<=0;end
+     else begin remaining<=remaining-1;host<=host+1;offset<=offset+1;state<=READ;end
+    end
+    default:;
+   endcase
+  end
+ end
+endmodule
+`endif

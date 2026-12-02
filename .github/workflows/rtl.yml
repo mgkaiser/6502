@@ -31,6 +31,10 @@ jobs:
         run: |
           iverilog -g2012 -I. -s timers_tb -o /tmp/timers_tb tests/timers_tb.v
           vvp /tmp/timers_tb
+      - name: REU standalone regression
+        run: |
+          iverilog -g2012 -I. -s reu_tb -o /tmp/reu_tb tests/reu_tb.v
+          vvp /tmp/reu_tb
       - name: Compile browser and FPGA tops
         run: |
           iverilog -g2012 -I. -s top -o /tmp/browser 6502_simulator.v
