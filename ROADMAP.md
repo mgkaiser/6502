@@ -214,3 +214,5 @@ Version policy: development builds remain 1.<CI run number>, with .<attempt> app
 Product identity: MGK-1 Personal Computer, MGK BASIC and MGK KERNAL. Startup banner uses 32-column title, version and CPU/VRAM specification; original Microsoft copyright retained. Build and browser verification pending.
 
 Build 1.125 failed: INIT exceeded BASROM by 6 bytes; relocate QT_BASIC and trailing copyright into fixed MGKEXT using pushseg/popseg. RTL 187 failed due reversed positional IRQ testbench ports; use named connections. Retest pending.
+
+Browser 1.126 boots but splash prints garbage after 47103 BYTES FREE. OSI QT_BYTES_FREE falls through into QT_BASIC without a terminator; moving only QT_BASIC broke the contiguous string. Relocate both labels together into MGKEXT. Browser retest pending.
