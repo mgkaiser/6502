@@ -1,0 +1,5 @@
+# Regression gate
+
+Run both GitHub Actions workflows on every change. Require successful firmware assembly, token ABI check, ROM banking, both top compilations, lint and video functional regression. Pull published ROM into 8bitworkshop, boot BASIC, run DEMO and record every result. Reset afterwards. DEMO is destructive to BASIC and scratch RAM/VRAM. Run TESTS/MATH.BAS, STRINGS.BAS, VIDEO.BAS, DISK.BAS, BANK.BAS, INPUT.BAS, KEYBOARD.BAS and WRAP.BAS; inspect expected output and exercise keyboard manually. Run GRAPHICS demos for visual rendering, scrolling and sprites. Disk test writes temporary files; use disposable SD image.
+
+DEMO R tests $0300-$3FFF and $A000-$BEFF with complementary address-derived patterns, excluding loaded diagnostic image, zero page, stack and console page. B checks selector/fixed byte; V checks four VRAM regions; I checks unallocated I/O; C checks CPU arithmetic/decimal/stack/indexed addressing; A checks VRAM address advance; T aggregates results. This is not exhaustive CPU, memory or rendering certification. Add IRQ, timer, RESTORE and DMA cases as features land. Hardware-specific tests require actual FPGA. 

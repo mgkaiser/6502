@@ -179,3 +179,6 @@ Removed duplicate stale build-script tail causing unmatched parenthesis in CI 46
 
 ### Standalone diagnostics
 User confirmed migrated ROM boots; main fast-forwarded and checkpoint/post-memory-map preserved. DEMO now targets ca65 diagnostic image in banks 3–5, loaded at $4000. Initial tests cover upper RAM $A000–$B7FF, bank selector/fixed ROM byte, four VRAM regions and unmapped I/O. P/F results and total displayed; reset exits. Legacy showcase source retained for console font extraction. Full RAM/address alias, CPU instruction, SD, graphics rendering, BASIC, interrupt/timer and REU coverage pending. Build and runtime verification pending. Main publication restored.
+
+### Regression gate expansion
+DEMO now tests lower/upper RAM outside loaded image with complementary patterns, CPU arithmetic/decimal/stack/page crossing, VRAM pointer carry and 256-byte advance. ROM RTL test exercises every valid bank. BASIC MATH and VIDEO now assert expected results; obsolete BANK test no longer invokes removed banked RAM commands. See tests/REGRESSION.md for repeatable gate and limitations. Build/runtime results pending. Next: validate gate, implement IRQ/timers and RESTORE, then REU main RAM DMA, asynchronous VRAM DMA, BASIC/KERNAL APIs and regression cases for each.
