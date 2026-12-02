@@ -740,11 +740,20 @@ dma_size:
  lda $bfcc
  rts
 
-.export gdc_start,gdc_wait,gdc_status
+.export gdc_start,gdc_wait,gdc_status,gdc_submit
 ; X/Y descriptor: x1,y1,x2,y2,color,base LMH,IRQ enable.
 gdc_start:
+ lda #0
+gdc_submit:
  php
  sei
+ cmp #4
+ bcs @invalid
+ asl
+ asl
+ asl
+ ora #1
+ pha
  lda $bf36
  and #1
  bne @busy
@@ -765,11 +774,17 @@ gdc_start:
  sta $07
  pla
  sta $06
- lda #1
+ pla
  sta $bf36
  plp
  jmp gdc_status
+@invalid:
+ plp
+ lda #$80
+ sec
+ rts
 @busy:
+ pla
  plp
  lda #1
  sec

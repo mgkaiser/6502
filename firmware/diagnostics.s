@@ -255,6 +255,7 @@ advance_report:
  jsr video_dma_test
  jsr kernal_dma_test
  jsr kd_extended_test
+ jsr gdc_diag
  ; Summary is not itself a test. Reserve space before printing.
  lda diag_lines
  cmp #20
@@ -1795,3 +1796,60 @@ kd_vdst: .byte 0,$30,3,$f8,$ff,0,16,0,0,0
 kd_long: .byte 0,0,0,0,0,2,0,0,$a7,0
 kd_reject: .byte 0,0,0,0,4,0,16,0,$19,0
 kd_endpoint: .byte 0,$30,3,$f0,$ff,2,16,0,0,0
+
+gdc_diag:
+ sei
+ lda #$10
+ sta $bf88
+ lda #2
+ ldx #<gd_desc
+ ldy #>gd_desc
+ jsr $f027
+ bcs @bad
+ jsr $f021
+ bcs @bad
+ cmp #2
+ bne @bad
+ lda $bf80
+ and #$10
+ beq @bad
+ stz $bff0
+ lda #$20
+ sta $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
+ lda $bff3
+ cmp #$72
+ bne @bad
+ lda $bff3
+ cmp #$72
+ bne @bad
+ ldx #0
+ bra @out
+@bad:
+ ldx #1
+@out:
+ lda #$10
+ sta $bf88
+ stz $bf3f
+ lda #'G'
+ jsr diag_out
+ lda #'A'
+ jsr report
+ lda #4
+ jsr $f027
+ bcc @bad2
+ cmp #$80
+ bne @bad2
+ ldx #0
+ bra @out2
+@bad2:
+ ldx #1
+@out2:
+ lda #'G'
+ jsr diag_out
+ lda #'B'
+ jmp report
+gd_desc: .byte 0,$20,1,$21,$72,0,0,3,1
