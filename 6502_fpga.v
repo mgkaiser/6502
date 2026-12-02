@@ -7,9 +7,11 @@
 `include "rom.v"
 `include "video_chip_fpga.v"
 
-module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mosi, sd_miso);
+module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mosi, sd_miso, restore_n);
   output sd_cs_n, sd_sclk, sd_mosi;
-  input sd_miso;
+  input sd_miso, restore_n;
+  reg [2:0] restore_sync;
+  always @(posedge clk) if(reset) restore_sync<=3'b111; else restore_sync<={restore_sync[1:0],restore_n};
 
   input clk, fast_clk, reset;
   output hsync, vsync;
@@ -82,7 +84,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   wire ready = 1'b1;
   wire nmi, irq, irq_ack;
   wire sync;
-  assign nmi=1'b0; // RESTORE input reserved for next milestone.
+  assign nmi=restore_sync[2] && !restore_sync[1];
   irq_controller intc(.clk(clk),.reset(reset),.cs(irq_select),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(irq_data),.sources({19'b0,timer_events,1'b0,collision_event,5'b0,raster_event,vblank_event}),.irq(irq));
 
   cpu_65c02 cpu (

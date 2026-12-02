@@ -16,6 +16,7 @@ boot:
  stz $bc91
  stz $bff6
  stz $bf8d
+ stz $bb84
  ldx #0
 @irq_init:
  lda #<irq_noop
@@ -141,6 +142,17 @@ rdkey:
  lda #127
  sta $bff3
 @wait:
+ lda $bb84
+ beq :+
+ stz $bb84
+ jsr position
+ lda #32
+ sta $bff3
+ ply
+ plx
+ lda #3
+ rts
+:
  lda $bff9
  beq @wait
  jsr position
@@ -166,6 +178,10 @@ rdkey:
 ; Carry set requests BREAK. Leave ordinary keys queued.
 stopcheck:
  pha
+ lda $bb84
+ beq @poll
+ stz $bb84
+ bra @break
 @poll:
  lda $bff9
  and #2
@@ -360,9 +376,76 @@ sprite_arm:
  sta $bf8d
  cli
  rts
-; NMI reserved for RESTORE.
+; RESTORE requests a safe BASIC STOP at the next polling point.
+; Never abandon an in-progress disk operation or interpreter mutation.
 sprite_nmi:
+ pha
+ lda $bffd
+ cmp #1
+ bne :+
+ lda #1
+ sta $bb84
+:
+ pla
  rti
+.export irq_install, irq_enable_source, irq_disable_source
+; A=source, X/Y=handler address. Preserve caller interrupt mask.
+irq_install:
+ cmp #32
+ bcs irq_bad
+ php
+ sei
+ asl
+ phx
+ tax
+ pla
+ sta $bbc0,x
+ tya
+ sta $bbc1,x
+ plp
+ clc
+ rts
+irq_bad:
+ sec
+ rts
+irq_enable_source:
+ cmp #32
+ bcs irq_bad
+ php
+ sei
+ jsr irq_mask
+ ora $bf84,x
+ sta $bf84,x
+ lda #1
+ sta $bf8d
+ plp
+ clc
+ rts
+irq_disable_source:
+ cmp #32
+ bcs irq_bad
+ php
+ sei
+ jsr irq_mask
+ eor #$ff
+ and $bf84,x
+ sta $bf84,x
+ plp
+ clc
+ rts
+irq_mask:
+ pha
+ and #7
+ tax
+ lda irq_bits,x
+ tay
+ pla
+ lsr
+ lsr
+ lsr
+ tax
+ tya
+ rts
 ; Handler table $BBC0-$BBFF, fixed-ROM or current-bank RTS handlers.
 irq_dispatch:
  pha

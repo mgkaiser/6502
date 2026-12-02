@@ -118,3 +118,5 @@ $F000 and $F003 are reserved compatibility stubs returning carry set. CPU-mapped
 ## Memory ownership
 
 $0000–$BEFF is RAM, $BF00–$BFFF I/O, $C000–$DFFF banked ROM, $E000–$FFFF fixed ROM. BASIC startup sets its upper memory boundary to $BB00; its program begins at $0301. $0200–$021F is console/graphics scratch, $BB00–$BB83 sprite state, $BBC0–$BBFF IRQ table, $BC00–$BEFF disk workspace and sector buffer. Do not treat unused-looking firmware bytes as application scratch.
+
+IRQ API: $F009 install (A source, X/Y pointer), $F00C enable, $F00F disable (A source); carry indicates invalid source, preserves caller I flag. See INTERRUPTS.md for timers and deferred RESTORE.

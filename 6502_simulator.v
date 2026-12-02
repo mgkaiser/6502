@@ -48,8 +48,9 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire vblank_event, raster_event, collision_event;
   wire legacy_nmi, legacy_irq;
   wire [7:0] io_read_data, keyboard_data;
+  wire restore;
   wire keyboard_select = legacy_io && (addr_bus[3:0]>=4'd8 && addr_bus[3:0]<=4'd10);
-  keyboard kbd(.clk(clk),.reset(reset),.keycode(keycode),.keystrobe(keystrobe),.cs(keyboard_select),.we(write_enable),.addr(addr_bus[1:0]),.din(data_bus_out),.dout(keyboard_data));
+  keyboard kbd(.clk(clk),.reset(reset),.keycode(keycode),.keystrobe(keystrobe),.cs(keyboard_select),.we(write_enable),.addr(addr_bus[1:0]),.din(data_bus_out),.dout(keyboard_data),.restore(restore));
 
   wire spi_select = addr_bus == 16'hBFFB || addr_bus == 16'hBFFC;
   wire [7:0] spi_data;
@@ -90,7 +91,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire ready = 1'b1;
   wire nmi, irq, irq_ack;
   wire sync;
-  assign nmi=1'b0; // RESTORE input reserved for next milestone.
+  assign nmi=restore;
   irq_controller intc(.clk(clk),.reset(reset),.cs(irq_select),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(irq_data),.sources({19'b0,timer_events,1'b0,collision_event,5'b0,raster_event,vblank_event}),.irq(irq));
 
   cpu_65c02 cpu (

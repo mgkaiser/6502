@@ -214,7 +214,7 @@ for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"dem
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 for addr,name in [(0xf000,"bpeek"),(0xf003,"bpoke")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
-for addr,name in [(0xf006,"sprite_arm")]:
+for addr,name in [(0xf006,"sprite_arm"),(0xf009,"irq_install"),(0xf00c,"irq_enable_source"),(0xf00f,"irq_disable_source")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 image[0x7ffa:0x7ffc]=symbol(out/"console.lbl","sprite_nmi").to_bytes(2,"little")
 image[0x7ffe:0x8000]=symbol(out/"console.lbl","irq_dispatch").to_bytes(2,"little")

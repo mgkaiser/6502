@@ -222,3 +222,5 @@ Startup layout: print MGK-1 banner and copyright before dynamic free-memory coun
 Phase 1 closeout: BASIC build 128 passed; timer periodic test waits one additional clock for registered event observation. RTL and browser retest pending.
 
 User confirmed build 1.129 all tests pass. Phase 1 direct video register migration: browser BF00–BF35 direct, BF36–BF3F and BFFE/BFFF reserved; console and BASIC graphics migrated, video testbench updated. FPGA extended video remains unsupported; CI and browser validation pending. RESTORE and interrupt API remain outstanding.
+
+Phase 1: CI BASIC 130 and RTL 193 passed. Add fixed IRQ API F009/F00C/F00F, timer register documentation, deferred RESTORE NMI request at BB84, browser raw $1C and FPGA restore_n. Safe polling recovery only; hard lock recovery, browser key forwarding, API regression and CI verification outstanding.

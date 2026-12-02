@@ -24,3 +24,8 @@ Currently wired sources: 0 and 1 on both tops, 7 on browser only. Other sources 
 
 ## Validation
 Test all bits, masks, priority, global gate, simultaneous event/ACK, masked events, level reassertion, reset, reserved bits, BRK separation, register/bank preservation, CPU clock changes and DMA stalls, VBLANK sprite service, and concurrent sources. Verify IRQ latency and starvation under sustained high-priority requests. Timer allocation and optional NMI routing remain future design decisions.
+
+## Phase 1 additions
+IRQ_INSTALL $F009 (A source, X/Y address), IRQ_ENABLE_SOURCE $F00C and IRQ_DISABLE_SOURCE $F00F (A source). Carry set if source >=32; otherwise clear. A/X/Y may change; caller I flag preserved. Enable sets global gate, caller must CLI. Install does not clear pending or enable source. RESTORE NMI sets $BB84 only in BASIC bank 1; STOP polling or blocking keyboard read consumes request. This is safe deferred recovery, not unconditional recovery from a wedged CPU. Browser raw keycode $1C with strobe (Ctrl-backslash if forwarded); FPGA active-low externally debounced restore_n. Browser key forwarding and physical input unverified.
+
+Timers: BF90+4*n (n=0..3), offsets 0/1 reload low/high, 2 control bit0 enable bit1 periodic (write reloads counter), 3 read count high/write reload strobe. Expiry after reload+1 CPU clocks; one-shot clears enable, periodic reloads. Sources 9–12. Pending W1C via IRQ_ACK. No low count read. Timer writes at expiry may still generate event.
