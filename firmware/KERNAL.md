@@ -19,15 +19,15 @@ The banked window is switched to bank 2 during file transfers.
 | FFD0 CLS | none | clears text map, homes cursor |
 | FFD3 COLOR | A foreground, X background | fills text color maps |
 | FFD6 LOCATE | A column 0–31, X row 0–29 | sets cursor; no bounds check |
-| FFD9 DEMO | none | resets stack and jumps to bank 0; does not return |
-| FFDC BANKCALL | A bank 0–6 | calls $8000 in selected bank, restores caller bank; callee A/X/Y/P returned; X is not an entry selector |
-| FFDF BANKTEST | none | preserves A/X/Y/P; diagnostic results at $7C70–71 |
+| FFD9 DEMO | none | resets stack, copies banks 3–5 to $4000–$9FFF and jumps to $4000; destructive, reset to exit |
+| FFDC BANKCALL | A bank 0–14 | calls $C000 in selected bank, restores caller bank; callee A/X/Y/P returned; X is not an entry selector |
+| FFDF BANKTEST | none | preserves A/X/Y/P; diagnostic results at $BC70–71 |
 | FFE2 CATALOG | none | prints current directory; preserves X/Y/P, not A; errors printed, no machine-readable status |
 | FFE5 SAVE | filename, buffer, length | disk result; preserves ZP $06–07 |
 | FFE8 LOAD | filename, buffer, capacity | disk result; preserves ZP $06–07 |
 | FFEB RDKEY | none | blocks, returns key in A; preserves X/Y; lowercase converted to uppercase, ESC to 3, backspace to $5F |
 | FFEE COUT | A character | preserves A/X/Y/P; masks bit 7, CR advances row, LF ignored, $5F backspaces |
-| FFF1 STOPCHECK | none | preserves A/X/Y; C set for Ctrl-C/ESC; consumes ordinary queued keys |
+| FFF1 STOPCHECK | none | preserves A/X/Y; C set for Ctrl-C/ESC; checks FIFO head for BREAK; ordinary keys are intended to remain queued |
 | FFF4 DISKCMD | A operation, filename | disk result; operations below |
 
 ## Disk parameter block
@@ -36,10 +36,10 @@ All multi-byte values are little-endian.
 
 | Address | Meaning |
 |---|---|
-| $7C20–$7C2A | 11-byte uppercase space-padded name: 8 base + 3 extension, no dot separator |
-| $7C80–$7C81 | buffer pointer, advanced by bytes transferred |
-| $7C82–$7C83 | SAVE byte count or LOAD maximum capacity; remaining count on return (zero on success) |
-| $7C90–$7C91 | current directory cluster, zero for root; firmware-owned, reset on boot |
+| $BC20–$BC2A | 11-byte uppercase space-padded name: 8 base + 3 extension, no dot separator |
+| $BC80–$BC81 | buffer pointer, advanced by bytes transferred |
+| $BC82–$BC83 | SAVE byte count or LOAD maximum capacity; remaining count on return (zero on success) |
+| $BC90–$BC91 | current directory cluster, zero for root; firmware-owned, reset on boot |
 
 SAVE creates a new file, never overwrites. LOAD rejects directories, zero-length
 files and files exceeding capacity or 65535 bytes. Neither service checks that
@@ -92,22 +92,29 @@ filename: .byte "TEST    BIN"
 
 ## Reserved memory and future work
 
-$0200–$020C contains console/bank scratch; $7C00–$7CFF is storage workspace;
-$7D00–$7EFF is sector buffer; $7FF0–$7FFF is I/O. BASIC additionally owns its
+$0200–$020C contains console/bank scratch; $BC00–$BCFF is storage workspace;
+$BD00–$BEFF is sector buffer; $BF00–$BFFF is I/O. BASIC additionally owns its
 zero page and program/variable memory. Do not overwrite active BASIC state when
-calling from USR. The SD bank's $8000 jump table is internal, not a bank-independent
+calling from USR. The SD bank's $C000 jump table is internal, not a bank-independent
 public ABI. FAT16 currently supports unpartitioned 512-byte sectors, one sector
 per cluster, up to 65535 sectors. The browser card is volatile simulated RAM.
 
-Planned but not implemented: OPEN/CLOSE/READ/WRITE streams, nonblocking key input,
-public raw-sector wrappers, richer error codes, permanent BASIC token assignments
+Planned but not implemented: OPEN/CLOSE/READ/WRITE streams, public nonblocking key input (BASIC GET$ exists),
+public raw-sector wrappers, richer error codes, saved-program compatibility guarantees
 and saved-program format versioning. The double-newline wrap issue remains open:
 BASIC and console track columns separately; deferred console wrap alone did not
 resolve all cases. Do not infer that these planned features are available.
 
-## Planned sprite animation API
+## IRQ and sprite service
 
-SPRMOVE sprite,x1,y1,x2,y2,frames schedules autonomous linear motion at vertical blank; SPRBUSY(sprite) reports active movement; SPRSTOP sprite cancels. Duration is in video frames, not interpreter iterations. Design requires interrupt-safe VRAM register preservation and per-sprite state. Not implemented yet.
+$F006 SPRITE_ARM: acknowledges source 0, enables it and global IRQ, executes CLI and returns. Clobbers A/flags. The eight 16-byte sprite records at $BB00–$BB7F and scratch $BB80–$BB83 are firmware-owned. The VBLANK handler preserves VRAM address and increment; it updates positions and animation glyph pointers. Use BASIC commands or implement your own synchronized descriptor updates; no public assembly scheduling API yet.
 
-## Banked RAM
-$7FFD is now an eight-bit selector. $80/$81 map two independent 16 KiB RAM banks at $8000–$BFFF. Fixed ROM remains mapped. $F000 BPEEK and $F003 BPOKE accept A=$80/$81, X=offset low, Y=offset high (0–63); BPEEK returns A and clobbers X, BPOKE takes value at $0210. Both restore the caller bank and preserve $06/$07 and interrupt flags. Call only with valid inputs; NMI handlers must not use these scratch locations. BASIC stays in bank 1 and uses these fixed-ROM services.
+IRQ registers: $BF80–83 pending, $BF84–87 enable, $BF88–8B W1C ACK, $BF8C priority vector, $BF8D global gate. Handler table $BBC0–$BBFF contains 32 little-endian addresses. Install pointers with IRQ masked, preserve previous processor status, and enable the relevant source. Source 0 belongs to the sprite service. The dispatcher preserves A/X/Y and bank, acknowledges the selected source before calling its handler, and handles one source per entry. Handler returns RTS, not RTI; use fixed ROM or unbanked RAM, avoid non-reentrant KERNAL services. BRK is distinguished and returns without dispatch. Default handler is RTS. NMI currently reserved/disconnected. See [interrupt reference](INTERRUPTS.md).
+
+## Removed banked RAM ABI
+
+$F000 and $F003 are reserved compatibility stubs returning carry set. CPU-mapped banked RAM no longer exists. $BFFD selects ROM only; do not switch it while executing in the banked window. REU DMA is planned, not implemented.
+
+## Memory ownership
+
+$0000–$BEFF is RAM, $BF00–$BFFF I/O, $C000–$DFFF banked ROM, $E000–$FFFF fixed ROM. BASIC startup sets its upper memory boundary to $BB00; its program begins at $0301. $0200–$021F is console/graphics scratch, $BB00–$BB83 sprite state, $BBC0–$BBFF IRQ table, $BC00–$BEFF disk workspace and sector buffer. Do not treat unused-looking firmware bytes as application scratch.

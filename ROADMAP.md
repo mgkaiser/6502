@@ -202,3 +202,5 @@ IRQ closeout implementation: mask CPU IRQ during sprite record mutations after p
 IRQ diagnostic runtime: Q/X/Y/M/F/U pass; W expected 10 got 3A, G expected 10 got 50 (hex). Diagnostic report calls COUT, which changes VRAM pointer; reinitialize all pointer bytes and increment before W/G reads. No sprite service changes. Retest pending.
 
 Documentation refresh: root README rewritten around current map, BASIC, SD, diagnostics and IRQ implementation; BASIC and IRQ references updated. Historical roadmap entries retained as development history, not current status. KERNAL reference and computer.svg not audited in this pass.
+
+Documentation: added root BASIC.md with full locked token inventory, standard syntax, MGK extensions, examples and limitations; refreshed KERNAL ABI and ca65 include, current architecture SVG, and README links. No executable changes. Inherited optional BASIC syntax and SVG rendering not independently tested.
