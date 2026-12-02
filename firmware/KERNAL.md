@@ -113,10 +113,13 @@ IRQ registers: $BF80–83 pending, $BF84–87 enable, $BF88–8B W1C ACK, $BF8C 
 
 ## Removed banked RAM ABI
 
-$F000 and $F003 are reserved compatibility stubs returning carry set. CPU-mapped banked RAM no longer exists. $BFFD selects ROM only; do not switch it while executing in the banked window. REU DMA is planned, not implemented.
+$F000 and $F003 are reserved compatibility stubs returning carry set. CPU-mapped banked RAM no longer exists. $BFFD selects ROM only; do not switch it while executing in the banked window. REU DMA is implemented; see public DMA API below.
 
 ## Memory ownership
 
 $0000–$BEFF is RAM, $BF00–$BFFF I/O, $C000–$DFFF banked ROM, $E000–$FFFF fixed ROM. BASIC startup sets its upper memory boundary to $BB00; its program begins at $0301. $0200–$021F is console/graphics scratch, $BB00–$BB83 sprite state, $BBC0–$BBFF IRQ table, $BC00–$BEFF disk workspace and sector buffer. Do not treat unused-looking firmware bytes as application scratch.
 
 IRQ API: $F009 install (A source, X/Y pointer), $F00C enable, $F00F disable (A source); carry indicates invalid source, preserves caller I flag. See INTERRUPTS.md for timers and deferred RESTORE.
+
+## Public KERNAL DMA API
+Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 REU→VRAM; X/Y=descriptor pointer low/high), $F015 STATUS, $F018 WAIT, $F01B SIZE (A=capacity exponent, bytes=2^A). Descriptor in readable ordinary RAM: host address LMH (high zero for RAM, 0–3 for VRAM), REU address LMH, length LM (zero=65536), fill byte, IRQ enable bit0. Fill ignores host address but descriptor high must be 0–3. START returns A=status bits 0–2, carry set on hardware error, A=1/C set if already busy, A=$80/C set for invalid operation/high byte. STATUS/WAIT return A=status and C set on hardware error; WAIT spins until idle. START preserves caller interrupt mask and zero page $06–07; A/X/Y and other flags volatile. RAM transfers stall CPU, fill/VRAM asynchronous. No reentrancy: serialize DMA ownership across BASIC, application and IRQ handlers; do not call from IRQ. Caller must protect active code, stack and firmware workspace. IRQ source 3 optional. No timeout or cancellation. BASIC continues using existing register interface. DEMO adds KA–KF (53 total) covering fill, RAM readback, roundtrip, invalid operation, status/capacity, invalid RAM range. VRAM API-specific and busy-rejection tests still pending. SD-to-REU remains parked. CI/browser validation pending.

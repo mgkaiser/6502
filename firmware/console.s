@@ -642,3 +642,100 @@ sprite_service:
  plx
  pla
  rts
+
+; Public DMA API: A=operation 0..4, X/Y=10-byte descriptor pointer.
+; Descriptor: host LMH, REU LMH, length LM, fill, IRQ enable.
+; Use stack-local pointer via saved zero page; no persistent workspace.
+.export dma_start, dma_status, dma_wait, dma_size
+dma_start:
+ php
+ sei
+ cmp #5
+ bcs @invalid
+ pha
+ lda $bfc0
+ and #1
+ bne @busy
+ lda $06
+ pha
+ lda $07
+ pha
+ stx $06
+ sty $07
+ ldy #2
+ lda ($06),y
+ cmp #4
+ bcs @bad_desc
+ sta $bfc9
+ ldy #0
+ lda ($06),y
+ sta $bfc2
+ iny
+ lda ($06),y
+ sta $bfc3
+ ldy #3
+ ldx #0
+@copy:
+ lda ($06),y
+ sta $bfc4,x
+ iny
+ inx
+ cpx #5
+ bne @copy
+ lda ($06),y
+ sta $bfcb
+ iny
+ lda ($06),y
+ and #1
+ sta $bfca
+ pla
+ sta $07
+ pla
+ sta $06
+ pla
+ cmp #2
+ bcs @launch
+ ldx $bfc9
+ bne @invalid
+@launch:
+ ora #$80
+ sta $bfc1
+ plp
+ jmp dma_status
+@bad_desc:
+ pla
+ sta $07
+ pla
+ sta $06
+ pla
+@invalid:
+ plp
+ lda #$80
+ sec
+ rts
+@busy:
+ pla
+ plp
+ lda #1
+ sec
+ rts
+dma_wait:
+ lda $bfc0
+ and #1
+ bne dma_wait
+dma_status:
+ lda $bfc0
+ and #7
+ pha
+ and #4
+ beq :+
+ pla
+ sec
+ rts
+:
+ pla
+ clc
+ rts
+dma_size:
+ lda $bfcc
+ rts

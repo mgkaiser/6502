@@ -253,6 +253,7 @@ advance_report:
  jsr irq_api_test
  jsr reu_test
  jsr video_dma_test
+ jsr kernal_dma_test
  ; Summary is not itself a test. Reserve space before printing.
  lda diag_lines
  cmp #20
@@ -1533,4 +1534,121 @@ timeout: .byte 0
 actual: .byte 0
 expected: .byte 0
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RM REU DMA AND IRQ",13,"DA-DJ VRAM DMA",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RM REU DMA AND IRQ",13,"DA-DJ VRAM DMA",13,"KA-KF KERNAL DMA",13,0
+
+kernal_dma_test:
+ sei
+ lda #$5a
+ sta $06
+ lda #$a5
+ sta $07
+ lda #2
+ jsr kd_start
+ bcs @a_bad
+ jsr $f018
+ bcs @a_bad
+ cmp #2
+ bne @a_bad
+ lda $06
+ cmp #$5a
+ bne @a_bad
+ lda $07
+ cmp #$a5
+ bne @a_bad
+ ldx #0
+ bra @a_out
+@a_bad:
+ ldx #1
+@a_out:
+ lda #'A'
+ jsr kd_report
+ lda #1
+ jsr kd_start
+ bcs @b_bad
+ ldx #15
+@verify:
+ lda $a400,x
+ cmp #$96
+ bne @b_bad
+ dex
+ bpl @verify
+ ldx #0
+ bra @b_out
+@b_bad:
+ ldx #1
+@b_out:
+ lda #'B'
+ jsr kd_report
+ lda #$37
+ sta $a400
+ lda #0
+ jsr kd_start
+ bcs @c_bad
+ stz $a400
+ lda #1
+ jsr kd_start
+ bcs @c_bad
+ lda $a400
+ cmp #$37
+ bne @c_bad
+ ldx #0
+ bra @c_out
+@c_bad:
+ ldx #1
+@c_out:
+ lda #'C'
+ jsr kd_report
+ lda #5
+ jsr kd_start
+ bcc @d_bad
+ cmp #$80
+ bne @d_bad
+ ldx #0
+ bra @d_out
+@d_bad:
+ ldx #1
+@d_out:
+ lda #'D'
+ jsr kd_report
+ jsr $f01b
+ cmp $bfcc
+ bne @e_bad
+ jsr $f015
+ bcs @e_bad
+ cmp #2
+ bne @e_bad
+ ldx #0
+ bra @e_out
+@e_bad:
+ ldx #1
+@e_out:
+ lda #'E'
+ jsr kd_report
+ lda #$bf
+ sta kd_desc+1
+ lda #1
+ jsr kd_start
+ bcc @f_bad
+ and #4
+ beq @f_bad
+ ldx #0
+ bra @f_out
+@f_bad:
+ ldx #1
+@f_out:
+ lda #'F'
+ jsr kd_report
+ lda #6
+ sta $bfc0
+ rts
+kd_start:
+ ldx #<kd_desc
+ ldy #>kd_desc
+ jmp $f012
+kd_report:
+ pha
+ lda #'K'
+ jsr diag_out
+ pla
+ jmp report
+kd_desc: .byte 0,$a4,0,0,4,0,16,0,$96,0
