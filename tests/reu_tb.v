@@ -18,7 +18,7 @@ module reu_tb;
   if(vr_we)video_mem[vr_addr]<=vr_din;
   else vr_dout<=video_mem[vr_addr];
  end
- mgk_reu #(.A(18)) dut(clk,reset,cs,we,addr,din,dout,busy,event_irq,grant,ram_addr,ram_din,ram_dout,ram_we,ram_request,vr_req,vr_we,vr_addr,vr_din,vr_dout,vr_grant);
+ mgk_reu #(.A(18)) dut(clk,reset,cs,we,addr,din,dout,busy,event_irq,grant,ram_addr,ram_din,ram_dout,ram_we,ram_request,vr_req,vr_we,vr_addr,vr_din,vr_dout,vr_grant,1'b0,24'b0,,,);
  always @(posedge clk)begin
   ram_dout<=ram[ram_addr];if(ram_we)ram[ram_addr]<=ram_din;
   if(event_irq)hits<=hits+1;

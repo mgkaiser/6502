@@ -32,6 +32,9 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire legacy_io = addr_bus[15:4] == 12'hBFF;
   wire ram_select = addr_bus < 16'hBF00;
   wire rom_select = addr_bus >= 16'hC000;
+  wire list_request,list_valid,list_error;
+  wire [23:0] list_addr;
+  wire [7:0] list_data;
   wire video_dma_request,video_dma_we,video_dma_grant;
   wire [17:0] video_dma_addr;
   wire [7:0] video_dma_din,video_dma_dout;
@@ -47,7 +50,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .event_irq(dma_event),.grant(dma_grant),.ram_addr(dma_addr),.ram_din(dma_data),
     .ram_dout(ram_data),.ram_we(dma_we),.ram_request(dma_request),
     .vram_request(video_dma_request),.vram_we(video_dma_we),.vram_addr(video_dma_addr),
-    .vram_din(video_dma_din),.vram_dout(video_dma_dout),.vram_grant(video_dma_grant));
+    .vram_din(video_dma_din),.vram_dout(video_dma_dout),.vram_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error));
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
@@ -143,7 +146,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .irq_ack(irq_ack),
     .vblank_event(vblank_event),.raster_event(raster_event),.collision_event(collision_event),.gdc_event(gdc_event),
     .dma_request(video_dma_request),.dma_we(video_dma_we),.dma_addr(video_dma_addr),
-    .dma_din(video_dma_din),.dma_dout(video_dma_dout),.dma_grant(video_dma_grant)
+    .dma_din(video_dma_din),.dma_dout(video_dma_dout),.dma_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error)
   );
 
 endmodule
