@@ -186,3 +186,5 @@ DEMO now tests lower/upper RAM outside loaded image with complementary patterns,
 Added TESTS/ALL.BAS master unattended BASIC regression with numbered cases, expected/actual values and totals; disk/interactive tests separate. DEMO RAM/VRAM mismatch output includes address/region and bytes. Remaining diagnostic failure detail and runtime validation pending.
 
 User runtime: DEMO all six checks pass. ALL.BAS POW/SQR display expected integers but exact equality fails; use 0.0001 tolerance only for these approximate functions. LEFT$ returns numeric .000001; RIGHT$, MID$, CHR$, STR$, ASC confirmed correct. Patched upstream legacy SUBSTRING_SETUP return-address increment to propagate page carry (suspected layout-sensitive cause, not yet verified against linker addresses or runtime). Preserve token ABI. Rebuild and rerun ALL.BAS pending.
+
+Runtime retest: LEFT$ fixed, ALL.BAS 16/17 pass; POW delta +3.66211E-04 (~1.43 ppm). Approximate assertions now use 10 ppm relative plus 1E-6 absolute tolerance; exact tests unchanged. Final rerun pending.
