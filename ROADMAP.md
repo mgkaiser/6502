@@ -243,3 +243,5 @@ DEMO adds RA–RL (12 REU checks): register readback, capacity exponent 18–24,
 Phase 2 main RAM DMA browser acceptance: user confirmed all 36 DEMO tests pass (including RA–RL), following diagnostic source commit 2ce86bc652b0c126e3dee97500a6703243bdcb8a. Physical FPGA runtime remains unverified. Next: asynchronous REU/VRAM DMA and independent REU fill, with display priority and CPU concurrency tests.
 
 Phase 2 asynchronous fill: REU busy separated from main RAM request; command $82 runs without grant in both tops, with existing completion IRQ and busy write protection. RTL test verifies no main RAM request/write/grant during fill. DEMO RM checks CPU observes busy during 256-byte fill and then completion; expected total 37. CI/browser pending. REU↔VRAM DMA remains next; no new VRAM commands in this commit.
+
+User confirmed DEMO 37/37 passed with asynchronous fill test RM. Browser acceptance recorded; physical FPGA runtime remains unverified. Next: independent VRAM DMA interface.
