@@ -146,3 +146,5 @@ DEMO output is paginated; press any key at the continuation prompt.
 DEMO final page shows decimal executed/passed/failed totals and T result; 24 current checks.
 
 Phase 2 REU standalone controller and proposed register map: [REU](firmware/REU.md). Not yet connected to CPU I/O.
+
+REU DMA and separate bus arbiter are connected in both RTL tops (validation pending); see [REU specification](firmware/REU.md).

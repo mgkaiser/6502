@@ -35,6 +35,10 @@ jobs:
         run: |
           iverilog -g2012 -I. -s reu_tb -o /tmp/reu_tb tests/reu_tb.v
           vvp /tmp/reu_tb
+      - name: Bus arbiter regression
+        run: |
+          iverilog -g2012 -I. -s bus_arbiter_tb -o /tmp/arb tests/bus_arbiter_tb.v
+          vvp /tmp/arb
       - name: Compile browser and FPGA tops
         run: |
           iverilog -g2012 -I. -s top -o /tmp/browser 6502_simulator.v

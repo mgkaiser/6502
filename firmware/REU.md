@@ -13,3 +13,5 @@
 | C | capacity address bits |
 | D–F | reserved |
 Descriptors unchanged after transfer; writes ignored while busy. IRQ pulse on completion or rejected command if enabled. Intended source 3. Main RAM range 0000–BEFF; fill ignores RAM address. Reset cancels operation, retains memory contents. No CPU bus integration yet: must validate RDY and synchronous RAM timing before connecting. VRAM arbitration and firmware API follow.
+
+Integration candidate: BFC0–BFCF in both tops, IRQ source 3. Arbiter changes grant at falling phi2 after CPU cycle completion; next rising edge services the selected RAM master. CPU I/O selects are disabled during grant. Fill currently also requests ownership. CPU runtime validation pending.

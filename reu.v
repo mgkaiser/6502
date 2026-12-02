@@ -24,7 +24,7 @@ module mgk_reu #(parameter A=18)(
  assign ram_addr=host;
  reg [7:0] reu_read;
  assign ram_din=reu_read;
- assign ram_we=grant && state==WRITE && operation==1;
+ assign ram_we=!reset && grant && state==WRITE && operation==1;
  always @* begin
   case(addr)
    0:dout={5'b0,error,done,busy};

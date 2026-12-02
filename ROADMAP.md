@@ -235,3 +235,5 @@ Fixed repeating DEMO header: 260-byte header exceeded 8-bit index; now uses 16-b
 Build 1.134: user confirmed DEMO 24/24 passed, BASIC firmware CI 134 and RTL regression 197 successful. Earlier browser BASIC, RESTORE and direct register tests passed. Phase 1 browser milestone accepted; physical FPGA feature parity and hardware validation remain outstanding. Next: REU/DMA. Tested source bcbcd676608167b76a6258743ca8c9ea307c1986.
 
 Phase 2 step 1: standalone synchronous REU engine (24-bit address, default 256 KiB, configurable), RAM round-trip/fill, range protection, busy/done/error, completion IRQ and bounded RTL regression. See firmware/REU.md. CPU bus grant/arbitration and source 3 integration not yet connected; VRAM DMA and firmware API follow. CI pending.
+
+Phase 2 steps 2–3 candidate: separate falling-edge bus arbiter wired into both tops, REU BFC0–CF and IRQ source 3, CPU peripheral access suppressed during grant, RAM mux and reset write protection. Standalone REU CI 200 passed. Added arbiter timing regression; integrated CPU DMA runtime and physical validation pending. Fill currently also stalls CPU. Next: CPU-driven DEMO and integrated regression.

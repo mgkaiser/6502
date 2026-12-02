@@ -834,7 +834,8 @@ always @*
  * Update C flag when doing ADC/SBC, shift/rotate, compare
  */
 always @(posedge clk )
-    if( shift && state == WRITE )
+    if (!RDY) begin end
+    else if( shift && state == WRITE )
         C <= CO;
     else if( state == RTI2 )
         C <= DIMUX[0];
@@ -861,7 +862,8 @@ always @(posedge clk)
  */
 
 always @(posedge clk)
-    if( state == WRITE)
+    if (!RDY) begin end
+    else if( state == WRITE)
         Z <= txb_ins ? AZ2 : AZ1;
     else if( state == RTI2 )
         Z <= DIMUX[1];
@@ -873,7 +875,8 @@ always @(posedge clk)
     end
 
 always @(posedge clk)
-    if( state == WRITE && ~txb_ins)
+    if (!RDY) begin end
+    else if( state == WRITE && ~txb_ins)
         N <= AN1;
     else if( state == RTI2 )
         N <= DIMUX[7];
@@ -890,7 +893,8 @@ always @(posedge clk)
  */
 
 always @(posedge clk)
-    if( state == BRK3 )
+    if (!RDY) begin end
+    else if( state == BRK3 )
         I <= 1;
     else if( state == RTI2 )
         I <= DIMUX[2];
@@ -904,7 +908,8 @@ always @(posedge clk)
  * Update D flag
  */
 always @(posedge clk )
-    if( state == RTI2 )
+    if (!RDY) begin end
+    else if( state == RTI2 )
         D <= DIMUX[3];
     else if( state == DECODE ) begin
         if( sed ) D <= 1;
@@ -916,7 +921,8 @@ always @(posedge clk )
  * Update V flag
  */
 always @(posedge clk )
-    if( state == RTI2 )
+    if (!RDY) begin end
+    else if( state == RTI2 )
         V <= DIMUX[6];
     else if( state == DECODE ) begin
         if( adc_sbc ) V <= AV;
@@ -1436,7 +1442,7 @@ always @(posedge clk)
 always @(posedge clk )
     if( reset )
         NMI_edge <= 0;
-    else if( NMI_edge && state == BRK3 )
+    else if( RDY && NMI_edge && state == BRK3 )
         NMI_edge <= 0;
     else if( NMI & ~NMI_1 )
         NMI_edge <= 1;
