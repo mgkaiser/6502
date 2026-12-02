@@ -270,3 +270,5 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: User confirmed DEMO 53/53 pass, including KA–KF KERNAL DMA. Remaining API-specific VRAM and busy rejection coverage pending. Next graphics command processor; SD-to-REU parked. Physical FPGA validation pending.
 
 2026-12-02: Build 152 user-confirmed 53/53. Added KG–KJ for public KERNAL VRAM DMA crossing 64K boundaries, full readback, busy rejection preserving configuration, and original fill endpoint verification. Expected DEMO 57/57; validation pending. No clock or hardware changes. SD-to-REU parked; physical FPGA validation outstanding.
+
+2026-12-02: User confirmed DEMO 57/57 pass, including KG–KJ. Planned KERNAL DMA browser regression accepted. Next: graphics command processor and clock architecture review before implementation. Physical FPGA validation outstanding; SD-to-REU remains parked.
