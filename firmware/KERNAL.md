@@ -1,4 +1,4 @@
-# MGK KERNAL API (ABI v1)
+# MGK-1 — MGK KERNAL API (ABI v1)
 
 The fixed ROM jump table is the public assembly-language interface. Include
 `firmware/kernal.inc` in ca65 programs. Existing entry addresses and parameter

@@ -57,11 +57,14 @@ if build_id:
     build_id = "1." + build_id + ("." + attempt if attempt != "1" else "")
 else:
     build_id = "1." + datetime.now(timezone.utc).strftime("%y%m%d%H%M%S")
-banner = "MGK BASIC BUILD " + build_id
+banner = "MGK BASIC VERSION " + build_id
 assert len(banner) <= 32 and re.fullmatch(r"[0-9.]+", build_id)
 print(banner, flush=True)
 (out/"version.txt").write_text(banner + "\n")
-s = replace_once(s, 'OSI 6502 BASIC VERSION 1.0 REV 3.2', banner)
+# Keep each line within the 32-column console and retain upstream credit.
+splash = ["**** MGK-1 PERSONAL COMPUTER ***", "", banner.center(32).rstrip(), "65C02 / 256K VIDEO RAM".center(32).rstrip(), ""]
+assert all(len(line) <= 32 for line in splash)
+s = replace_once(s, 'OSI 6502 BASIC VERSION 1.0 REV 3.2', '",13,"'.join(splash))
 s = replace_once(s, 'COPYRIGHT 1977 BY MICROSOFT CO.', 'COPYRIGHT 1977 MICROSOFT CO.')
 p.write_text(s)
 # Enter native STOP with carry and zero set, preserving the caller stack.

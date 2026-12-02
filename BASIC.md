@@ -1,6 +1,6 @@
 # MGK BASIC language reference
 
-MGK BASIC is adapted from Microsoft 6502 BASIC (OSI configuration), with machine-specific console, storage, video and sprite extensions. This reference describes the current source implementation, not every feature of later Microsoft or Commodore dialects. See [KERNAL](firmware/KERNAL.md), [hardware](README.md) and [regression procedure](tests/REGRESSION.md).
+MGK BASIC for the MGK-1 Personal Computer is adapted from Microsoft 6502 BASIC (OSI configuration), with machine-specific console, storage, video and sprite extensions. This reference describes the current source implementation, not every feature of later Microsoft or Commodore dialects. See [KERNAL](firmware/KERNAL.md), [hardware](README.md) and [regression procedure](tests/REGRESSION.md).
 
 ## Getting started
 

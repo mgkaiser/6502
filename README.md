@@ -1,6 +1,6 @@
-# MGK 65C02 computer
+# MGK-1 Personal Computer
 
-A custom 65C02 computer in Verilog, with banked firmware, independent 256 KiB video memory, tile and bitmap graphics, sprites, Microsoft-derived BASIC, FAT16 storage and a KERNAL interface. The browser simulator is the primary runtime target; the FPGA backend is experimental, not a finished physical computer.
+The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independent 256 KiB video memory, tile and bitmap graphics, sprites, Microsoft-derived BASIC, FAT16 storage and a KERNAL interface. The browser simulator is the primary runtime target; the FPGA backend is experimental, not a finished physical computer.
 
 [Roadmap and development history](ROADMAP.md) · [BASIC reference](BASIC.md) · [KERNAL API](firmware/KERNAL.md) · [Interrupt controller](firmware/INTERRUPTS.md) · [Regression procedure](tests/REGRESSION.md) · [ROM allocation](ROM_MAP.md)
 
