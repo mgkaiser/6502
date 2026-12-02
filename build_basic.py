@@ -144,6 +144,17 @@ LEB69:
 LEB69:""")
 s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n        cmp #TOKEN_MGK_SPRBUSY\n        bne :+\n        jmp MGK_SPRBUSY\n:\n        cmp #TOKEN_MGK_BPEEK\n        bne :+\n        jmp MGK_BPEEK\n:\n")
 p.write_text(s)
+# OSI's legacy substring trampoline increments only the low byte of
+# the saved JSR return address. Firmware layout can put that address
+# at xxFF (LEFT$ currently fails while RIGHT$/MID$ work).
+p = up / "string.s"
+s = p.read_text()
+s = replace_once(s, "        inc     JMPADRS+1\n        jmp     (JMPADRS+1)", """        inc     JMPADRS+1
+        bne     :+
+        inc     JMPADRS+2
+:
+        jmp     (JMPADRS+1)""")
+p.write_text(s)
 p = up / "flow1.s"
 s = p.read_text()
 s = replace_once(s, "EXECUTE_STATEMENT1:\n", "EXECUTE_STATEMENT1:\n        jmp MGK_DISPATCH\nMGK_LEGACY_STATEMENT:\n        sec\n")
