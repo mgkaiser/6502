@@ -261,3 +261,5 @@ BASIC 146 / RTL 211 failed assembling new REU extensions: unsupported BRA and LD
 BASIC 147 / RTL 212: evaluator branch range failures. Use inverted local branches plus JMP for FRM_VARIABLE and MIN; relocate KEYWORDS segment into fixed ROM and verify token ABI from fixed image. Rebuild pending.
 
 BASIC 148 and RTL 213 passed CI. Added TESTS/REU.BAS (10 assertions: capacity, fill, VRAM roundtrip across REU 64K boundary, RAM roundtrip, cross-space copy, busy/wait/status, 65536-byte fill endpoint). Destructive scratch: REU 65528–65543 and 131072–196607, VRAM 196608–196623, RAM $BC00–$BC0F disk workspace; reset after testing. Browser acceptance pending. Direct SD-to-REU loading explicitly parked at user request; next after BASIC acceptance is standalone KERNAL DMA API, then graphics command processor.
+
+2026-12-02: User confirmed TESTS/REU.BAS all 10 assertions pass in browser. Native BASIC REU regression accepted. Updated native-command DMASHOW visual acceptance not separately confirmed. Next: standalone KERNAL DMA API; direct SD-to-REU remains parked.
