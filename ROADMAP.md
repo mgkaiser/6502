@@ -314,3 +314,5 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: User confirms ISO.BAS END, LINE, RECT list tests pass. Extend ISO.BAS with separate small polygon outline and filled polygon tests to isolate polygon fetch/edge vs scanline stage. No hardware changes; root cause pending.
 
 2026-12-02: ISO stalls at POLY OUTLINE. Remove continuously evaluated combinational division/modulo (previously active even during outline and vertex fetch); replace with clocked unsigned subtraction for active scanline edges only. Suspected simulator arithmetic issue; not confirmed. This divider is a correctness-first implementation, performance optimization pending. Retest ISO.
+
+2026-12-02: ISO.BAS all five stages passed in browser after clocked divider change. Correct GDCLIST.BAS line 145 to use REUSTATUS() as required by BASIC. Full list pixel and visual acceptance pending.
