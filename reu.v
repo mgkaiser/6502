@@ -6,14 +6,19 @@ module mgk_reu #(parameter A=18)(
  input clk,reset,cs,we,input [3:0] addr,input [7:0] din,
  output reg [7:0] dout,output busy,output reg event_irq,
  input grant,output [15:0] ram_addr,output [7:0] ram_din,
- input [7:0] ram_dout,output ram_we,output ram_request);
+ input [7:0] ram_dout,output ram_we,output ram_request,
+ output vram_request, vram_we, output [17:0] vram_addr,
+ output [7:0] vram_din,input [7:0] vram_dout,input vram_grant);
  reg [7:0] mem [0:(1<<A)-1];
  reg [15:0] host_cfg,host;
  reg [23:0] reu_cfg,offset;
  reg [15:0] len_cfg;
  reg [16:0] remaining;
  reg [7:0] fill_cfg,fill_byte;
- reg [1:0] operation;
+ reg [2:0] operation;
+ reg [1:0] vram_hi;
+ reg [17:0] video_addr;
+ wire [18:0] video_end={1'b0,vram_hi,host_cfg}+length;
  reg irq_enable,done,error;
  reg [2:0] state;
  localparam IDLE=0,READ=1,WRITE=2;
@@ -21,8 +26,12 @@ module mgk_reu #(parameter A=18)(
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
  assign busy=state!=IDLE;
- assign ram_request=busy && operation!=2;
+ assign ram_request=busy && operation<2;
  assign ram_addr=host;
+ assign vram_addr=video_addr;
+ assign vram_din=reu_read;
+ assign vram_request=!reset && ((operation==3 && state==READ)||(operation==4 && state==WRITE));
+ assign vram_we=operation==4;
  reg [7:0] reu_read;
  assign ram_din=reu_read;
  assign ram_we=!reset && grant && state==WRITE && operation==1;
@@ -33,6 +42,7 @@ module mgk_reu #(parameter A=18)(
    2:dout=host_cfg[7:0];3:dout=host_cfg[15:8];
    4:dout=reu_cfg[7:0];5:dout=reu_cfg[15:8];6:dout=reu_cfg[23:16];
    7:dout=len_cfg[7:0];8:dout=len_cfg[15:8];
+   9:dout={6'b0,vram_hi};
    10:dout={7'b0,irq_enable};11:dout=fill_cfg;
    12:dout=A;
    default:dout=8'hff;
@@ -41,7 +51,7 @@ module mgk_reu #(parameter A=18)(
  always @(posedge clk) begin
   event_irq<=0;
   if(reset) begin
-   state<=IDLE;host_cfg<=0;reu_cfg<=0;len_cfg<=0;fill_cfg<=0;
+   state<=IDLE;vram_hi<=0;video_addr<=0;host_cfg<=0;reu_cfg<=0;len_cfg<=0;fill_cfg<=0;
    irq_enable<=0;done<=0;error<=0;host<=0;offset<=0;
    remaining<=0;operation<=0;fill_byte<=0;reu_read<=0;
   end else begin
@@ -49,30 +59,35 @@ module mgk_reu #(parameter A=18)(
     0:begin if(din[1])done<=0;if(din[2])error<=0;end
     1:if(din[7]) begin
      done<=0;error<=0;
-     if(din[6:0]>2 || reu_end>(25'd1<<A) ||
-        (din[1:0]!=2 && host_end>17'h0bf00)) begin
+     if(din[6:0]>4 || reu_end>(25'd1<<A) ||
+        (din[6:0]<2 && host_end>17'h0bf00) ||
+        (din[6:0]>=3 && video_end>19'h40000)) begin
       error<=1;event_irq<=irq_enable;
      end else begin
       host<=host_cfg;offset<=reu_cfg;remaining<=length;
-      operation<=din[1:0];fill_byte<=fill_cfg;state<=READ;
+      operation<=din[2:0];video_addr<={vram_hi,host_cfg};fill_byte<=fill_cfg;state<=READ;
      end
     end
     2:host_cfg[7:0]<=din;3:host_cfg[15:8]<=din;
     4:reu_cfg[7:0]<=din;5:reu_cfg[15:8]<=din;6:reu_cfg[23:16]<=din;
     7:len_cfg[7:0]<=din;8:len_cfg[15:8]<=din;
+    9:vram_hi<=din[1:0];
     10:irq_enable<=din[0];11:fill_cfg<=din;
     default:;
    endcase
-   if(grant || operation==2) case(state)
+   if((operation<2 && grant) || operation==2 ||
+      (operation==3 && (state==WRITE || vram_grant)) ||
+      (operation==4 && (state==READ || vram_grant))) case(state)
     READ:begin
-     if(operation==1)reu_read<=mem[offset[A-1:0]];
+     if(operation==1 || operation==4)reu_read<=mem[offset[A-1:0]];
      state<=WRITE;
     end
     WRITE:begin
      if(operation==0)mem[offset[A-1:0]]<=ram_dout;
+     if(operation==3)mem[offset[A-1:0]]<=vram_dout;
      if(operation==2)mem[offset[A-1:0]]<=fill_byte;
      if(remaining==1)begin state<=IDLE;done<=1;event_irq<=irq_enable;remaining<=0;end
-     else begin remaining<=remaining-1;host<=host+1;offset<=offset+1;state<=READ;end
+     else begin remaining<=remaining-1;host<=host+1;video_addr<=video_addr+1;offset<=offset+1;state<=READ;end
     end
     default:;
    endcase

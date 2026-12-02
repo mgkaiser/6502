@@ -6,8 +6,19 @@ module reu_tb;
  wire [7:0] dout,ram_din;wire busy,event_irq,ram_we,ram_request;
  wire [15:0] ram_addr;
  reg [7:0] ram[0:65535];reg [7:0] ram_dout;
+ wire vr_req,vr_we;
+ wire [17:0] vr_addr;
+ wire [7:0] vr_din;
+ reg [7:0] vr_dout;
+ reg [7:0] video_mem[0:262143];
+ reg allow_video=0;
+ wire vr_grant=vr_req && allow_video;
  integer i,hits=0;
- mgk_reu #(.A(18)) dut(clk,reset,cs,we,addr,din,dout,busy,event_irq,grant,ram_addr,ram_din,ram_dout,ram_we,ram_request);
+ always @(posedge clk) if(vr_grant)begin
+  if(vr_we)video_mem[vr_addr]<=vr_din;
+  else vr_dout<=video_mem[vr_addr];
+ end
+ mgk_reu #(.A(18)) dut(clk,reset,cs,we,addr,din,dout,busy,event_irq,grant,ram_addr,ram_din,ram_dout,ram_we,ram_request,vr_req,vr_we,vr_addr,vr_din,vr_dout,vr_grant);
  always @(posedge clk)begin
   ram_dout<=ram[ram_addr];if(ram_we)ram[ram_addr]<=ram_din;
   if(event_irq)hits<=hits+1;
@@ -44,6 +55,16 @@ module reu_tb;
   wr(3,8'h20);wr(6,4);wr(1,8'h80);status(4);
   wr(0,4);status(0);
   if(hits!=6)$fatal(1,"IRQ count %d",hits);
+  wr(6,0);wr(4,0);wr(5,0);wr(2,8'hf8);wr(3,8'hff);wr(9,1);
+  for(i=0;i<16;i=i+1)video_mem[18'h1fff8+i]=i^8'hc3;
+  wr(1,8'h83);status(1);
+  repeat(5)@(negedge clk);
+  if(!busy || ram_request || !vr_req)$fatal(1,"VRAM read wait");
+  allow_video=1;wait(!busy);status(2);
+  wr(2,0);wr(3,0);wr(9,3);wr(1,8'h84);
+  wait(!busy);status(2);
+  for(i=0;i<16;i=i+1)if(video_mem[18'h30000+i] !== (8'hc3 ^ i[7:0]))$fatal(1,"VRAM round trip %d",i);
+  wr(2,8'hff);wr(3,8'hff);wr(1,8'h84);status(4);
   $display("REU PASS");$finish;
  end
  initial begin #100000;$fatal(1,"timeout");end

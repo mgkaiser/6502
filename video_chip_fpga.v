@@ -4,7 +4,12 @@
 `include "vram_fpga.v"
 
 // CPU-facing video peripheral; register addresses are local offsets.
-module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event);
+module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant);
+  input dma_request,dma_we;
+  input [17:0] dma_addr;
+  input [7:0] dma_din;
+  output [7:0] dma_dout;
+  output dma_grant;
   input clk, fast_clk, reset, cs, we;
   input [3:0] reg_addr;
   input [7:0] din;
@@ -108,6 +113,9 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   wire vram_cpu_read = cs && !we &&
                        (reg_addr == 4'd3);
 
+  // CPU data accesses have priority. Renderer retains its separate fetch port.
+  assign dma_grant = !reset && dma_request && !vram_cpu_write && !vram_cpu_read;
+  assign dma_dout = vram_cpu_data;
   hvsync_generator hvsync_gen (
     .clk(clk),
     .reset(reset),
@@ -129,11 +137,11 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
     .raster_x(hpos),
     .raster_y(vpos),
     .rgb(vram_rgb),
-    .cpu_addr(vram_address),
-    .cpu_din(din),
+    .cpu_addr(dma_grant ? dma_addr : vram_address),
+    .cpu_din(dma_grant ? dma_din : din),
     .cpu_dout(vram_cpu_data),
-    .cpu_we(vram_cpu_write),
-    .cpu_re(vram_cpu_read)
+    .cpu_we(vram_cpu_write || (dma_grant && dma_we)),
+    .cpu_re(vram_cpu_read || (dma_grant && !dma_we))
   );
 
   // Browser pixel format: opaque ABGR (0xFFBBGGRR).
