@@ -2,9 +2,11 @@
 `define VIDEO_CHIP_FPGA_H
 `include "hvsync_generator.v"
 `include "vram_fpga.v"
+`include "gdc.v"
 
 // CPU-facing video peripheral; register addresses are local offsets.
-module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant);
+module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant,gdc_event);
+  output gdc_event;
   input dma_request,dma_we;
   input [17:0] dma_addr;
   input [7:0] dma_din;
@@ -12,7 +14,7 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   output dma_grant;
   parameter PIXEL_DIV = 1;
   input clk, fast_clk, reset, cs, we;
-  input [3:0] reg_addr;
+  input [7:0] reg_addr;
   input [7:0] din;
   output [7:0] dout;
   output hsync, vsync;
@@ -41,14 +43,15 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
 
   // Undefined registers read as $FF; writes are ignored.
   assign dout =
-      (reg_addr == 4'd0) ? vram_address[7:0] :
-      (reg_addr == 4'd1) ? vram_address[15:8] :
-      (reg_addr == 4'd2) ? {6'b0, vram_address[17:16]} :
-      (reg_addr == 4'd3) ? vram_cpu_data :
-      (reg_addr == 4'd4) ? vram_advance :
-      (reg_addr == 4'd5) ? {6'b0, display_mode} :
-      (reg_addr == 4'd6) ? {6'b0, irq_enable, nmi_enable} :
-      (reg_addr == 4'd7) ? irq_line :
+      (reg_addr>=8'h36 && reg_addr<=8'h3f) ? gdc_dout :
+      (reg_addr == 8'hF0) ? vram_address[7:0] :
+      (reg_addr == 8'hF1) ? vram_address[15:8] :
+      (reg_addr == 8'hF2) ? {6'b0, vram_address[17:16]} :
+      (reg_addr == 8'hF3) ? vram_cpu_data :
+      (reg_addr == 8'hF4) ? vram_advance :
+      (reg_addr == 8'hF5) ? {6'b0, display_mode} :
+      (reg_addr == 8'hF6) ? {6'b0, irq_enable, nmi_enable} :
+      (reg_addr == 8'hF7) ? irq_line :
                                8'hFF;
 
   // I/O register writes and VRAM data accesses are performed on
@@ -61,16 +64,16 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
       display_mode <= 2'b00;
     end else if (cs && we) begin
       case (reg_addr)
-        4'd0: vram_address[7:0]  <= din;
-        4'd1: vram_address[15:8] <= din;
-        4'd2: vram_address[17:16] <= din[1:0]; // Upper six bits ignored.
-        4'd3: vram_address      <= vram_address + vram_increment;
-        4'd4: vram_advance       <= din;
-        4'd5: display_mode       <= din[1:0];
+        8'hF0: vram_address[7:0]  <= din;
+        8'hF1: vram_address[15:8] <= din;
+        8'hF2: vram_address[17:16] <= din[1:0]; // Upper six bits ignored.
+        8'hF3: vram_address      <= vram_address + vram_increment;
+        8'hF4: vram_advance       <= din;
+        8'hF5: display_mode       <= din[1:0];
         default: ;
       endcase
     end else if (cs && !we &&
-                 reg_addr == 4'd3) begin
+                 reg_addr == 8'hF3) begin
       // A data-port read consumes one byte and advances the pointer.
       vram_address <= vram_address + vram_increment;
     end
@@ -90,12 +93,12 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
       previous_vpos <= vpos;
       nmi <= 0;
       if (irq_ack) irq <= 0;
-      if (cs && we && reg_addr == 4'd6) begin
+      if (cs && we && reg_addr == 8'hF6) begin
         nmi_enable <= din[0];
         irq_enable <= din[1];
         if (!din[1]) irq <= 0;
       end
-      if (cs && we && reg_addr == 4'd7)
+      if (cs && we && reg_addr == 8'hF7)
         irq_line <= din;
       // Trigger wins over a simultaneous enable write.
       if (new_line && vpos == 9'd240 && nmi_enable) begin
@@ -110,13 +113,18 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   end
 
   wire vram_cpu_write = cs && we &&
-                        (reg_addr == 4'd3);
+                        (reg_addr == 8'hF3);
   wire vram_cpu_read = cs && !we &&
-                       (reg_addr == 4'd3);
+                       (reg_addr == 8'hF3);
 
   // CPU data accesses have priority. Renderer retains its separate fetch port.
   assign dma_grant = !reset && dma_request && !vram_cpu_write && !vram_cpu_read;
   assign dma_dout = vram_cpu_data;
+  wire gdc_request,gdc_grant;
+  wire [17:0] gdc_addr;
+  wire [7:0] gdc_data,gdc_dout;
+  assign gdc_grant = !reset && gdc_request && !dma_grant && !vram_cpu_write && !vram_cpu_read;
+  mgk_gdc gdc(.clk(clk),.reset(reset),.cs(cs && reg_addr>=8'h36 && reg_addr<=8'h3f),.we(we),.reg_addr(reg_addr[3:0]),.din(din),.dout(gdc_dout),.request(gdc_request),.grant(gdc_grant),.addr(gdc_addr),.data(gdc_data),.event_irq(gdc_event));
   hvsync_generator #(.PIXEL_DIV(PIXEL_DIV)) hvsync_gen (
     .clk(clk),
     .reset(reset),
@@ -138,10 +146,10 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
     .raster_x(hpos),
     .raster_y(vpos),
     .rgb(vram_rgb),
-    .cpu_addr(dma_grant ? dma_addr : vram_address),
-    .cpu_din(dma_grant ? dma_din : din),
+    .cpu_addr(dma_grant ? dma_addr : gdc_grant ? gdc_addr : vram_address),
+    .cpu_din(dma_grant ? dma_din : gdc_grant ? gdc_data : din),
     .cpu_dout(vram_cpu_data),
-    .cpu_we(vram_cpu_write || (dma_grant && dma_we)),
+    .cpu_we(vram_cpu_write || (dma_grant && dma_we) || gdc_grant),
     .cpu_re(vram_cpu_read || (dma_grant && !dma_we))
   );
 

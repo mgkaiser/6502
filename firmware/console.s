@@ -739,3 +739,55 @@ dma_status:
 dma_size:
  lda $bfcc
  rts
+
+.export gdc_start,gdc_wait,gdc_status
+; X/Y descriptor: x1,y1,x2,y2,color,base LMH,IRQ enable.
+gdc_start:
+ php
+ sei
+ lda $bf36
+ and #1
+ bne @busy
+ lda $06
+ pha
+ lda $07
+ pha
+ stx $06
+ sty $07
+ ldy #0
+@copy:
+ lda ($06),y
+ sta $bf37,y
+ iny
+ cpy #9
+ bne @copy
+ pla
+ sta $07
+ pla
+ sta $06
+ lda #1
+ sta $bf36
+ plp
+ jmp gdc_status
+@busy:
+ plp
+ lda #1
+ sec
+ rts
+gdc_wait:
+ lda $bf36
+ and #1
+ bne gdc_wait
+gdc_status:
+ lda $bf36
+ and #7
+ pha
+ and #4
+ beq :+
+ pla
+ sec
+ rts
+:
+ pla
+ clc
+ rts

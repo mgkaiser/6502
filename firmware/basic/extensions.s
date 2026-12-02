@@ -332,82 +332,30 @@ MGK_LINE:
  jsr gfx_end
  jsr COMBYTE
  stx gc
- lda #1
- sta sx
- sta sy
- lda ex
- sec
- sbc gx
- bcs :+
- eor #$ff
- clc
- adc #1
- ldx #$ff
- stx sx
-:
- sta dx
- lda ey
- sec
- sbc gy
- bcs :+
- eor #$ff
- clc
- adc #1
- ldx #$ff
- stx sy
-:
- sta dy
- cmp dx
- bcs :+
- lda dx
-:
- sta major
- sta count
- lsr
- sta ax
- sta ay
-@loop:
- jsr gfx_pixel
- lda count
- beq @done
- dec count
- lda ax
- clc
- adc dx
- bcs @stepx
- cmp major
- bcc @savex
-@stepx:
- sec
- sbc major
- pha
+ jsr $f021
+ bcs @bad
  lda gx
- clc
- adc sx
- sta gx
- pla
-@savex:
- sta ax
- lda ay
- clc
- adc dy
- bcs @stepy
- cmp major
- bcc @savey
-@stepy:
- sec
- sbc major
- pha
+ sta $bf37
  lda gy
- clc
- adc sy
- sta gy
- pla
-@savey:
- sta ay
- jmp @loop
-@done:
+ sta $bf38
+ lda ex
+ sta $bf39
+ lda ey
+ sta $bf3a
+ lda gc
+ sta $bf3b
+ lda #0
+ sta $bf3c
+ sta $bf3d
+ sta $bf3f
+ lda #1
+ sta $bf3e
+ sta $bf36
+ jsr $f021
+ bcs @bad
  rts
+@bad:
+ jmp IQERR
 ; Absolute pixel scroll, 0..255 X, 0..239 Y.
 MGK_SCROLL:
  jsr gfx_xy

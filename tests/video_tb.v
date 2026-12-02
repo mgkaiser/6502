@@ -7,7 +7,7 @@ wire [7:0] q;
 wire h,v,nmi,irq;
 wire [31:0] rgb;
 always #5 clk=~clk;
-video_chip #(.PIXEL_DIV(4)) dut(clk,reset,cs,a,we,d,q,h,v,rgb,nmi,irq,1'b0,,,,1'b0,1'b0,18'b0,8'b0,,);
+video_chip #(.PIXEL_DIV(4)) dut(clk,reset,cs,a,we,d,q,h,v,rgb,nmi,irq,1'b0,,,,1'b0,1'b0,18'b0,8'b0,,,);
 task wr(input [7:0] r,input [7:0] b);
 begin @(negedge clk);cs=1;we=1;a=r;d=b;@(posedge clk);#1;cs=0;we=0;end
 endtask

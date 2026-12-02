@@ -29,6 +29,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   // New CPU map: 48 KiB less I/O, 8 KiB banked, 8 KiB fixed.
   wire io_select = addr_bus[15:8] == 8'hBF;
   wire legacy_io = addr_bus[15:4] == 12'hBFF;
+  wire gdc_select = addr_bus>=16'hBF36 && addr_bus<=16'hBF3F;
   wire ram_select = addr_bus < 16'hBF00;
   wire rom_select = addr_bus >= 16'hC000;
   wire video_dma_request,video_dma_we,video_dma_grant;
@@ -62,7 +63,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   mgk_timers timers(.clk(clk),.reset(reset),.cs(cpu_access && (timer_select)),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(timer_data),.events(timer_events));
   wire [7:0] irq_data;
   wire irq_select = addr_bus[15:4] == 12'hBF8;
-  wire vblank_event, raster_event, collision_event;
+  wire vblank_event, raster_event, collision_event,gdc_event;
   wire legacy_nmi, legacy_irq;
   wire [7:0] io_read_data;
 
@@ -76,7 +77,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
                        bank_select ? rom_bank :
                        reu_select ? reu_data :
                        spi_select ? spi_data :
-                       legacy_io ? io_read_data :
+                       (legacy_io || gdc_select) ? io_read_data :
                        irq_select ? irq_data :
                        timer_select ? timer_data :
                        io_select ? 8'hFF :
@@ -104,7 +105,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   wire nmi, irq, irq_ack;
   wire sync;
   assign nmi=restore_sync[2] && !restore_sync[1];
-  irq_controller intc(.clk(clk),.reset(reset),.cs(cpu_access && (irq_select)),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(irq_data),.sources({19'b0,timer_events,1'b0,collision_event,3'b0,dma_event,1'b0,raster_event,vblank_event}),.irq(irq));
+  irq_controller intc(.clk(clk),.reset(reset),.cs(cpu_access && (irq_select)),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(irq_data),.sources({19'b0,timer_events,1'b0,collision_event,2'b0,gdc_event,dma_event,1'b0,raster_event,vblank_event}),.irq(irq));
 
   cpu_65c02 cpu (
     .phi2(clk),
@@ -124,8 +125,8 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .fast_clk(fast_clk),
     .clk(clk),
     .reset(reset),
-    .cs(cpu_access && (legacy_io && !bank_select && !spi_select)),
-    .reg_addr(addr_bus[3:0]),
+    .cs(cpu_access && ((legacy_io || gdc_select) && !bank_select && !spi_select)),
+    .reg_addr(addr_bus[7:0]),
     .we(write_enable),
     .din(data_bus_out),
     .dout(io_read_data),
@@ -135,7 +136,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .nmi(legacy_nmi),
     .irq(legacy_irq),
     .irq_ack(irq_ack),
-    .vblank_event(vblank_event),.raster_event(raster_event),.collision_event(collision_event),
+    .vblank_event(vblank_event),.raster_event(raster_event),.collision_event(collision_event),.gdc_event(gdc_event),
     .dma_request(video_dma_request),.dma_we(video_dma_we),.dma_addr(video_dma_addr),
     .dma_din(video_dma_din),.dma_dout(video_dma_dout),.dma_grant(video_dma_grant)
   );
