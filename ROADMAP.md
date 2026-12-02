@@ -198,3 +198,5 @@ Added BF80–BF8F pending/mask/W1C/vector/global controller, both tops, vblank/r
 Build 116.1: user confirms existing regression suite passes after IRQ integration. Dedicated on-machine IRQ delivery/dispatch tests, sprite movement/animation runtime verification and atomic sprite record updates remain open before timers.
 
 IRQ closeout implementation: mask CPU IRQ during sprite record mutations after parsing; STOP restores prior status. DEMO saves boot sprite handler before destructive RAM test, installs bounded four-vblank wrapper, invokes actual dispatcher and sprite service, checks IRQ count, X/Y, remaining movement, frame and VRAM sprite coordinates/glyph low byte. Failure expected/actual hex; reset exits. Runtime confirmation pending; no claim of pass yet.
+
+IRQ diagnostic runtime: Q/X/Y/M/F/U pass; W expected 10 got 3A, G expected 10 got 50 (hex). Diagnostic report calls COUT, which changes VRAM pointer; reinitialize all pointer bytes and increment before W/G reads. No sprite service changes. Retest pending.

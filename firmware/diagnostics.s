@@ -400,6 +400,12 @@ irq_sprite_test:
  jsr report
  lda #1
  sta $bff0
+ lda #$f9
+ sta $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
  lda $bff3
  ldy #16
  jsr check_byte
@@ -407,6 +413,12 @@ irq_sprite_test:
  jsr report
  lda #2
  sta $bff0
+ lda #$f9
+ sta $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
  lda $bff3
  ldy #16
  jsr check_byte
