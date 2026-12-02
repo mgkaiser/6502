@@ -7,7 +7,7 @@ wire [7:0] q;
 wire h,v,nmi,irq;
 wire [31:0] rgb;
 always #5 clk=~clk;
-video_chip dut(clk,reset,cs,a,we,d,q,h,v,rgb,nmi,irq,1'b0,,,,1'b0,1'b0,18'b0,8'b0,,);
+video_chip #(.PIXEL_DIV(4)) dut(clk,reset,cs,a,we,d,q,h,v,rgb,nmi,irq,1'b0,,,,1'b0,1'b0,18'b0,8'b0,,);
 task wr(input [7:0] r,input [7:0] b);
 begin @(negedge clk);cs=1;we=1;a=r;d=b;@(posedge clk);#1;cs=0;we=0;end
 endtask
@@ -23,6 +23,18 @@ task ptr(input [17:0] p);
 begin wr(8'hF0,p[7:0]);wr(8'hF1,p[15:8]);wr(8'hF2,{6'b0,p[17:16]});end
 endtask
 integer i;
+wire [8:0] test_x,test_y;
+wire test_h,test_v,test_on;
+hvsync_generator #(.PIXEL_DIV(4),.H_DISPLAY(2),.H_BACK(1),.H_FRONT(1),.H_SYNC(1),.V_DISPLAY(2),.V_TOP(1),.V_BOTTOM(1),.V_SYNC(1)) timing(clk,reset,test_h,test_v,test_on,test_x,test_y);
+integer cycle;
+initial begin
+ wait(reset==0);
+ for(cycle=1;cycle<=100;cycle=cycle+1) begin
+   @(posedge clk); #1;
+   if(test_x !== ((cycle/4)%5) || test_y !== ((cycle/20)%5))
+     $fatal(1,"pixel divider cycle %d x=%d y=%d",cycle,test_x,test_y);
+ end
+end
 initial begin
 repeat(3) @(negedge clk);reset=0;
 rd(8'hFE,8'hFF);rd(8'hFF,8'hFF);rd(8'h36,8'hFF);rd(8'hF4,1);rd(8'hF5,0);
@@ -48,5 +60,5 @@ ptr(18'h14014);rd(8'hF3,8'ha5);rd(8'hF3,8'ha5);
 wr(8'hF6,1);wait(nmi===1'b1);@(negedge clk);rd(8'hF6,0);
 $display("PASS video register and blitter tests");$finish;
 end
-initial begin #2000000;$fatal(1,"timeout");end
+initial begin #5000000;$fatal(1,"timeout");end
 endmodule

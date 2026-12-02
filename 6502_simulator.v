@@ -15,6 +15,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   input [7:0] keycode;
   output keystrobe;
 
+  parameter PIXEL_DIV = 1;
   input clk, reset;
   output hsync, vsync;
   output [31:0] rgb;
@@ -126,7 +127,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .SYNC(sync)
   );
 
-  video_chip video (
+  video_chip #(.PIXEL_DIV(PIXEL_DIV)) video (
     .clk(clk),
     .reset(reset),
     .cs(cpu_access && (video_select)),

@@ -37,28 +37,43 @@ module hvsync_generator(clk, reset, hsync, vsync, display_on, hpos, vpos);
   parameter V_SYNC_END      = V_DISPLAY + V_BOTTOM + V_SYNC - 1;
   parameter V_MAX           = V_DISPLAY + V_TOP + V_BOTTOM + V_SYNC - 1;
 
+  // Integer system clocks per pixel; no generated clock.
+  parameter PIXEL_DIV = 1;
+  localparam DIV_BITS = PIXEL_DIV > 1 ? $clog2(PIXEL_DIV) : 1;
+  reg [DIV_BITS-1:0] pixel_count;
+  wire pixel_tick = (PIXEL_DIV == 1) || (pixel_count == PIXEL_DIV-1);
+  always @(posedge clk)
+    if (reset || pixel_tick) pixel_count <= 0;
+    else pixel_count <= pixel_count + 1'b1;
+
   wire hmaxxed = (hpos == H_MAX) || reset;	// set when hpos is maximum
   wire vmaxxed = (vpos == V_MAX) || reset;	// set when vpos is maximum
   
   // horizontal position counter
   always @(posedge clk)
   begin
+    if (reset) begin hsync <= 0; hpos <= 0; end
+    else if (pixel_tick) begin
     hsync <= (hpos>=H_SYNC_START && hpos<=H_SYNC_END);
     if(hmaxxed)
       hpos <= 0;
     else
       hpos <= hpos + 1;
+    end
   end
 
   // vertical position counter
   always @(posedge clk)
   begin
+    if (reset) begin vsync <= 0; vpos <= 0; end
+    else if (pixel_tick) begin
     vsync <= (vpos>=V_SYNC_START && vpos<=V_SYNC_END);
     if(hmaxxed)
       if (vmaxxed)
         vpos <= 0;
       else
         vpos <= vpos + 1;
+    end
   end
   
   // display_on is set when beam is in "safe" visible frame

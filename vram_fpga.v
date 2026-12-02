@@ -1,4 +1,4 @@
-// FPGA backend. clk and fast_clk must be phase-related, fast_clk >= 16*clk.
+// FPGA backend. clk and fast_clk must be phase-related, fast_clk >= 16*pixel rate (system clk / PIXEL_DIV).
 // CPU port and scheduled renderer port are independent synchronous ports.
 module VRAM_fpga(input clk, fast_clk, reset, input [1:0] display_mode,
  input [7:0] pixel_x,pixel_y, input [8:0] raster_x,raster_y,

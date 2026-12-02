@@ -10,6 +10,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   input [7:0] dma_din;
   output [7:0] dma_dout;
   output dma_grant;
+  parameter PIXEL_DIV = 1;
   input clk, reset, cs, we;
   input [7:0] reg_addr;
   input [7:0] din;
@@ -153,7 +154,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   // CPU data accesses have priority. Renderer retains its separate fetch port.
   assign dma_grant = !reset && dma_request && !vram_cpu_write && !vram_cpu_read;
   assign dma_dout = vram_cpu_data;
-  hvsync_generator hvsync_gen (
+  hvsync_generator #(.PIXEL_DIV(PIXEL_DIV)) hvsync_gen (
     .clk(clk),
     .reset(reset),
     .hsync(hsync),

@@ -15,6 +15,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   reg [2:0] restore_sync;
   always @(posedge clk) if(reset) restore_sync<=3'b111; else restore_sync<={restore_sync[1:0],restore_n};
 
+  parameter PIXEL_DIV = 4;
   input clk, fast_clk, reset;
   output hsync, vsync;
   output [31:0] rgb;
@@ -119,7 +120,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .SYNC(sync)
   );
 
-  video_chip_fpga video (
+  video_chip_fpga #(.PIXEL_DIV(PIXEL_DIV)) video (
     .fast_clk(fast_clk),
     .clk(clk),
     .reset(reset),

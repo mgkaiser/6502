@@ -117,8 +117,8 @@ Runtime baseline: build 116.1 passed existing six DEMO checks and 17 master BASI
 
 Use `6502_fpga.v` and select `top_fpga` as synthesis top. The original
 `6502_simulator.v` remains the browser entry point. Supply phase-related
-pixel/CPU clock clk and fast_clk at 16 times clk, with timing constraints
-for both clocks. At 60 Hz these are approximately 4.86 and 77.72 MHz.
+system clock clk and fast_clk at 16 times the pixel rate, with timing constraints
+for both clocks. Default FPGA PIXEL_DIV=4 gives approximately 19.43 MHz system, 4.86 MHz pixel and 77.72 MHz renderer at 60 Hz. Browser default PIXEL_DIV=1 preserves host capture compatibility.
 The FPGA backend separates general VRAM, descriptor bytes and RGB palette,
 uses synchronous dual-clock general VRAM accesses, and prepares both
 background and sprite lines in alternating four-lane buffers. Sprite glyph
@@ -167,3 +167,5 @@ BASIC 148 and RTL 213 passed CI. Added TESTS/REU.BAS (10 assertions: capacity, f
 Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 REU→VRAM; X/Y=descriptor pointer low/high), $F015 STATUS, $F018 WAIT, $F01B SIZE (A=capacity exponent, bytes=2^A). Descriptor in readable ordinary RAM: host address LMH (high zero for RAM, 0–3 for VRAM), REU address LMH, length LM (zero=65536), fill byte, IRQ enable bit0. Fill ignores host address but descriptor high must be 0–3. START returns A=status bits 0–2, carry set on hardware error, A=1/C set if already busy, A=$80/C set for invalid operation/high byte. STATUS/WAIT return A=status and C set on hardware error; WAIT spins until idle. START preserves caller interrupt mask and zero page $06–07; A/X/Y and other flags volatile. RAM transfers stall CPU, fill/VRAM asynchronous. No reentrancy: serialize DMA ownership across BASIC, application and IRQ handlers; do not call from IRQ. Caller must protect active code, stack and firmware workspace. IRQ source 3 optional. No timeout or cancellation. BASIC continues using existing register interface. DEMO adds KA–KF (53 total) covering fill, RAM readback, roundtrip, invalid operation, status/capacity, invalid RAM range. VRAM API-specific and busy-rejection tests still pending. SD-to-REU remains parked. CI/browser validation pending.
 
 2026-12-02: Build 152 user-confirmed 53/53. Added KG–KJ for public KERNAL VRAM DMA crossing 64K boundaries, full readback, busy rejection preserving configuration, and original fill endpoint verification. Expected DEMO 57/57; validation pending. No clock or hardware changes. SD-to-REU parked; physical FPGA validation outstanding.
+
+2026-12-02: Parameterized pixel timing with integer PIXEL_DIV clock enable. FPGA top default 4, browser top default 1 for capture compatibility; video modules default 1. CPU, REU, timers, SPI, VRAM CPU port and blitter continue on system clock. Raster/vblank events remain single system-cycle pulses. FPGA target 19.43 MHz system, 4.86 MHz pixel, 77.72 MHz renderer; phase-related clocks required. Timer/SPI wall-clock rates scale with system clock; firmware timing audit and physical constraints pending. Video RTL regression now exercises divider 4 and checks exact raster counter progression. Browser 57-test regression and CI pending; no claim of faster browser playback. SD-to-REU parked.
