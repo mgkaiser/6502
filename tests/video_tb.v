@@ -37,7 +37,7 @@ initial begin
 end
 initial begin
 repeat(3) @(negedge clk);reset=0;
-rd(8'hFE,8'hFF);rd(8'hFF,8'hFF);rd(8'h36,8'hFF);rd(8'hF4,1);rd(8'hF5,0);
+rd(8'hFE,8'hFF);rd(8'hFF,8'hFF);rd(8'h36,0);rd(8'hF4,1);rd(8'hF5,0);
 ptr(18'h3ffff);wr(8'hF3,8'h42);rd(8'hF0,0);rd(8'hF1,0);rd(8'hF2,0);
 ptr(18'h3ffff);rd(8'hF3,8'h42);
 wr(8'hF4,0);ptr(18'h10000);wr(8'hF3,8'h12);rd(8'hF1,1);wr(8'hF4,1);
@@ -57,6 +57,17 @@ ext(8'h2a,8'h10);ext(8'h31,4);ext(8'h32,0);ext(8'h26,1);
 repeat(20) @(negedge clk);rd(8'h26,0);
 ptr(18'h14010);rd(8'hF3,8'ha5);rd(8'hF3,8'ha5);
 ptr(18'h14014);rd(8'hF3,8'ha5);rd(8'hF3,8'ha5);
+// GDC diagonal, reverse horizontal and clipped bottom.
+wr(8'h37,2);wr(8'h38,3);wr(8'h39,5);wr(8'h3a,6);
+wr(8'h3b,8'hc7);wr(8'h3c,0);wr(8'h3d,0);wr(8'h3e,2);
+wr(8'h36,1);repeat(20) @(negedge clk);rd(8'h36,2);
+ptr(18'h20302);rd(8'hF3,8'hc7);
+ptr(18'h20403);rd(8'hF3,8'hc7);
+ptr(18'h20504);rd(8'hF3,8'hc7);
+ptr(18'h20605);rd(8'hF3,8'hc7);
+wr(8'h37,5);wr(8'h38,8);wr(8'h39,2);wr(8'h3a,8);
+wr(8'h36,1);repeat(20) @(negedge clk);rd(8'h36,2);
+ptr(18'h20802);for(i=0;i<4;i=i+1) rd(8'hF3,8'hc7);
 wr(8'hF6,1);wait(nmi===1'b1);@(negedge clk);rd(8'hF6,0);
 $display("PASS video register and blitter tests");$finish;
 end

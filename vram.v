@@ -118,6 +118,12 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
       (bank_ready[raster_y[0]] && valid_pixels[{raster_y[0],pixel_x}][0] && !(valid_pixels[{raster_y[0],pixel_x}][1] && bg_opaque))
       ? sprite_pixels[{raster_y[0], pixel_x}] : pixel_index;
 
+  reg [8:0] last_raster_x,last_raster_y;
+  wire raster_step = raster_x != last_raster_x || raster_y != last_raster_y;
+  always @(posedge clk) begin
+    if(reset) begin last_raster_x<=9'h1ff;last_raster_y<=9'h1ff;end
+    else begin last_raster_x<=raster_x;last_raster_y<=raster_y;end
+  end
   integer lane;
   integer clear_x;
   reg [3:0] offset;
@@ -130,11 +136,11 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
     end
     if (reset) begin
       bank_ready <= 0;
-    end else if (raster_x == 0) begin
+    end else if (raster_step && raster_x == 0) begin
       for (clear_x = 0; clear_x < 256; clear_x = clear_x + 1)
         valid_pixels[{target_bank,clear_x[7:0]}] = 8'd0;
       bank_ready[target_bank] <= 1'b1;
-    end else if (raster_x <= 9'd256 && active_sprite) begin
+    end else if (raster_step && raster_x <= 9'd256 && active_sprite) begin
       // Descending sprite order: opaque lower-numbered sprites overwrite.
       for (lane = 0; lane < 4; lane = lane + 1) begin
         offset = {work[1:0], lane[1:0]};

@@ -2,6 +2,7 @@
 `define VIDEO_CHIP_H
 `include "hvsync_generator.v"
 `include "vram.v"
+`include "gdc.v"
 
 // CPU-facing video peripheral; register addresses are local offsets.
 module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant);
@@ -84,6 +85,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       (reg_addr == 8'hF7) ? irq_line :
       (reg_addr>=8'h1D && reg_addr<=8'h24) ? collisions :
       (reg_addr==8'h26) ? {7'b0,blit_busy} :
+      (reg_addr>=8'h36 && reg_addr<=8'h3e) ? gdc_dout :
       (reg_addr<8'h36) ? ext_data[reg_addr] :
                                8'hFF;
 
@@ -154,6 +156,11 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   // CPU data accesses have priority. Renderer retains its separate fetch port.
   assign dma_grant = !reset && dma_request && !vram_cpu_write && !vram_cpu_read;
   assign dma_dout = vram_cpu_data;
+  wire gdc_request,gdc_grant;
+  wire [17:0] gdc_addr;
+  wire [7:0] gdc_data,gdc_dout;
+  assign gdc_grant = !reset && gdc_request && !dma_grant && !vram_cpu_write && !vram_cpu_read && !blit_busy;
+  mgk_gdc gdc(.clk(clk),.reset(reset),.cs(cs && reg_addr>=8'h36 && reg_addr<=8'h3e),.we(we),.reg_addr(reg_addr[3:0]),.din(din),.dout(gdc_dout),.request(gdc_request),.grant(gdc_grant),.addr(gdc_addr),.data(gdc_data));
   hvsync_generator #(.PIXEL_DIV(PIXEL_DIV)) hvsync_gen (
     .clk(clk),
     .reset(reset),
@@ -193,10 +200,10 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
     .raster_x(hpos),
     .raster_y(vpos),
     .rgb(vram_rgb),
-    .cpu_addr(dma_grant ? dma_addr : vram_address),
-    .cpu_din(dma_grant ? dma_din : din),
+    .cpu_addr(dma_grant ? dma_addr : gdc_grant ? gdc_addr : vram_address),
+    .cpu_din(dma_grant ? dma_din : gdc_grant ? gdc_data : din),
     .cpu_dout(vram_cpu_data),
-    .cpu_we(vram_cpu_write || (dma_grant && dma_we)),
+    .cpu_we(vram_cpu_write || (dma_grant && dma_we) || gdc_grant),
     .cpu_re(vram_cpu_read || (dma_grant && !dma_we))
   );
 
