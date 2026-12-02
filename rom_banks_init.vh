@@ -1720,7 +1720,7 @@
     extra_rom[17'h006C5] = 8'hC7;
     extra_rom[17'h006C6] = 8'h38;
     extra_rom[17'h006C7] = 8'h4C;
-    extra_rom[17'h006C8] = 8'h85;
+    extra_rom[17'h006C8] = 8'h3F;
     extra_rom[17'h006C9] = 8'hF5;
     extra_rom[17'h006CA] = 8'h38;
     extra_rom[17'h006CB] = 8'hE9;
@@ -3258,7 +3258,7 @@
     extra_rom[17'h00CCF] = 8'hD0;
     extra_rom[17'h00CD0] = 8'h03;
     extra_rom[17'h00CD1] = 8'h4C;
-    extra_rom[17'h00CD2] = 8'hE3;
+    extra_rom[17'h00CD2] = 8'h9D;
     extra_rom[17'h00CD3] = 8'hF6;
     extra_rom[17'h00CD4] = 8'hC9;
     extra_rom[17'h00CD5] = 8'hD0;
