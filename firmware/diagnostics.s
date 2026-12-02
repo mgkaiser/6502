@@ -252,6 +252,7 @@ advance_report:
  jsr timer_test
  jsr irq_api_test
  jsr reu_test
+ jsr video_dma_test
  ; Summary is not itself a test. Reserve space before printing.
  lda diag_lines
  cmp #20
@@ -1190,6 +1191,340 @@ reu_report:
  pla
  jmp report
 
+
+; VRAM DMA scratch: $1FFF8-$20007, $30000-$300FF, $31000-$310FF.
+; REU scratch $0200-$02FF. No palette or sprite descriptor writes.
+video_dma_test:
+ sei
+ stz $bf8d
+ stz $bf84
+ stz $bfca
+ lda #8
+ sta $bf88
+ lda #3
+ sta $bfc9
+ lda $bfc9
+ cmp #3
+ bne @A_fail
+ ldx #0
+ bra @A_report
+@A_fail:
+ ldx #1
+@A_report:
+ lda #'A'
+ jsr video_dma_report
+ jsr video_dma_setup
+ ; CPU seeds a pattern across the 64K boundary.
+ lda #$f8
+ sta $bff0
+ lda #$ff
+ sta $bff1
+ lda #1
+ sta $bff2
+ sta $bff4
+ ldx #0
+@seed:
+ txa
+ eor #$c3
+ sta $bff3
+ inx
+ cpx #16
+ bne @seed
+ lda #$83
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @B_fail
+ ldx #0
+ bra @B_report
+@B_fail:
+ ldx #1
+@B_report:
+ lda #'B'
+ jsr video_dma_report
+ jsr video_dma_setup
+ stz $bfc2
+ stz $bfc3
+ lda #3
+ sta $bfc9
+ lda #$84
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @C_fail
+ ldx #0
+ bra @C_report
+@C_fail:
+ ldx #1
+@C_report:
+ lda #'C'
+ jsr video_dma_report
+ stz $bff0
+ stz $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
+ ldx #0
+@verify:
+ txa
+ eor #$c3
+ cmp $bff3
+ bne @D_fail
+ inx
+ cpx #16
+ bne @verify
+ ldx #0
+ bra @D_report
+@D_fail:
+ ldx #1
+@D_report:
+ lda #'D'
+ jsr video_dma_report
+ jsr video_dma_setup
+ ; Both directions reject a range beyond $3FFFF.
+ lda #$f8
+ sta $bfc2
+ lda #$ff
+ sta $bfc3
+ lda #3
+ sta $bfc9
+ lda #$83
+ sta $bfc1
+ jsr reu_wait
+ cmp #4
+ bne @E_fail
+ lda #$84
+ sta $bfc1
+ jsr reu_wait
+ cmp #4
+ bne @E_fail
+ ldx #0
+ bra @E_report
+@E_fail:
+ ldx #1
+@E_report:
+ lda #'E'
+ jsr video_dma_report
+ jsr video_dma_long
+ stz $bff0
+ stz $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
+ ldx #0
+@longseed:
+ txa
+ eor #$5a
+ sta $bff3
+ inx
+ bne @longseed
+ lda #$83
+ sta $bfc1
+ lda $bfc0
+ and #1
+ beq @F_fail
+ jsr reu_wait
+ cmp #2
+ bne @F_fail
+ ldx #0
+ bra @F_report
+@F_fail:
+ ldx #1
+@F_report:
+ lda #'F'
+ jsr video_dma_report
+ jsr video_dma_long
+ lda #$10
+ sta $bfc3
+ lda #$84
+ sta $bfc1
+ lda $bfc0
+ and #1
+ beq @G_fail
+ jsr reu_wait
+ cmp #2
+ bne @G_fail
+ stz $bff0
+ lda #$10
+ sta $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
+ ldx #0
+@longverify:
+ txa
+ eor #$5a
+ cmp $bff3
+ bne @G_fail
+ inx
+ bne @longverify
+ ldx #0
+ bra @G_report
+@G_fail:
+ ldx #1
+@G_report:
+ lda #'G'
+ jsr video_dma_report
+ jsr video_dma_long
+ lda #$55
+ sta $bff0
+ lda #$44
+ sta $bff1
+ lda #2
+ sta $bff2
+ lda #7
+ sta $bff4
+ lda #$83
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @H_fail
+ lda $bff0
+ cmp #$55
+ bne @H_fail
+ lda $bff1
+ cmp #$44
+ bne @H_fail
+ lda $bff2
+ cmp #2
+ bne @H_fail
+ lda $bff4
+ cmp #7
+ bne @H_fail
+ ldx #0
+ bra @H_report
+@H_fail:
+ ldx #1
+@H_report:
+ lda #'H'
+ jsr video_dma_report
+ jsr video_dma_long
+ ; CPU writes a separate VRAM region during DMA.
+ stz $bff0
+ lda #$20
+ sta $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
+ lda #$83
+ sta $bfc1
+ ldx #0
+@cpuwrite:
+ txa
+ eor #$96
+ sta $bff3
+ inx
+ cpx #16
+ bne @cpuwrite
+ jsr reu_wait
+ cmp #2
+ bne @I_fail
+ stz $bff0
+ lda #$20
+ sta $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
+ ldx #0
+@cpuread:
+ txa
+ eor #$96
+ cmp $bff3
+ bne @I_fail
+ inx
+ cpx #16
+ bne @cpuread
+ ldx #0
+ bra @I_report
+@I_fail:
+ ldx #1
+@I_report:
+ lda #'I'
+ jsr video_dma_report
+ jsr video_dma_long
+ stz reu_hits
+ lda #<reu_handler
+ sta $bbc6
+ lda #>reu_handler
+ sta $bbc7
+ lda #8
+ sta $bf88
+ sta $bf84
+ lda #1
+ sta $bfca
+ sta $bf8d
+ cli
+ lda #$84
+ sta $bfc1
+ jsr reu_wait
+ sta video_dma_status
+ ldy #0
+@irqwait:
+ dey
+ bne @irqwait
+ sei
+ stz $bf8d
+ stz $bf84
+ lda video_dma_status
+ cmp #2
+ bne @J_fail
+ lda reu_hits
+ cmp #1
+ bne @J_fail
+ ldx #0
+ bra @J_report
+@J_fail:
+ ldx #1
+@J_report:
+ lda #'J'
+ jsr video_dma_report
+ stz $bfca
+ stz $bfc9
+ lda #8
+ sta $bf88
+ lda #6
+ sta $bfc0
+ lda #1
+ sta $bff4
+ rts
+video_dma_setup:
+ lda #$f8
+ sta $bfc2
+ lda #$ff
+ sta $bfc3
+ lda #1
+ sta $bfc9
+ stz $bfc4
+ lda #2
+ sta $bfc5
+ stz $bfc6
+ lda #16
+ sta $bfc7
+ stz $bfc8
+ rts
+video_dma_long:
+ jsr video_dma_setup
+ stz $bfc2
+ stz $bfc3
+ lda #3
+ sta $bfc9
+ stz $bfc7
+ lda #1
+ sta $bfc8
+ rts
+video_dma_report:
+ pha
+ lda #'D'
+ jsr diag_out
+ pla
+ jmp report
+video_dma_status: .byte 0
+
 timer_hits: .res 4,0
 timer_index: .byte 0
 saved_handler: .word 0
@@ -1198,4 +1533,4 @@ timeout: .byte 0
 actual: .byte 0
 expected: .byte 0
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RM REU DMA AND IRQ",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RM REU DMA AND IRQ",13,"DA-DJ VRAM DMA",13,0
