@@ -1,51 +1,51 @@
 `timescale 1ns/1ps
 module video_tb;
 reg clk=0, reset=1, cs=0,we=0;
-reg [3:0] a=0;
+reg [7:0] a=0;
 reg [7:0] d=0;
 wire [7:0] q;
 wire h,v,nmi,irq;
 wire [31:0] rgb;
 always #5 clk=~clk;
-video_chip dut(clk,reset,cs,a,we,d,q,h,v,rgb,nmi,irq,1'b0);
-task wr(input [3:0] r,input [7:0] b);
+video_chip dut(clk,reset,cs,a,we,d,q,h,v,rgb,nmi,irq,1'b0,,,);
+task wr(input [7:0] r,input [7:0] b);
 begin @(negedge clk);cs=1;we=1;a=r;d=b;@(posedge clk);#1;cs=0;we=0;end
 endtask
-task rd(input [3:0] r,input [7:0] expected);
+task rd(input [7:0] r,input [7:0] expected);
 begin @(negedge clk);cs=1;we=0;a=r;@(posedge clk);#1;
 if(q!==expected) $fatal(1,"register %h expected %h got %h",r,expected,q);
 cs=0;end
 endtask
 task ext(input [7:0] i,input [7:0] b);
-begin wr(15,i);wr(14,b);end
+begin wr(i,b);end
 endtask
 task ptr(input [17:0] p);
-begin wr(0,p[7:0]);wr(1,p[15:8]);wr(2,{6'b0,p[17:16]});end
+begin wr(8'hF0,p[7:0]);wr(8'hF1,p[15:8]);wr(8'hF2,{6'b0,p[17:16]});end
 endtask
 integer i;
 initial begin
 repeat(3) @(negedge clk);reset=0;
-rd(4,1);rd(5,0);
-ptr(18'h3ffff);wr(3,8'h42);rd(0,0);rd(1,0);rd(2,0);
-ptr(18'h3ffff);rd(3,8'h42);
-wr(4,0);ptr(18'h10000);wr(3,8'h12);rd(1,1);wr(4,1);
-for(i=0;i<3;i=i+1) begin wr(5,i[7:0]);rd(5,i[7:0]);end
-wr(15,8'h19);rd(14,32);ext(8'h19,64);rd(14,64);
-ext(8'h15,17);rd(14,17);
-ext(8'h1b,120);rd(14,120);ext(8'h1c,8'h82);rd(14,8'h82);
-ext(8'h25,1);wr(15,8'h1d);rd(14,0);
+rd(8'hFE,8'hFF);rd(8'hFF,8'hFF);rd(8'h36,8'hFF);rd(8'hF4,1);rd(8'hF5,0);
+ptr(18'h3ffff);wr(8'hF3,8'h42);rd(8'hF0,0);rd(8'hF1,0);rd(8'hF2,0);
+ptr(18'h3ffff);rd(8'hF3,8'h42);
+wr(8'hF4,0);ptr(18'h10000);wr(8'hF3,8'h12);rd(8'hF1,1);wr(8'hF4,1);
+for(i=0;i<3;i=i+1) begin wr(8'hF5,i[7:0]);rd(8'hF5,i[7:0]);end
+rd(8'h19,32);ext(8'h19,64);rd(8'h19,64);
+ext(8'h15,17);rd(8'h15,17);
+ext(8'h1b,120);rd(8'h1b,120);ext(8'h1c,8'h82);rd(8'h1c,8'h82);
+ext(8'h25,1);rd(8'h1d,0);
 ext(8'h2a,0);ext(8'h2b,8'h40);ext(8'h2c,1);
 ext(8'h2d,2);ext(8'h2e,0);ext(8'h2f,2);ext(8'h30,0);
 ext(8'h33,4);ext(8'h34,0);ext(8'h35,8'ha5);ext(8'h26,3);
-repeat(20) @(negedge clk);rd(14,0);
-ptr(18'h14000);rd(3,8'ha5);rd(3,8'ha5);
-ptr(18'h14004);rd(3,8'ha5);rd(3,8'ha5);
+repeat(20) @(negedge clk);rd(8'h26,0);
+ptr(18'h14000);rd(8'hF3,8'ha5);rd(8'hF3,8'ha5);
+ptr(18'h14004);rd(8'hF3,8'ha5);rd(8'hF3,8'ha5);
 ext(8'h27,0);ext(8'h28,8'h40);ext(8'h29,1);
 ext(8'h2a,8'h10);ext(8'h31,4);ext(8'h32,0);ext(8'h26,1);
-repeat(20) @(negedge clk);rd(14,0);
-ptr(18'h14010);rd(3,8'ha5);rd(3,8'ha5);
-ptr(18'h14014);rd(3,8'ha5);rd(3,8'ha5);
-wr(6,1);wait(nmi===1'b1);@(negedge clk);rd(6,0);
+repeat(20) @(negedge clk);rd(8'h26,0);
+ptr(18'h14010);rd(8'hF3,8'ha5);rd(8'hF3,8'ha5);
+ptr(18'h14014);rd(8'hF3,8'ha5);rd(8'hF3,8'ha5);
+wr(8'hF6,1);wait(nmi===1'b1);@(negedge clk);rd(8'hF6,0);
 $display("PASS video register and blitter tests");$finish;
 end
 initial begin #2000000;$fatal(1,"timeout");end

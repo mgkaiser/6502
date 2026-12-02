@@ -277,32 +277,19 @@ MGK_MODE:
  jmp IQERR
 :
  lda #0
- sta $bfff
- sta $bffe
+ sta $bf00
+ lda #0
+ sta $bf01
  lda #1
- sta $bfff
+ sta $bf02
  lda #0
- sta $bffe
- lda #2
- sta $bfff
- lda #1
- sta $bffe
- lda #$15
- sta $bfff
+ sta $bf15
  lda #0
- sta $bffe
- lda #$16
- sta $bfff
+ sta $bf16
  lda #0
- sta $bffe
- lda #$17
- sta $bfff
+ sta $bf17
  lda #0
- sta $bffe
- lda #$18
- sta $bfff
- lda #0
- sta $bffe
+ sta $bf18
  stx $bff5
  rts
 gfx_y:
@@ -424,22 +411,14 @@ MGK_LINE:
 ; Absolute pixel scroll, 0..255 X, 0..239 Y.
 MGK_SCROLL:
  jsr gfx_xy
- lda #$15
- sta $bfff
  lda gx
- sta $bffe
- lda #$16
- sta $bfff
+ sta $bf15
  lda #0
- sta $bffe
- lda #$17
- sta $bfff
+ sta $bf16
  lda gy
- sta $bffe
- lda #$18
- sta $bfff
+ sta $bf17
  lda #0
- sta $bffe
+ sta $bf18
  rts
 ; Forward rectangular bitmap copy; reject out-of-bounds rectangles.
 MGK_BLIT:
@@ -485,39 +464,32 @@ MGK_BLIT:
 @bad:
  jmp IQERR
 @setup:
- lda #$26
- sta $bfff
 @wait:
- lda $bffe
+ lda $bf26
  and #1
  bne @wait
  ldx #0
 @regs:
- lda gfx_regs,x
- sta $bfff
- lda gfx_vals,x
- tay
+ ldy gfx_vals,x
  lda $0211,y
- sta $bffe
+ ldy gfx_regs,x
+ sta $bf00,y
  inx
  cpx #6
  bne @regs
  ldx #0
 @fixed:
- lda gfx_fixed,x
- sta $bfff
+ ldy gfx_fixed,x
  inx
  lda gfx_fixed,x
- sta $bffe
+ sta $bf00,y
  inx
  cpx #16
  bne @fixed
- lda #$26
- sta $bfff
  lda #1
- sta $bffe
+ sta $bf26
 @finish:
- lda $bffe
+ lda $bf26
  and #1
  bne @finish
  rts

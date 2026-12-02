@@ -6,7 +6,7 @@
 // CPU-facing video peripheral; register addresses are local offsets.
 module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event);
   input clk, reset, cs, we;
-  input [3:0] reg_addr;
+  input [7:0] reg_addr;
   input [7:0] din;
   output [7:0] dout;
   output hsync, vsync;
@@ -30,7 +30,6 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   reg [17:0] vram_address;
   reg [7:0] vram_advance;
   reg [1:0] display_mode;
-  reg [7:0] ext_index;
   reg [7:0] ext_data [0:57];
   integer e;
   wire [17:0] bitmap_base = {ext_data[2][1:0],ext_data[1],ext_data[0]};
@@ -45,7 +44,6 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   wire [7:0] map_width = ext_data[25], map_height = ext_data[26];
   always @(posedge clk) begin
     if(reset) begin
-      ext_index <= 0;
       for(e=0;e<58;e=e+1) ext_data[e] = 0;
       ext_data[1] = 8'h0;
       ext_data[4] = 8'h0;
@@ -56,33 +54,31 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       ext_data[19] = 8'h18;
       ext_data[25] = 32; ext_data[26] = 30;
     end else if(cs && we) begin
-      if(reg_addr==15) ext_index <= din;
-      if(reg_addr==14 && ext_index<58) ext_data[ext_index] = din;
+      if(reg_addr<8'h36) ext_data[reg_addr] = din;
     end
   end
   wire [7:0] collisions;
   wire collision_any;
-  wire [2:0] collision_select = ext_index[2:0] - 3'd5;
+  wire [2:0] collision_select = reg_addr[2:0] - 3'd5;
   wire blit_busy;
-  wire collision_clear = cs && we && reg_addr==14 && ext_index==8'h25 && din[0];
-  wire blit_start = cs && we && reg_addr==14 && ext_index==8'h26 && din[0];
+  wire collision_clear = cs && we && reg_addr==8'h25 && din[0];
+  wire blit_start = cs && we && reg_addr==8'h26 && din[0];
   wire [17:0] vram_increment =
       (vram_advance == 8'h00) ? 18'd256 : {10'b0, vram_advance};
 
   // Undefined registers read as $FF; writes are ignored.
   assign dout =
-      (reg_addr == 4'd0) ? vram_address[7:0] :
-      (reg_addr == 4'd1) ? vram_address[15:8] :
-      (reg_addr == 4'd2) ? {6'b0, vram_address[17:16]} :
-      (reg_addr == 4'd3) ? vram_cpu_data :
-      (reg_addr == 4'd4) ? vram_advance :
-      (reg_addr == 4'd5) ? {6'b0, display_mode} :
-      (reg_addr == 4'd6) ? {6'b0, irq_enable, nmi_enable} :
-      (reg_addr == 4'd7) ? irq_line :
-      (reg_addr == 4'd15) ? ext_index :
-      (reg_addr == 4'd14 && ext_index>=8'h1D && ext_index<=8'h24) ? collisions :
-      (reg_addr == 4'd14 && ext_index==8'h26) ? {7'b0,blit_busy} :
-      (reg_addr == 4'd14 && ext_index<58) ? ext_data[ext_index] :
+      (reg_addr == 8'hF0) ? vram_address[7:0] :
+      (reg_addr == 8'hF1) ? vram_address[15:8] :
+      (reg_addr == 8'hF2) ? {6'b0, vram_address[17:16]} :
+      (reg_addr == 8'hF3) ? vram_cpu_data :
+      (reg_addr == 8'hF4) ? vram_advance :
+      (reg_addr == 8'hF5) ? {6'b0, display_mode} :
+      (reg_addr == 8'hF6) ? {6'b0, irq_enable, nmi_enable} :
+      (reg_addr == 8'hF7) ? irq_line :
+      (reg_addr>=8'h1D && reg_addr<=8'h24) ? collisions :
+      (reg_addr==8'h26) ? {7'b0,blit_busy} :
+      (reg_addr<8'h36) ? ext_data[reg_addr] :
                                8'hFF;
 
   // I/O register writes and VRAM data accesses are performed on
@@ -95,16 +91,16 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       display_mode <= 2'b00;
     end else if (cs && we) begin
       case (reg_addr)
-        4'd0: vram_address[7:0]  <= din;
-        4'd1: vram_address[15:8] <= din;
-        4'd2: vram_address[17:16] <= din[1:0]; // Upper six bits ignored.
-        4'd3: vram_address      <= vram_address + vram_increment;
-        4'd4: vram_advance       <= din;
-        4'd5: display_mode       <= din[1:0];
+        8'hF0: vram_address[7:0]  <= din;
+        8'hF1: vram_address[15:8] <= din;
+        8'hF2: vram_address[17:16] <= din[1:0]; // Upper six bits ignored.
+        8'hF3: vram_address      <= vram_address + vram_increment;
+        8'hF4: vram_advance       <= din;
+        8'hF5: display_mode       <= din[1:0];
         default: ;
       endcase
     end else if (cs && !we &&
-                 reg_addr == 4'd3) begin
+                 reg_addr == 8'hF3) begin
       // A data-port read consumes one byte and advances the pointer.
       vram_address <= vram_address + vram_increment;
     end
@@ -125,12 +121,12 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       nmi <= 0;
       if (irq_ack) irq <= 0;
       if(ext_data[37][1] && collision_any && !irq_ack) irq <= 1;
-      if (cs && we && reg_addr == 4'd6) begin
+      if (cs && we && reg_addr == 8'hF6) begin
         nmi_enable <= din[0];
         irq_enable <= din[1];
         if (!din[1]) irq <= 0;
       end
-      if (cs && we && reg_addr == 4'd7)
+      if (cs && we && reg_addr == 8'hF7)
         irq_line <= din;
       // Trigger wins over a simultaneous enable write.
       if (new_line && vpos == 9'd240 && nmi_enable) begin
@@ -145,9 +141,9 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   end
 
   wire vram_cpu_write = cs && we &&
-                        (reg_addr == 4'd3);
+                        (reg_addr == 8'hF3);
   wire vram_cpu_read = cs && !we &&
-                       (reg_addr == 4'd3);
+                       (reg_addr == 8'hF3);
 
   hvsync_generator hvsync_gen (
     .clk(clk),

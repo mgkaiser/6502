@@ -41,7 +41,8 @@ Physical firmware capacity is 128 KiB: fifteen selectable banks (0–14) plus fi
 | $BFF8–$BFFA | Browser keyboard FIFO |
 | $BFFB–$BFFC | SD SPI data/control |
 | $BFFD | ROM bank |
-| $BFFE–$BFFF | Browser extended video data/index |
+| $BF00–$BF35 | Direct browser extended video registers |
+| $BFFE–$BFFF | Reserved |
 
 Other I/O is currently unassigned; planned ranges are documented in ROADMAP.md. Do not switch ROM banks from code executing in the banked window. Firmware workspaces at the top of RAM are reserved; use the interpreter's memory limit rather than assuming all physical RAM is free.
 
@@ -61,7 +62,7 @@ Sprite descriptor offsets 0/1 X/Y, 2–4 glyph pointer, 5 flags (enable, expand 
 
 ## Extended video registers (browser backend)
 
-$BFFF selects an extended register; $BFFE reads/writes its byte. No auto-increment. Base addresses are little-endian, high byte uses bits 1:0. Reset restores legacy addresses.
+Extended register index $00–$35 maps directly to CPU address $BF00–$BF35. $BF36–$BF3F and $BFFE–$BFFF are reserved. Base addresses are little-endian, high byte uses bits 1:0. Reset restores legacy addresses.
 
 | Index (hex) | Function |
 |---|---|

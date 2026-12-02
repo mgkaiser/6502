@@ -25,6 +25,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
 
   // New CPU map: 48 KiB less I/O, 8 KiB banked, 8 KiB fixed.
   wire io_select = addr_bus[15:8] == 8'hBF;
+  wire video_select = (addr_bus[15:6] == 10'h2FC) || (addr_bus[15:3] == 13'h17FE);
   wire legacy_io = addr_bus[15:4] == 12'hBFF;
   wire ram_select = addr_bus < 16'hBF00;
   wire rom_select = addr_bus >= 16'hC000;
@@ -62,7 +63,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
                        bank_select ? rom_bank :
                        spi_select ? spi_data :
                        keyboard_select ? keyboard_data :
-                       legacy_io ? io_read_data :
+                       video_select ? io_read_data :
                        irq_select ? irq_data :
                        timer_select ? timer_data :
                        io_select ? 8'hFF :
@@ -109,8 +110,8 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   video_chip video (
     .clk(clk),
     .reset(reset),
-    .cs(legacy_io && !keyboard_select && !bank_select && !spi_select),
-    .reg_addr(addr_bus[3:0]),
+    .cs(video_select),
+    .reg_addr(addr_bus[7:0]),
     .we(write_enable),
     .din(data_bus_out),
     .dout(io_read_data),

@@ -220,3 +220,5 @@ Browser 1.126 boots but splash prints garbage after 47103 BYTES FREE. OSI QT_BYT
 Startup layout: print MGK-1 banner and copyright before dynamic free-memory count. Explicitly terminate QT_BYTES_FREE and print QT_BASIC separately; both remain in fixed ROM. CI and browser verification pending.
 
 Phase 1 closeout: BASIC build 128 passed; timer periodic test waits one additional clock for registered event observation. RTL and browser retest pending.
+
+User confirmed build 1.129 all tests pass. Phase 1 direct video register migration: browser BF00–BF35 direct, BF36–BF3F and BFFE/BFFF reserved; console and BASIC graphics migrated, video testbench updated. FPGA extended video remains unsupported; CI and browser validation pending. RESTORE and interrupt API remain outstanding.

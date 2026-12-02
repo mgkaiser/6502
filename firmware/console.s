@@ -43,10 +43,9 @@ boot:
  ; map bases and font
  ldx #0
 @ext:
- lda indices,x
- sta $bfff
+ ldy indices,x
  lda values,x
- sta $bffe
+ sta $bf00,y
  inx
  cpx #12
  bne @ext
@@ -223,20 +222,17 @@ advance_row:
  ; copy rows 1..29 upward using rectangular blitter
  ldx #0
 @setup:
- lda blitvals,x
- sta $bfff
+ ldy blitvals,x
  inx
  lda blitvals,x
- sta $bffe
+ sta $bf00,y
  inx
  cpx #28
  bne @setup
- lda #$26
- sta $bfff
  lda #1
- sta $bffe
+ sta $bf26
 @busy:
- lda $bffe
+ lda $bf26
  and #1
  bne @busy
  jsr position
