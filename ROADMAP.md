@@ -143,3 +143,6 @@ The 128 KiB system ROM shall be implemented as hardware-write-protected shadow R
 
 ## Interrupt controller
 Approved 32-source IRQ controller at $BF80–$BF8F; see [interrupt specification](firmware/INTERRUPTS.md). Implement during architecture migration, including KERNAL dispatch and tests; migrate sprite NMI to VBLANK IRQ. Implementation pending.
+
+## NMI / RESTORE
+Reserve NMI for user-initiated RESTORE/debug break, not normal peripherals. Dedicated debounced physical RESTORE button, optional keyboard shortcut; generate one NMI edge per press, independent of IRQ masks and CPU I flag. Fixed firmware recovery handler restores bank, console and interrupt configuration, safely quiesces autonomous sprite/DMA operations, and returns to BASIC READY preserving program when interpreter state permits; otherwise warm restart. Do not interrupt storage writes unsafely; preserve filesystem integrity and report recovery limitations. Optional debugger interception. RESET and cold-boot firmware recovery remain separate. All routine peripheral interrupts use IRQ. Test SEI loops, banked execution, DMA stalls, repeated presses and recovery during disk activity. Implementation pending.
