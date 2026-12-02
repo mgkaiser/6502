@@ -45,7 +45,7 @@ memory_prompt = """        lda     #<QT_MEMORY_SIZE
 """
 s = replace_once(s, memory_prompt, """        lda     #$00
         sta     LINNUM
-        lda     #$7C
+        lda     #$BB
         sta     LINNUM+1
         jmp     L40FA
 """)
@@ -153,7 +153,10 @@ p.write_text(s)
 p = up / "msbasic.s"
 p.write_text(p.read_text()+"\n.include \"mgk_extensions.s\"\n.export COLD_START\n.export TOKEN_NAME_TABLE\n")
 p = up / "osi.cfg"
-cfg = p.read_text().replace("start = $A000, size = $3F00","start = $8003, size = $3FFD")
+cfg = p.read_text().replace("start = $A000, size = $3F00","start = $C003, size = $1FFD")
+cfg = cfg.replace("MEMORY {", 'MEMORY {\n EXTROM: start=$F100, size=$0ED0, fill=no, file="basic_build/extensions.bin";')
+cfg = cfg.replace("SEGMENTS {", 'SEGMENTS {\n MGKEXT: load=EXTROM, type=ro;')
+cfg = cfg.replace('file="basic_build/extensions.bin"', 'file="'+str(out/"extensions.bin")+'"')
 (out/"basic.cfg").write_text(cfg)
 run("ca65","-D","osi","msbasic.s","-o",str(out/"basic.o"),cwd=up)
 run("ld65","-C",str(out/"basic.cfg"),str(out/"basic.o"),"-o",str(out/"basic.bin"),"-Ln",str(out/"basic.lbl"),cwd=up)
@@ -167,7 +170,60 @@ def symbol(file,name):
     raise ValueError("missing symbol "+name)
 def jump(addr):
     return bytes([0x4c,addr&255,addr>>8])
-image=assemble((ROOT/"program.asm").read_text())
+source=(ROOT/"program.asm").read_text()
+# Assemble showcase in RAM, preserving symbolic references.
+source=re.sub(r'(?im)^\s*\.org\s+\$fff8[\s\S]*
+image[0x6000:0x7000]=(out/"console.bin").read_bytes()
+for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffdf,"banktest"),(0xffe2,"catalog"),(0xffe5,"file_save_fixed"),(0xffe8,"file_load_fixed"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck"),(0xfff4,"disk_fixed")]:
+    image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
+for addr,name in [(0xf000,"bpeek"),(0xf003,"bpoke")]:
+    image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
+for addr,name in [(0xf006,"sprite_arm")]:
+    image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
+image[0x7ffa:0x7ffc]=symbol(out/"console.lbl","sprite_nmi").to_bytes(2,"little")
+boot=symbol(out/"console.lbl","boot")
+image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")
+# Verify actual assembled keyword bytes, not just source order.
+raw = (out/"basic.bin").read_bytes()
+offset = symbol(out/"basic.lbl","TOKEN_NAME_TABLE") - 0xC003
+actual = []
+word = ""
+for b in raw[offset:]:
+    if b == 0:
+        break
+    word += chr(b & 127)
+    if b & 128:
+        actual.append(word)
+        word = ""
+expected = [line.split(" ",1)[1] for line in (ROOT/"firmware/basic/tokens.lock").read_text().splitlines()]
+if actual != expected:
+    raise ValueError("BASIC token ABI mismatch: " + repr(actual))
+bank=jump(symbol(out/"basic.lbl","COLD_START"))+(out/"basic.bin").read_bytes()
+assert len(bank)<=8192
+bank = bank.ljust(8192, bytes([0xea]))
+for n in range(2,15):
+    if 3 <= n <= 5:
+        bank += showcase[(n-3)*8192:(n-2)*8192]
+        continue
+    run("ca65","-I",str(ROOT/"firmware"),"-D",f"BANK_ID={n}",str(ROOT/("firmware/sd.s" if n == 2 else "firmware/expansion.s")),"-o",str(out/f"bank{n}.o"))
+    run("ld65","-C",str(ROOT/"firmware/expansion.cfg"),str(out/f"bank{n}.o"),"-o",str(out/f"bank{n}.bin"))
+    bank += (out/f"bank{n}.bin").read_bytes()
+assert len(bank)==114688
+image=image[:8192]+image[24576:]
+(out/'ROM_MAP.md').write_text("# ROM allocation\n\nBASIC bank: "+str(len(raw)+3)+" bytes\nFixed BASIC extensions: "+str(len(ext))+" bytes\nBanks 3-5: RAM-loaded showcase\n")
+(out/"rom.hex").write_text("".join(f"{b:02X}\n" for b in image))
+(out/"rom_init.vh").write_text("".join(f"    rom[14'h{i:04X}] = 8'h{b:02X};\n" for i,b in enumerate(image) if b!=0xea))
+(out/"rom_banks_init.vh").write_text("".join(f"    extra_rom[17'h{i:05X}] = 8'h{b:02X};\n" for i,b in enumerate(bank) if b!=0xea))
+, '', source)
+source=re.sub(r'(?im)(\.org\s+\$)([0-9a-f]+)',lambda m:m[1]+format(int(m[2],16)-0x4000,'04x'),source)
+showcase=assemble(source,base=0x4000)
+image=bytearray([0xea]*32768)
+image[0x1800:0x2000]=showcase[0x3800:0x4000]
+ext=(out/"extensions.bin").read_bytes()
+assert len(ext)<=0xed0
+image[0x7100:0x7100+len(ext)]=ext
+image[0x7ff9]=0x40
+image[0x7ffe:0x8000]=bytes([0xf9,0xff])
 image[0x6000:0x7000]=(out/"console.bin").read_bytes()
 for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffdf,"banktest"),(0xffe2,"catalog"),(0xffe5,"file_save_fixed"),(0xffe8,"file_load_fixed"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck"),(0xfff4,"disk_fixed")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))

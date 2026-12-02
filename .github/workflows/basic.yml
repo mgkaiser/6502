@@ -2,7 +2,7 @@ name: BASIC firmware
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, architecture/reu]
   pull_request:
     branches: [main]
 permissions:
@@ -25,6 +25,8 @@ jobs:
           cp basic_build/rom_init.vh basic_build/rom_banks_init.vh basic_build/sd_tests_init.vh .
           iverilog -g2012 -I. -s top -o /tmp/basic 6502_simulator.v
           iverilog -g2012 -I. -s top_fpga -o /tmp/basic_fpga 6502_fpga.v
+          iverilog -g2012 -I. -s rom_bank_tb -o /tmp/romtest tests/rom_bank_tb.v
+          vvp /tmp/romtest
       - uses: actions/upload-artifact@v4
         with:
           name: basic-rom

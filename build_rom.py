@@ -7,7 +7,7 @@ OPS = {"lda":{"imm":169,"zp":165,"abs":173,"x":189},"sta":{"zp":133,"abs":141},"
 OPS.update({"jsr":{"abs":32},"bcc":{"rel":144},"beq":{"rel":240},"lsr":{"imp":74},"tax":{"imp":170},"and":{"imm":41}})
 BASE = 0x8000
 
-def assemble(source):
+def assemble(source, base=BASE):
     labels = {}
     image = bytearray([0xea] * 32768)
     used = set()
@@ -16,7 +16,7 @@ def assemble(source):
     def value(s):
         return labels[s] if s in labels else number(s)
     for emit in (False, True):
-        pc = BASE
+        pc = base
         for lineno, raw in enumerate(source.splitlines(), 1):
             line = raw.split(';', 1)[0].strip().lower()
             if not line:
@@ -58,10 +58,10 @@ def assemble(source):
                             raise ValueError('branch out of range')
                         n &= 255
                     data = bytes([OPS[op][mode]]) + n.to_bytes(width, 'little')
-                if not BASE <= pc <= pc + len(data) <= 0x10000:
+                if not base <= pc <= pc + len(data) <= base + len(image):
                     raise ValueError('ROM address out of range')
                 if emit:
-                    for i, b in enumerate(data, pc - BASE):
+                    for i, b in enumerate(data, pc - base):
                         if i in used:
                             raise ValueError('overlapping ROM data')
                         used.add(i)

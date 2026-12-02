@@ -1,4 +1,4 @@
-.segment "CODE"
+.segment "MGKEXT"
 MGK_CLS:
         jmp $ffd0
 MGK_COLOR:

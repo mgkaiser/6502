@@ -2,53 +2,53 @@
 .org $8000
 start:
         lda #$02
-        sta $7FF5
+        sta $bFF5
         lda #$00
-        sta $7FF2
-        sta $7FF0
+        sta $bFF2
+        sta $bFF0
         lda #$01
-        sta $7FF4
+        sta $bFF4
         lda #$03
-        sta $7FF2
+        sta $bFF2
         lda #$FD
-        sta $7FF1
+        sta $bFF1
         ldx #$00
 palette_loop:
         lda red_table,x
-        sta $7FF3
+        sta $bFF3
         lda green_table,x
-        sta $7FF3
+        sta $bFF3
         lda blue_table,x
-        sta $7FF3
+        sta $bFF3
         inx
         bne palette_loop
 
         ; Upload 256 bytes defining 32 custom glyphs.
         lda #$00
-        sta $7FF2
-        sta $7FF0
+        sta $bFF2
+        sta $bFF0
         lda #$18
-        sta $7FF1
+        sta $bFF1
         ldx #$00
 glyph_loop:
         lda glyph_table,x
-        sta $7FF3
+        sta $bFF3
         inx
         bne glyph_loop
 
         ; Initialize four pages of the char map (including padding).
         lda #$00
-        sta $7FF2
-        sta $7FF0
+        sta $bFF2
+        sta $bFF0
         lda #$00
-        sta $7FF1
+        sta $bFF1
         lda #$04
         sta $02
 char_page:
         ldx #$00
 char_cell:
         lda char_table,x
-        sta $7FF3
+        sta $bFF3
         inx
         bne char_cell
         dec $02
@@ -56,17 +56,17 @@ char_cell:
 
         ; Initialize four pages of the fg map (including padding).
         lda #$00
-        sta $7FF2
-        sta $7FF0
+        sta $bFF2
+        sta $bFF0
         lda #$04
-        sta $7FF1
+        sta $bFF1
         lda #$04
         sta $02
 fg_page:
         ldx #$00
 fg_cell:
         lda fg_table,x
-        sta $7FF3
+        sta $bFF3
         inx
         bne fg_cell
         dec $02
@@ -74,17 +74,17 @@ fg_cell:
 
         ; Initialize four pages of the bg map (including padding).
         lda #$00
-        sta $7FF2
-        sta $7FF0
+        sta $bFF2
+        sta $bFF0
         lda #$08
-        sta $7FF1
+        sta $bFF1
         lda #$04
         sta $02
 bg_page:
         ldx #$00
 bg_cell:
         lda bg_table,x
-        sta $7FF3
+        sta $bFF3
         inx
         bne bg_cell
         dec $02
@@ -92,17 +92,17 @@ bg_cell:
 
         ; Initialize four pages of the color2 map (including padding).
         lda #$00
-        sta $7FF2
-        sta $7FF0
+        sta $bFF2
+        sta $bFF0
         lda #$0C
-        sta $7FF1
+        sta $bFF1
         lda #$04
         sta $02
 color2_page:
         ldx #$00
 color2_cell:
         lda color2_table,x
-        sta $7FF3
+        sta $bFF3
         inx
         bne color2_cell
         dec $02
@@ -110,140 +110,140 @@ color2_cell:
 
         ; Initialize four pages of the color3 map (including padding).
         lda #$00
-        sta $7FF2
-        sta $7FF0
+        sta $bFF2
+        sta $bFF0
         lda #$10
-        sta $7FF1
+        sta $bFF1
         lda #$04
         sta $02
 color3_page:
         ldx #$00
 color3_cell:
         lda color3_table,x
-        sta $7FF3
+        sta $bFF3
         inx
         bne color3_cell
         dec $02
         bne color3_page
 
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$00
-        sta $7ff1
+        sta $bff1
         lda #$01
-        sta $7ff2
+        sta $bff2
         lda #$f0
         sta $2
 bitmap_a_row:
         ldx #$00
 bitmap_a_pixel:
         lda $02
-        sta $7ff3
+        sta $bff3
         inx
         bne bitmap_a_pixel
         dec $02
         bne bitmap_a_row
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$00
-        sta $7ff1
+        sta $bff1
         lda #$02
-        sta $7ff2
+        sta $bff2
         lda #$f0
         sta $2
 bitmap_b_row:
         ldx #$00
 bitmap_b_pixel:
         lda fg_table,x
-        sta $7ff3
+        sta $bff3
         inx
         bne bitmap_b_pixel
         dec $02
         bne bitmap_b_row
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$00
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$80
-        sta $7ff3
+        sta $bff3
         lda #$c0
-        sta $7ff3
+        sta $bff3
         lda #$e0
-        sta $7ff3
+        sta $bff3
         lda #$f0
-        sta $7ff3
+        sta $bff3
         lda #$f8
-        sta $7ff3
+        sta $bff3
         lda #$fc
-        sta $7ff3
+        sta $bff3
         lda #$fe
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$1b
-        sta $7ff3
+        sta $bff3
         lda #$6c
-        sta $7ff3
+        sta $bff3
         lda #$b1
-        sta $7ff3
+        sta $bff3
         lda #$c6
-        sta $7ff3
+        sta $bff3
         lda #$1b
-        sta $7ff3
+        sta $bff3
         lda #$6c
-        sta $7ff3
+        sta $bff3
         lda #$b1
-        sta $7ff3
+        sta $bff3
         lda #$c6
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$50
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         ldx #$00
 font_upload0:
         lda ascii_page0,x
-        sta $7ff3
+        sta $bff3
         inx
         bne font_upload0
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$51
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         ldx #$00
 font_upload1:
         lda ascii_page1,x
-        sta $7ff3
+        sta $bff3
         inx
         bne font_upload1
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$52
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         ldx #$00
 font_upload2:
         lda ascii_page2,x
-        sta $7ff3
+        sta $bff3
         inx
         bne font_upload2
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$53
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         ldx #$00
 font_upload3:
         lda ascii_page3,x
-        sta $7ff3
+        sta $bff3
         inx
         bne font_upload3
         jmp menu
@@ -443,214 +443,214 @@ sprite_glyphs:
 .org $a000
 menu:
         lda #$01
-        sta $7ff4
+        sta $bff4
         lda #$1c
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$15
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$17
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$25
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$15
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$25
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$35
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$44
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$48
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$50
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$01
-        sta $7ff5
+        sta $bff5
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$40
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         ldx #$00
 menu_chars0:
         lda menu_page0,x
-        sta $7ff3
+        sta $bff3
         inx
         bne menu_chars0
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$41
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         ldx #$00
 menu_chars1:
         lda menu_page1,x
-        sta $7ff3
+        sta $bff3
         inx
         bne menu_chars1
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$42
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         ldx #$00
 menu_chars2:
         lda menu_page2,x
-        sta $7ff3
+        sta $bff3
         inx
         bne menu_chars2
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$43
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         ldx #$00
 menu_chars3:
         lda menu_page3,x
-        sta $7ff3
+        sta $bff3
         inx
         bne menu_chars3
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$44
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         lda #$04
         sta $2
 menu_fg_page:
         ldx #$00
 menu_fg_loop:
         lda #$ff
-        sta $7ff3
+        sta $bff3
         inx
         bne menu_fg_loop
         dec $02
         bne menu_fg_page
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$48
-        sta $7ff1
+        sta $bff1
         lda #$00
-        sta $7ff2
+        sta $bff2
         lda #$04
         sta $2
 menu_bg_page:
         ldx #$00
 menu_bg_loop:
         lda #$fe
-        sta $7ff3
+        sta $bff3
         inx
         bne menu_bg_loop
         dec $02
         bne menu_bg_page
         lda #$02
-        sta $7ffa
+        sta $bffa
 menu_poll:
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne menu_read
         jmp menu_poll
 menu_read:
-        lda $7ff8
+        lda $bff8
         cmp #$41
         bne menu_next0
         jmp select_bitmap
@@ -750,467 +750,467 @@ menu_sd_other:
         jmp menu_poll
 select_bitmap:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
 
         lda #$02
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$15
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$17
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$1c
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$00
-        sta $7ff5
+        sta $bff5
         lda #$02
-        sta $7ffa
+        sta $bffa
 bitmap_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 bitmap_wait:
-        lda $7ff6
+        lda $bff6
         bne bitmap_wait
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne bitmap_key
         jmp bitmap_frame
 bitmap_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_mono:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$01
-        sta $7ff5
+        sta $bff5
         lda #$02
-        sta $7ffa
+        sta $bffa
 mono_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 mono_wait:
-        lda $7ff6
+        lda $bff6
         bne mono_wait
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne mono_key
         jmp mono_frame
 mono_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_multi:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ff5
+        sta $bff5
         lda #$02
-        sta $7ffa
+        sta $bffa
 multi_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 multi_wait:
-        lda $7ff6
+        lda $bff6
         bne multi_wait
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne multi_key
         jmp multi_frame
 multi_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_scroll:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ff5
+        sta $bff5
         lda #$15
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$17
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$00
         sta $22
         lda #$02
-        sta $7ffa
+        sta $bffa
 scroll_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 scroll_wait:
-        lda $7ff6
+        lda $bff6
         bne scroll_wait
         inc $22
         lda #$15
-        sta $7fff
+        sta $bfff
         lda $22
-        sta $7ffe
+        sta $bffe
         lda #$17
-        sta $7fff
+        sta $bfff
         lda $22
-        sta $7ffe
-        lda $7ff9
+        sta $bffe
+        lda $bff9
         cmp #$00
         bne scroll_key
         jmp scroll_frame
 scroll_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_flip:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$15
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$17
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$00
-        sta $7ff5
+        sta $bff5
         lda #$01
         sta $22
         lda #$02
-        sta $7ffa
+        sta $bffa
 flip_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 flip_wait:
-        lda $7ff6
+        lda $bff6
         bne flip_wait
         lda #$02
-        sta $7fff
+        sta $bfff
         lda $22
-        sta $7ffe
+        sta $bffe
         cmp #$01
         bne flip_to_one
         lda #$02
@@ -1219,497 +1219,497 @@ flip_to_one:
         lda #$01
 flip_save:
         sta $22
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne flip_key
         jmp flip_frame
 flip_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_split:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$02
-        sta $7ff5
+        sta $bff5
         lda #$1b
-        sta $7fff
+        sta $bfff
         lda #$78
-        sta $7ffe
+        sta $bffe
         lda #$1c
-        sta $7fff
+        sta $bfff
         lda #$80
-        sta $7ffe
+        sta $bffe
         lda #$02
-        sta $7ffa
+        sta $bffa
 split_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 split_wait:
-        lda $7ff6
+        lda $bff6
         bne split_wait
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne split_key
         jmp split_frame
 split_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_sprites:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ff5
+        sta $bff5
         lda #$1c
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$28
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$07
-        sta $7ff3
+        sta $bff3
         lda #$14
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$10
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$58
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$08
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$17
-        sta $7ff3
+        sta $bff3
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$88
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$27
-        sta $7ff3
+        sta $bff3
         lda #$78
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$30
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$b8
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$08
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$3f
-        sta $7ff3
+        sta $bff3
         lda #$aa
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffa
+        sta $bffa
 sprites_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 sprites_wait:
-        lda $7ff6
+        lda $bff6
         bne sprites_wait
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne sprites_key
         jmp sprites_frame
 sprites_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_collision:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ff5
+        sta $bff5
         lda #$1c
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$28
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$07
-        sta $7ff3
+        sta $bff3
         lda #$14
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$10
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$58
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$08
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$17
-        sta $7ff3
+        sta $bff3
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$88
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$27
-        sta $7ff3
+        sta $bff3
         lda #$78
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$30
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$b8
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$08
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$3f
-        sta $7ff3
+        sta $bff3
         lda #$aa
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$10
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$68
-        sta $7ff3
+        sta $bff3
         lda #$68
-        sta $7ff3
+        sta $bff3
         lda #$25
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$02
-        sta $7ffa
+        sta $bffa
 collision_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 collision_wait:
-        lda $7ff6
+        lda $bff6
         bne collision_wait
         lda #$1d
-        sta $7fff
-        lda $7ffe
+        sta $bfff
+        lda $bffe
         cmp #$03
         bne collision_bad
         lda #$55
@@ -1719,676 +1719,676 @@ collision_bad:
 collision_color:
         sta $23
         lda #$06
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda $23
-        sta $7ff3
-        lda $7ff9
+        sta $bff3
+        lda $bff9
         cmp #$00
         bne collision_key
         jmp collision_frame
 collision_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_priority:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ff5
+        sta $bff5
         lda #$1c
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$28
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$07
-        sta $7ff3
+        sta $bff3
         lda #$14
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$10
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$58
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$08
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$17
-        sta $7ff3
+        sta $bff3
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$88
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$27
-        sta $7ff3
+        sta $bff3
         lda #$78
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$30
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$b8
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$08
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$03
-        sta $7ff3
+        sta $bff3
         lda #$3f
-        sta $7ff3
+        sta $bff3
         lda #$aa
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$b4
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$64
-        sta $7ff3
+        sta $bff3
         lda #$10
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$68
-        sta $7ff3
+        sta $bff3
         lda #$68
-        sta $7ff3
+        sta $bff3
         lda #$25
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$47
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffa
+        sta $bffa
 priority_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 priority_wait:
-        lda $7ff6
+        lda $bff6
         bne priority_wait
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne priority_key
         jmp priority_frame
 priority_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_fill:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$05
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$15
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$25
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$35
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff5
+        sta $bff5
         lda #$02
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$27
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$28
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$29
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$2a
-        sta $7fff
+        sta $bfff
         lda #$20
-        sta $7ffe
+        sta $bffe
         lda #$2b
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$2c
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$2d
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$2e
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$2f
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$30
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$31
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$32
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$33
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$34
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$35
-        sta $7fff
+        sta $bfff
         lda #$a0
-        sta $7ffe
+        sta $bffe
         lda #$26
-        sta $7fff
+        sta $bfff
         lda #$03
-        sta $7ffe
+        sta $bffe
 fill_busy:
-        lda $7ffe
+        lda $bffe
         bne fill_busy
         lda #$02
-        sta $7ffa
+        sta $bffa
 fill_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 fill_wait:
-        lda $7ff6
+        lda $bff6
         bne fill_wait
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne fill_key
         jmp fill_frame
 fill_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 select_copy:
         lda #$03
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$04
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$05
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$06
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$07
-        sta $7fff
+        sta $bfff
         lda #$04
-        sta $7ffe
+        sta $bffe
         lda #$08
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$09
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$0a
-        sta $7fff
+        sta $bfff
         lda #$08
-        sta $7ffe
+        sta $bffe
         lda #$0b
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$12
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$13
-        sta $7fff
+        sta $bfff
         lda #$18
-        sta $7ffe
+        sta $bffe
         lda #$14
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$fa
-        sta $7ff0
+        sta $bff0
         lda #$ff
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$0c
-        sta $7ff3
+        sta $bff3
         lda #$ff
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$06
-        sta $7ff3
+        sta $bff3
         lda #$05
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$15
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$25
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$35
-        sta $7ff0
+        sta $bff0
         lda #$f9
-        sta $7ff1
+        sta $bff1
         lda #$03
-        sta $7ff2
+        sta $bff2
         lda #$00
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7ff5
+        sta $bff5
         lda #$02
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$27
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$28
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$29
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$2a
-        sta $7fff
+        sta $bfff
         lda #$20
-        sta $7ffe
+        sta $bffe
         lda #$2b
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$2c
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$2d
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$2e
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$2f
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$30
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$31
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$32
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$33
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$34
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$35
-        sta $7fff
+        sta $bfff
         lda #$a0
-        sta $7ffe
+        sta $bffe
         lda #$26
-        sta $7fff
+        sta $bfff
         lda #$03
-        sta $7ffe
+        sta $bffe
 copy_prefill_busy:
-        lda $7ffe
+        lda $bffe
         bne copy_prefill_busy
         lda #$27
-        sta $7fff
+        sta $bfff
         lda #$20
-        sta $7ffe
+        sta $bffe
         lda #$28
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$29
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$2a
-        sta $7fff
+        sta $bfff
         lda #$a0
-        sta $7ffe
+        sta $bffe
         lda #$2b
-        sta $7fff
+        sta $bfff
         lda #$80
-        sta $7ffe
+        sta $bffe
         lda #$2c
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$2d
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$2e
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$2f
-        sta $7fff
+        sta $bfff
         lda #$40
-        sta $7ffe
+        sta $bffe
         lda #$30
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$31
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$32
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$33
-        sta $7fff
+        sta $bfff
         lda #$00
-        sta $7ffe
+        sta $bffe
         lda #$34
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
         lda #$35
-        sta $7fff
+        sta $bfff
         lda #$a0
-        sta $7ffe
+        sta $bffe
         lda #$26
-        sta $7fff
+        sta $bfff
         lda #$01
-        sta $7ffe
+        sta $bffe
 copy_busy:
-        lda $7ffe
+        lda $bffe
         bne copy_busy
         lda #$02
-        sta $7ffa
+        sta $bffa
 copy_frame:
         lda #$01
-        sta $7ff6
+        sta $bff6
 copy_wait:
-        lda $7ff6
+        lda $bff6
         bne copy_wait
-        lda $7ff9
+        lda $bff9
         cmp #$00
         bne copy_key
         jmp copy_frame
 copy_key:
-        lda $7ff8
+        lda $bff8
         jmp menu
 
 .org $b800
@@ -2532,359 +2532,359 @@ ascii_page7:
 .org $c000
 sd_test:
         lda #$00
-        sta $7ff6
-        sta $7ff0
-        sta $7ff2
+        sta $bff6
+        sta $bff0
+        sta $bff2
         lda #$40
-        sta $7ff1
+        sta $bff1
         lda #$04
         sta $02
 sd_clear_page:
         ldx #$00
 sd_clear_loop:
         lda #$20
-        sta $7ff3
+        sta $bff3
         inx
         bne sd_clear_loop
         dec $02
         bne sd_clear_page
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$43
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2d
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$57
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$2f
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$40
-        sta $7ff0
+        sta $bff0
         lda #$40
-        sta $7ff1
+        sta $bff1
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$4e
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $8000
+        sta $bffd
+        jsr $c000
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_ok2
         jmp sd_error
 sd_ok2:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$80
-        sta $7ff0
+        sta $bff0
         lda #$40
-        sta $7ff1
+        sta $bff1
         lda #$42
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$00
-        sta $7cf0
+        sta $bcf0
         lda #$00
-        sta $7cf1
+        sta $bcf1
         lda #$00
-        sta $7cf2
+        sta $bcf2
         lda #$00
-        sta $7cf3
+        sta $bcf3
         lda #$02
-        sta $7ffd
-        jsr $8003
+        sta $bffd
+        jsr $c003
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_ok4
         jmp sd_error
 sd_ok4:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$c0
-        sta $7ff0
+        sta $bff0
         lda #$40
-        sta $7ff1
+        sta $bff1
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$31
-        sta $7ff3
+        sta $bff3
         lda #$36
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$4d
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$55
-        sta $7ff3
+        sta $bff3
         lda #$4e
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $8009
+        sta $bffd
+        jsr $c009
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_ok6
         jmp sd_error
 sd_ok6:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$0
-        sta $7ff0
+        sta $bff0
         lda #$41
-        sta $7ff1
+        sta $bff1
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $800c
+        sta $bffd
+        jsr $c00c
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_ok8
         jmp sd_error
 sd_ok8:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$40
-        sta $7ff0
+        sta $bff0
         lda #$41
-        sta $7ff1
+        sta $bff1
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$4e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $8018
+        sta $bffd
+        jsr $c018
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_ok10
         jmp sd_error
 sd_ok10:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$80
-        sta $7ff0
+        sta $bff0
         lda #$41
-        sta $7ff1
+        sta $bff1
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$4e
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$58
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $801b
+        sta $bffd
+        jsr $c01b
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_entry
         lda $03
         cmp #$e2
@@ -2892,54 +2892,54 @@ sd_ok10:
         jmp sd_error
 sd_empty:
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$4d
-        sta $7ff3
+        sta $bff3
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$59
-        sta $7ff3
+        sta $bff3
         lda #$2f
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$4e
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
         jmp sd_done
 sd_entry:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         ldx #$00
 sd_name:
-        lda $7c30,x
-        sta $7ff3
+        lda $bc30,x
+        sta $bff3
         inx
         cpx #11
         bne sd_name
         jmp sd_done
 sd_error:
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$4c
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$24
-        sta $7ff3
+        sta $bff3
         lda $03
         lsr
         lsr
@@ -2947,376 +2947,376 @@ sd_error:
         lsr
         tax
         lda sd_hex,x
-        sta $7ff3
+        sta $bff3
         lda $03
         and #$0f
         tax
         lda sd_hex,x
-        sta $7ff3
+        sta $bff3
         jmp sd_wait_message
 sd_done:
         lda #$c0
-        sta $7ff0
+        sta $bff0
         lda #$41
-        sta $7ff1
+        sta $bff1
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$4c
-        sta $7ff3
+        sta $bff3
         lda #$4c
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$43
-        sta $7ff3
+        sta $bff3
         lda #$2f
-        sta $7ff3
+        sta $bff3
         lda #$56
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$59
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $8021
+        sta $bffd
+        jsr $c021
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_extra_ok14
         jmp sd_error
 sd_extra_ok14:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$0
-        sta $7ff0
+        sta $bff0
         lda #$42
-        sta $7ff1
+        sta $bff1
         lda #$57
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$2f
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$2f
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $8024
+        sta $bffd
+        jsr $c024
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_extra_ok16
         jmp sd_error
 sd_extra_ok16:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$40
-        sta $7ff0
+        sta $bff0
         lda #$42
-        sta $7ff1
+        sta $bff1
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$4c
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$2f
-        sta $7ff3
+        sta $bff3
         lda #$56
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$46
-        sta $7ff3
+        sta $bff3
         lda #$59
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $8027
+        sta $bffd
+        jsr $c027
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_extra_ok18
         jmp sd_error
 sd_extra_ok18:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$80
-        sta $7ff0
+        sta $bff0
         lda #$42
-        sta $7ff1
+        sta $bff1
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$49
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$43
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$2f
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$4c
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$2e
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffd
-        jsr $8033
+        sta $bffd
+        jsr $c033
         sta $03
         lda #$00
-        sta $7ffd
+        sta $bffd
         bcc sd_dir_ok
         jmp sd_error
 sd_dir_ok:
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$c0
-        sta $7ff0
+        sta $bff0
         lda #$42
-        sta $7ff1
+        sta $bff1
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$4c
-        sta $7ff3
+        sta $bff3
         lda #$4c
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$44
-        sta $7ff3
+        sta $bff3
 sd_wait_message:
         lda #$00
-        sta $7ff0
+        sta $bff0
         lda #$43
-        sta $7ff1
+        sta $bff1
         lda #$50
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$53
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$41
-        sta $7ff3
+        sta $bff3
         lda #$4e
-        sta $7ff3
+        sta $bff3
         lda #$59
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$4b
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$59
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$4f
-        sta $7ff3
+        sta $bff3
         lda #$20
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$45
-        sta $7ff3
+        sta $bff3
         lda #$54
-        sta $7ff3
+        sta $bff3
         lda #$55
-        sta $7ff3
+        sta $bff3
         lda #$52
-        sta $7ff3
+        sta $bff3
         lda #$4e
-        sta $7ff3
+        sta $bff3
         lda #$02
-        sta $7ffa
+        sta $bffa
 sd_wait:
-        lda $7ff9
+        lda $bff9
         cmp #$00
         beq sd_wait
-        lda $7ff8
+        lda $bff8
         jmp menu
 sd_hex:
         .byte $30,$31,$32,$33,$34,$35,$36,$37,$38,$39,$41,$42,$43,$44,$45,$46

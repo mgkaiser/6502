@@ -17,7 +17,7 @@ boot:
  stz $bff6
  ldx #0
 @sprites_clear:
- stz $bb00,x
+ stz $db00,x
  inx
  bpl @sprites_clear
  lda #1
@@ -41,36 +41,36 @@ boot:
  stz $bff2
  ldx #0
 @font:
- lda $b800,x
+ lda $d800,x
  sta $bff3
  inx
  bne @font
  ldx #0
-@f1: lda $b900,x
+@f1: lda $d900,x
  sta $bff3
  inx
  bne @f1
-@f2: lda $ba00,x
+@f2: lda $da00,x
  sta $bff3
  inx
  bne @f2
-@f3: lda $bb00,x
+@f3: lda $db00,x
  sta $bff3
  inx
  bne @f3
-@f4: lda $bc00,x
+@f4: lda $dc00,x
  sta $bff3
  inx
  bne @f4
-@f5: lda $bd00,x
+@f5: lda $dd00,x
  sta $bff3
  inx
  bne @f5
-@f6: lda $be00,x
+@f6: lda $de00,x
  sta $bff3
  inx
  bne @f6
-@f7: lda $bf00,x
+@f7: lda $df00,x
  sta $bff3
  inx
  bne @f7
@@ -299,75 +299,42 @@ demo:
  sei
  ldx #$ff
  txs
+ ; Load three consecutive showcase banks into RAM at $4000-$9fff.
+ lda #3
+ sta $bffd
+ stz $06
+ stz $08
+ lda #$c0
+ sta $07
+ lda #$40
+ sta $09
+ ldy #0
+@copy:
+ lda ($06),y
+ sta ($08),y
+ iny
+ bne @copy
+ inc $07
+ inc $09
+ lda $07
+ cmp #$e0
+ bne @copy
+ inc $bffd
+ lda #$c0
+ sta $07
+ lda $09
+ cmp #$a0
+ bne @copy
  stz $bffd
- jmp $c000
+ jmp $4000
 .include "bankcall.s"
 
 .export bpeek, bpoke
 ; A=bank selector ($80/$81), X=offset low, Y=offset high ($00-$3f).
 ; Fixed code, self-contained pointer in reserved RAM; preserve caller bank.
 bpeek:
- php
- sei
- sta $020d
- stx $020e
- tya
- ora #$80
- sta $020f
- lda $bffd
- pha
- lda $020d
- sta $bffd
- ; use a saved zero-page pointer for indirect access
- lda $06
- pha
- lda $07
- pha
- lda $020e
- sta $06
- lda $020f
- sta $07
- lda ($06)
- tax
- pla
- sta $07
- pla
- sta $06
- pla
- sta $bffd
- txa
- plp
- rts
-; Write value in $0210; same bank/offset inputs.
 bpoke:
- php
- sei
- sta $020d
- stx $020e
- tya
- ora #$80
- sta $020f
- lda $bffd
- pha
- lda $020d
- sta $bffd
- lda $06
- pha
- lda $07
- pha
- lda $020e
- sta $06
- lda $020f
- sta $07
- lda $0210
- sta ($06)
- pla
- sta $07
- pla
- sta $06
- pla
- sta $bffd
- plp
+ sec
  rts
 
 .export sprite_arm, sprite_nmi
