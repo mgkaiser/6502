@@ -11,8 +11,18 @@ module mgk_reu #(parameter A=18)(
  output [7:0] vram_din,input [7:0] vram_dout,input vram_grant,input list_request,input [23:0] list_addr,output [7:0] list_data,output list_valid,list_error);
  reg [7:0] mem [0:(1<<A)-1];
  assign list_error=list_request && ({1'b0,list_addr}>=(25'd1<<A));
- assign list_valid=list_request && !busy && !list_error;
- assign list_data=mem[list_addr[A-1:0]];
+ reg list_ready;
+ reg [7:0] list_byte;
+ assign list_valid=list_ready && list_request && !list_error;
+ assign list_data=list_byte;
+ always @(posedge clk) begin
+   if(reset) begin list_ready<=0;list_byte<=0;end
+   else if(list_ready) list_ready<=0;
+   else if(list_request && !busy && !list_error) begin
+     list_byte<=mem[list_addr[A-1:0]];
+     list_ready<=1;
+   end
+ end
  reg [15:0] host_cfg,host;
  reg [23:0] reu_cfg,offset;
  reg [15:0] len_cfg;

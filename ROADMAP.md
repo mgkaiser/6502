@@ -306,3 +306,5 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: GDCLIST visual failed after 59/59. Demo used BC00 FAT workspace; move scratch to A000 (destructive, standalone demo), explicitly disable GDC IRQ and report DMA/GDC error; add BASIC pixel readback test LIST.BAS. Root cause not yet established. Browser retest required.
 
 2026-12-02: User reports LIST/GDCLIST stalls on bitmap. LIST.BAS now runs in text mode, uses documented REUSTATUS() syntax, bounded polling, REU readback, stage/status messages, and pixel checks. Root cause pending browser output.
+
+2026-12-02: LIST.BAS reaches GDC START after successful REU readback, then stalls. Replace asynchronous REU list memory read with registered request/valid byte handshake (one byte per two clocks), avoiding continuously evaluated large memory lookup. This is a suspected simulator compatibility fix, not confirmed root cause. Retest LIST.BAS and DEMO.
