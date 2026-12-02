@@ -8,10 +8,10 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg [7:0] x,y,tx,ty,color;
  reg [17:0] base;
  reg signed [10:0] dx,dy,err;
- wire signed [11:0] twice = $signed(err)*2;
- wire step_x = twice >= dy;
- wire step_y = twice <= dx;
- wire visible = y<240;
+ wire signed [11:0] twice = {err,1'b0};
+ wire step_x = twice >= $signed({dy[10],dy});
+ wire step_y = twice <= $signed({dx[10],dx});
+ wire visible = y<8'd240;
  wire [18:0] last_addr = {1'b0,cfg[7][1:0],cfg[6],cfg[5]}+19'd61439;
  assign request=busy && visible;
  assign addr=base+{2'b0,y,x};
@@ -21,7 +21,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
    dout=8'hff;
    if(reg_addr==15) dout={7'b0,irq_enable};
    else if(reg_addr==6) dout={5'b0,error,done,busy};
-   else if(reg_addr>=7 && reg_addr<=14) dout=cfg[reg_addr-7];
+   else if(reg_addr>=4'd7 && reg_addr<=4'd14) dout=cfg[reg_addr-4'd7];
  end
  always @(posedge clk) begin
    if(reset) begin
@@ -30,12 +30,12 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
    end else begin
      event_irq<=0;
      if(cs && we && reg_addr==15) irq_enable<=din[0];
-     if(cs && we && reg_addr>=7 && reg_addr<=14) cfg[reg_addr-7]<=din;
+     if(cs && we && reg_addr>=4'd7 && reg_addr<=4'd14) cfg[reg_addr-4'd7]<=din;
      if(cs && we && reg_addr==6) begin
        if(din[1]) done<=0;
        if(din[2]) error<=0;
        if(din[0]) begin
-         if(busy || cfg[7]>3 || last_addr>=19'h3f900) error<=1;
+         if(busy || cfg[7]>8'd3 || last_addr>=19'h3f900) error<=1;
          else begin
            busy<=1;done<=0;error<=0;active_irq<=irq_enable;
            x<=cfg[0];y<=cfg[1];tx<=cfg[2];ty<=cfg[3];color<=cfg[4];
