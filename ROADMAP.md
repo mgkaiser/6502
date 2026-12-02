@@ -228,3 +228,5 @@ Phase 1: CI BASIC 130 and RTL 193 passed. Add fixed IRQ API F009/F00C/F00F, time
 User confirmed all browser tests including RESTORE, direct registers, DEMO and BASIC regression pass. Added DEMO J/E/D/N/Z tests of fixed IRQ API, real timer delivery, masked pending, I preservation and source bounds. New build and browser test pending before Phase 1 checkpoint.
 
 DEMO pagination: pause every 26 output lines, prompt for key, clear screen and continue; final summary remains visible. User reported scrolling made diagnostics unreadable. Browser validation pending.
+
+Fixed repeating DEMO header: 260-byte header exceeded 8-bit index; now uses 16-bit pointer. Count each individual report once (24 current tests), exclude summary, show decimal executed/passed/failed and T result, halt. CI/browser verification pending.

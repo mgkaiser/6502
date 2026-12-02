@@ -8,18 +8,24 @@ start:
  cld
  stz failures
  stz diag_lines
+ stz total_tests
  lda $bbc0
  sta saved_handler
  lda $bbc1
  sta saved_handler+1
  stz $bf8d
  jsr $ffd0
- ldx #0
+ lda #<header
+ sta ptr
+ lda #>header
+ sta ptr+1
 header_loop:
- lda header,x
+ lda (ptr)
  beq ram_start
  jsr diag_out
- inx
+ inc ptr
+ bne header_loop
+ inc ptr+1
  bra header_loop
 ram_start:
  ; Two complementary patterns, write all pages before verifying aliases.
@@ -245,19 +251,65 @@ advance_report:
  jsr irq_sprite_test
  jsr timer_test
  jsr irq_api_test
- lda failures
- beq all_pass
- ldx #1
- bra summary
-all_pass:
- ldx #0
+ ; Summary is not itself a test. Reserve space before printing.
+ lda diag_lines
+ cmp #20
+ bcc summary
+ jsr next_diag_page
 summary:
+ ldx #0
+@title:
+ lda summary_title,x
+ beq @counts
+ jsr $ffee
+ inx
+ bra @title
+@counts:
+ lda total_tests
+ jsr decimal_byte
+ ldx #0
+@passed:
+ lda passed_label,x
+ beq @pass_count
+ jsr $ffee
+ inx
+ bra @passed
+@pass_count:
+ lda total_tests
+ sec
+ sbc failures
+ jsr decimal_byte
+ ldx #0
+@failed:
+ lda failed_label,x
+ beq @fail_count
+ jsr $ffee
+ inx
+ bra @failed
+@fail_count:
+ lda failures
+ jsr decimal_byte
+ lda #13
+ jsr $ffee
  lda #'T'
- jsr report
+ jsr $ffee
+ lda #':'
+ jsr $ffee
+ lda failures
+ beq @ok
+ lda #'F'
+ bra @result
+@ok:
+ lda #'P'
+@result:
+ jsr $ffee
+ lda #13
+ jsr $ffee
 halt:
  jmp halt
 ; A=test identifier, X=0 pass, nonzero fail.
 report:
+ inc total_tests
  jsr diag_out
  lda #':'
  jsr diag_out
@@ -286,6 +338,14 @@ diag_out:
  lda diag_lines
  cmp #26
  bcc @done
+ jsr next_diag_page
+@done:
+ ply
+ plx
+ pla
+ plp
+ rts
+next_diag_page:
  ldx #0
 @prompt:
  lda page_prompt,x
@@ -301,12 +361,42 @@ diag_out:
  lda $bff8
  jsr $ffd0
  stz diag_lines
-@done:
- ply
- plx
- pla
- plp
  rts
+decimal_byte:
+ ldx #0
+@hundreds:
+ cmp #100
+ bcc @hundred_done
+ sec
+ sbc #100
+ inx
+ bra @hundreds
+@hundred_done:
+ pha
+ txa
+ ora #$30
+ jsr $ffee
+ pla
+ ldx #0
+@tens:
+ cmp #10
+ bcc @tens_done
+ sec
+ sbc #10
+ inx
+ bra @tens
+@tens_done:
+ pha
+ txa
+ ora #$30
+ jsr $ffee
+ pla
+ ora #$30
+ jmp $ffee
+total_tests: .byte 0
+summary_title: .byte 13,"DIAGNOSTIC SUMMARY",13,"TESTS:  ",0
+passed_label: .byte 13,"PASSED: ",0
+failed_label: .byte 13,"FAILED: ",0
 diag_lines: .byte 0
 page_prompt: .byte "PRESS ANY KEY TO CONTINUE",0
 hexbyte:

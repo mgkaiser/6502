@@ -142,3 +142,5 @@ Phase 1 IRQ API and timers: see firmware/INTERRUPTS.md. RESTORE uses raw browser
 DEMO IRQ API regression: J install, E enable/deliver, D disable/masked pending, N invalid source, Z source 31 boundary.
 
 DEMO output is paginated; press any key at the continuation prompt.
+
+DEMO final page shows decimal executed/passed/failed totals and T result; 24 current checks.
