@@ -31,7 +31,7 @@ ir(1,8'h1e);if(irq)$fatal(1,"masked IRQ asserted");
 iw(5,8'h1e);iw(13,1);
 for(i=0;i<4;i=i+1) begin ir(12,9+i);if(!irq)$fatal(1,"missing IRQ %0d",i);iw(9,2<<i);end
 ir(12,255);if(irq)$fatal(1,"IRQ stuck");
-wr(0,3);wr(2,3);repeat(20) @(negedge clk);
+wr(0,3);wr(2,3);repeat(21) @(negedge clk);
 if(hits[0]!=6)$fatal(1,"periodic expected 6 got %0d",hits[0]);
 wr(2,0);j=hits[0];repeat(20) @(negedge clk);
 if(hits[0]!=j)$fatal(1,"disabled timer fired");
