@@ -7,10 +7,16 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg busy,done,error,irq_enable,active_irq;
  reg [7:0] x,y,tx,ty,color;
  reg [17:0] base;
- reg signed [10:0] dx,dy,err;
- wire signed [11:0] twice = {err,1'b0};
- wire step_x = twice >= $signed({dy[10],dy});
- wire step_y = twice <= $signed({dx[10],dx});
+ reg [7:0] dx,dy,major;
+ reg [8:0] ax,ay;
+ wire [7:0] cfg_dx = cfg[2]>=cfg[0] ? cfg[2]-cfg[0] : cfg[0]-cfg[2];
+ wire [7:0] cfg_dy = cfg[3]>=cfg[1] ? cfg[3]-cfg[1] : cfg[1]-cfg[3];
+ wire [7:0] cfg_major = cfg_dx>=cfg_dy ? cfg_dx : cfg_dy;
+ wire [8:0] sum_x = ax+{1'b0,dx};
+ wire [8:0] sum_y = ay+{1'b0,dy};
+ wire [8:0] threshold = {1'b0,major};
+ wire step_x = sum_x>=threshold;
+ wire step_y = sum_y>=threshold;
  wire visible = y<8'd240;
  wire [18:0] last_addr = {1'b0,cfg[7][1:0],cfg[6],cfg[5]}+19'd61439;
  assign request=busy && visible;
@@ -19,8 +25,8 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  integer i;
  always @* begin
    dout=8'hff;
-   if(reg_addr==15) dout={7'b0,irq_enable};
-   else if(reg_addr==6) dout={5'b0,error,done,busy};
+   if(reg_addr==4'd15) dout={7'b0,irq_enable};
+   else if(reg_addr==4'd6) dout={5'b0,error,done,busy};
    else if(reg_addr>=4'd7 && reg_addr<=4'd14) dout=cfg[reg_addr-4'd7];
  end
  always @(posedge clk) begin
@@ -29,9 +35,9 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
      for(i=0;i<8;i=i+1) cfg[i]<=0;
    end else begin
      event_irq<=0;
-     if(cs && we && reg_addr==15) irq_enable<=din[0];
+     if(cs && we && reg_addr==4'd15) irq_enable<=din[0];
      if(cs && we && reg_addr>=4'd7 && reg_addr<=4'd14) cfg[reg_addr-4'd7]<=din;
-     if(cs && we && reg_addr==6) begin
+     if(cs && we && reg_addr==4'd6) begin
        if(din[1]) done<=0;
        if(din[2]) error<=0;
        if(din[0]) begin
@@ -40,10 +46,8 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
            busy<=1;done<=0;error<=0;active_irq<=irq_enable;
            x<=cfg[0];y<=cfg[1];tx<=cfg[2];ty<=cfg[3];color<=cfg[4];
            base<={cfg[7][1:0],cfg[6],cfg[5]};
-           dx<=cfg[2]>=cfg[0] ? $signed({3'b0,cfg[2]})-$signed({3'b0,cfg[0]}) : $signed({3'b0,cfg[0]})-$signed({3'b0,cfg[2]});
-           dy<=cfg[3]>=cfg[1] ? $signed({3'b0,cfg[1]})-$signed({3'b0,cfg[3]}) : $signed({3'b0,cfg[3]})-$signed({3'b0,cfg[1]});
-           err<=(cfg[2]>=cfg[0] ? $signed({3'b0,cfg[2]})-$signed({3'b0,cfg[0]}) : $signed({3'b0,cfg[0]})-$signed({3'b0,cfg[2]}))+
-                (cfg[3]>=cfg[1] ? $signed({3'b0,cfg[1]})-$signed({3'b0,cfg[3]}) : $signed({3'b0,cfg[3]})-$signed({3'b0,cfg[1]}));
+           dx<=cfg_dx;dy<=cfg_dy;major<=cfg_major;
+           ax<={2'b0,cfg_major[7:1]};ay<={2'b0,cfg_major[7:1]};
          end
        end
      end
@@ -52,7 +56,8 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        else begin
          if(step_x) x<=x<tx ? x+1'b1 : x-1'b1;
          if(step_y) y<=y<ty ? y+1'b1 : y-1'b1;
-         err<=err+(step_x ? dy : 11'sd0)+(step_y ? dx : 11'sd0);
+         ax<=step_x ? sum_x-threshold : sum_x;
+         ay<=step_y ? sum_y-threshold : sum_y;
        end
      end
    end
