@@ -333,3 +333,12 @@ Approved for future development, not the immediate implementation queue. Keep in
 - Document register map, binary format, KERNAL/BASIC interfaces, and add RTL and browser regressions for mixed modes, raster bars, palette changes, contention, malformed lists and frame restart.
 
 Status: deferred design only; no hardware or firmware implementation authorized at this stage.
+
+## Planned: native binary programs and cc65 target support
+
+Roadmap only; no immediate implementation.
+
+- BASIC BLOAD, BSAVE and BRUN for native binary files on SD. Define syntax, explicit load/save addresses and lengths, optional executable header/load and entry addresses, bounds checking, protected memory exclusions, disk errors, and behavior on return to BASIC. Preserve existing BASIC LOAD/SAVE format and token IDs. Define a safe standalone execution mode for programs that overwrite BASIC workspace.
+- Provide an MGK-1 cc65 target/profile: ca65/ld65 configuration for current RAM/ROM/I/O map, startup (crt0), stack/zero-page allocation, BSS initialization, executable packaging compatible with BLOAD/BRUN, and documented calling conventions. Include C headers for KERNAL, video/GDC, REU, IRQ, timers and disk; assembly wrappers and runtime/library integration for console and file I/O. Distinguish standalone RAM applications from ROM-bank builds and BASIC-callable routines.
+- Supply reproducible cl65 or equivalent build commands, Makefile/example projects, a minimal hello-world and graphics/DMA demo, and CI compile/link plus emulator regression tests for binary round trips, invalid ranges, entry/return behavior and C runtime startup.
+- Keep linker layout, reserved workspace, KERNAL ABI and BASIC.md/README synchronized with the architecture; evaluate upstream cc65 target contribution after local support is stable.
