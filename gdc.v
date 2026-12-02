@@ -12,7 +12,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg [3:0] field;
  reg list_mode;
  reg [7:0] args[0:7];
- localparam DRAW=3'd0,FETCH=3'd1,SETUP=3'd2,POLYFETCH=3'd3,POLYTEST=3'd4,POLYEDGE=3'd5,SCAN=3'd6;
+ localparam DRAW=3'd0,FETCH=3'd1,SETUP=3'd2,POLYFETCH=3'd3,POLYTEST=3'd4,POLYEDGE=3'd5,SCAN=3'd6,DIVIDE=3'd7;
  reg [7:0] vx[0:15],vy[0:15];
  reg [4:0] vertices,vi,ei;
  reg [7:0] crossings[0:31];
@@ -29,9 +29,9 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  wire [7:0] rise=y-ly;
  wire [7:0] distance=hx>=lx?hx-lx:lx-hx;
  wire [15:0] numerator={8'b0,rise}*{8'b0,distance};
- wire [7:0] quotient=span==0?8'd0:numerator/{8'b0,span};
- wire [15:0] remainder=span==0?16'd0:numerator%{8'b0,span};
- wire [7:0] intersection=hx>=lx?lx+quotient:lx-quotient-(remainder!=0?8'd1:8'd0);
+ reg [15:0] div_rem;
+ reg [7:0] quotient;
+ wire [7:0] intersection=hx>=lx?lx+quotient:lx-quotient-(div_rem!=0?8'd1:8'd0);
  wire [7:0] edge_dx=vx[e0]>=vx[e1]?vx[e0]-vx[e1]:vx[e1]-vx[e0];
  wire [7:0] edge_dy=vy[e0]>=vy[e1]?vy[e0]-vy[e1]:vy[e1]-vy[e0];
  wire [7:0] edge_major=edge_dx>=edge_dy?edge_dx:edge_dy;
@@ -152,9 +152,17 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        state<=DRAW;
      end
      if(busy && state==POLYTEST) begin
-       if(y>=ly && y<hy) crossings[intersection[7:3]]<=crossings[intersection[7:3]] ^ (8'd1 << intersection[2:0]);
-       if(ei+5'd1==vertices) begin x<=0;parity<=0;state<=SCAN;end
+       if(y>=ly && y<hy) begin div_rem<=numerator;quotient<=0;state<=DIVIDE;end
+       else if(ei+5'd1==vertices) begin x<=0;parity<=0;state<=SCAN;end
        else ei<=ei+5'd1;
+     end
+     if(busy && state==DIVIDE) begin
+       if(div_rem>={8'b0,span}) begin div_rem<=div_rem-{8'b0,span};quotient<=quotient+8'd1;end
+       else begin
+         crossings[intersection[7:3]]<=crossings[intersection[7:3]] ^ (8'd1 << intersection[2:0]);
+         if(ei+5'd1==vertices) begin x<=0;parity<=0;state<=SCAN;end
+         else begin ei<=ei+5'd1;state<=POLYTEST;end
+       end
      end
      if(busy && state==SCAN && (!draw_pixel || grant)) begin
        parity<=parity^crossings[x[7:3]][x[2:0]];
