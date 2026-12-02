@@ -302,3 +302,5 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: 8bit Studio rejected 256-bit crossing mask (cannot load 32 bytes, >64 bits unsupported). Replaced with 32 independently addressed 8-bit words, byte-local toggle and per-row clear. Browser retest pending.
 
 2026-12-02: User confirms DEMO 59/59 on browser after crossing-mask compatibility fix 45aa7de. GA/GB accepted. Optimized polygon visual demo and comprehensive concave polygon coverage not separately confirmed. Next: framebuffer clear, vblank page flip, XOR drawing.
+
+2026-12-02: GDCLIST visual failed after 59/59. Demo used BC00 FAT workspace; move scratch to A000 (destructive, standalone demo), explicitly disable GDC IRQ and report DMA/GDC error; add BASIC pixel readback test LIST.BAS. Root cause not yet established. Browser retest required.
