@@ -320,3 +320,16 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: Filled polygons now use half-open scanline coverage (ceil intersections, left inclusive/right exclusive, top inclusive/bottom exclusive), no separate outline. Incremental per-edge X/remainder replaces per-row multiplication/division; shallow edges advance via bounded subtraction. Outline-only retains Bresenham. Browser acceptance and expanded regression pending. Frame management and math accelerator remain planned.
 
 2026-12-02: Extend automated GDC list regression with exhaustive pixel assertions for triangle diagonal, two adjacent triangles partitioning a square, and a concave L clipped at bottom of display. CI/browser results pending.
+
+## Deferred: raster display-list processor (Copper-style)
+
+Approved for future development, not the immediate implementation queue. Keep independent of the GDC drawing command engine. Complete current rasterizer regression and frame-management/math work first.
+
+- Palette-indexed border color (candidate $BFFE; final allocation pending), preserving 256x240 drawable area and true sync/blanking intervals. Verify browser capture and FPGA timing.
+- REU-resident raster lists with bounded prefetch: WAIT Y, WAITXY X,Y, MOVE permitted register/value, PALETTE index/R/G/B, IRQ and END. Define deterministic timing and late-command behavior.
+- Permit border, video mode, bitmap/tile/glyph/color-map bases, scrolling, palette, sprite enable/attributes and background enable changes. Whitelist registers; exclude arbitrary CPU I/O writes.
+- Double-buffered list pointers committed at vblank; automatic per-frame restart and single-frame mode; bounded command budget, completion/error/missed-deadline status, IRQ integration.
+- Define arbitration against REU DMA/GDC and FPGA scanline preparation deadlines; retain legacy split-screen compatibility. Consider atomic multi-byte register updates and sprite multiplexing timing.
+- Document register map, binary format, KERNAL/BASIC interfaces, and add RTL and browser regressions for mixed modes, raster bars, palette changes, contention, malformed lists and frame restart.
+
+Status: deferred design only; no hardware or firmware implementation authorized at this stage.
