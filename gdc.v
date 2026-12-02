@@ -12,9 +12,12 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg [3:0] field;
  reg list_mode;
  reg [7:0] args[0:7];
- localparam DRAW=3'd0,FETCH=3'd1,SETUP=3'd2,POLYFETCH=3'd3,POLYTEST=3'd4,POLYEDGE=3'd5;
+ localparam DRAW=3'd0,FETCH=3'd1,SETUP=3'd2,POLYFETCH=3'd3,POLYTEST=3'd4,POLYEDGE=3'd5,SCAN=3'd6;
  reg [7:0] vx[0:15],vy[0:15];
  reg [4:0] vertices,vi,ei;
+ reg [255:0] crossings;
+ reg [7:0] scan_min,scan_max;
+ reg [7:0] probe;
  reg parity;
  wire [3:0] e0=ei[3:0];
  wire [3:0] e1=(ei+5'd1==vertices)?4'd0:ei[3:0]+4'd1;
@@ -25,11 +28,13 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  wire [7:0] span=hy-ly;
  wire [7:0] rise=y-ly;
  wire [7:0] distance=hx>=lx?hx-lx:lx-hx;
- wire [15:0] cross_a={8'b0,rise}*{8'b0,distance};
- wire [15:0] cross_b={8'b0,(x>=lx?x-lx:lx-x)}*{8'b0,span};
- wire crossing=y>=ly && y<hy && (hx>=lx ? (x<lx || cross_a>cross_b) : (x<lx && cross_a<cross_b));
- wire on_edge=(y>=ly && y<=hy && (span==0 ? (x>=(lx<hx?lx:hx) && x<=(lx<hx?hx:lx)) : (cross_a==cross_b && (hx>=lx?x>=lx:x<=lx))));
- reg boundary;
+ wire [15:0] numerator={8'b0,rise}*{8'b0,distance};
+ wire [7:0] quotient=span==0?8'd0:numerator/{8'b0,span};
+ wire [15:0] remainder=span==0?16'd0:numerator%{8'b0,span};
+ wire [7:0] intersection=hx>=lx?lx+quotient:lx-quotient-(remainder!=0?8'd1:8'd0);
+ wire [7:0] edge_dx=vx[e0]>=vx[e1]?vx[e0]-vx[e1]:vx[e1]-vx[e0];
+ wire [7:0] edge_dy=vy[e0]>=vy[e1]?vy[e0]-vy[e1]:vy[e1]-vy[e0];
+ wire [7:0] edge_major=edge_dx>=edge_dy?edge_dx:edge_dy;
  assign list_request=busy && (state==FETCH || state==POLYFETCH);
  assign list_addr=pc;
  wire [7:0] cmd_x1=list_mode?args[0]:cfg[0];
@@ -54,8 +59,8 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  wire visible = y<8'd240;
  wire [18:0] last_addr = {1'b0,cmd_base}+19'd61439;
  wire edge_pixel=x==left_x || x==right_x || y==top_y || y==bottom_y;
- wire draw_pixel=visible && (op==3'd4 || op==3'd5 ? (boundary || (op==3'd5 && parity)) : (op!=3'd1 || edge_pixel));
- assign request=busy && state==DRAW && draw_pixel;
+ wire draw_pixel=visible && (state==SCAN ? (parity ^ crossings[x]) : (op!=3'd1 || edge_pixel));
+ assign request=busy && (state==DRAW || state==SCAN) && draw_pixel;
  assign addr=base+{2'b0,y,x};
  assign data=color;
  integer i;
@@ -121,7 +126,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          ax<={2'b0,cfg_major[7:1]};ay<={2'b0,cfg_major[7:1]};
          if(op==3'd4 || op==3'd5) begin
            if(!list_mode || args[0]<8'd3 || args[0]>8'd16) begin busy<=0;error<=1;event_irq<=active_irq;end
-           else begin vertices<=args[0][4:0];vi<=0;field<=0;state<=POLYFETCH;end
+           else begin vertices<=args[0][4:0];vi<=0;field<=0;scan_min<=8'd255;scan_max<=0;state<=POLYFETCH;end
          end else state<=DRAW;
        end
      end
@@ -132,23 +137,44 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          if(field==0) begin vx[vi[3:0]]<=list_data;field<=1;end
          else begin
            vy[vi[3:0]]<=list_data;field<=0;
+           if(list_data<scan_min) scan_min<=list_data;
+           if(list_data>scan_max) scan_max<=list_data;
            if(vi+5'd1==vertices) begin
-             x<=0;y<=0;ei<=0;parity<=0;boundary<=0;state<=POLYTEST;
+             ei<=0;state<=POLYEDGE;
            end else vi<=vi+5'd1;
          end
        end
      end
+     if(busy && state==POLYEDGE) begin
+       x<=vx[e0];y<=vy[e0];tx<=vx[e1];ty<=vy[e1];
+       dx<=edge_dx;dy<=edge_dy;major<=edge_major;
+       ax<={2'b0,edge_major[7:1]};ay<={2'b0,edge_major[7:1]};
+       state<=DRAW;
+     end
      if(busy && state==POLYTEST) begin
-       parity<=parity^crossing;boundary<=boundary|on_edge;
-       if(ei+5'd1==vertices) state<=DRAW;
+       if(y>=ly && y<hy) crossings[intersection]<=~crossings[intersection];
+       if(ei+5'd1==vertices) begin x<=0;parity<=0;state<=SCAN;end
        else ei<=ei+5'd1;
+     end
+     if(busy && state==SCAN && (!draw_pixel || grant)) begin
+       parity<=parity^crossings[x];
+       if(x==8'd255) begin
+         if(y==scan_max || y==8'd239) state<=FETCH;
+         else begin y<=y+1'b1;ei<=0;crossings<=0;state<=POLYTEST;end
+       end else x<=x+1'b1;
      end
      if(busy && state==DRAW && (!draw_pixel || grant)) begin
        if(op==3'd4 || op==3'd5) begin
-         if(x==8'd255 && y==8'd239) state<=FETCH;
-         else begin
-           if(x==8'd255) begin x<=0;y<=y+1'b1;end else x<=x+1'b1;
-           ei<=0;parity<=0;boundary<=0;state<=POLYTEST;
+         if(x==tx && y==ty) begin
+           if(ei+5'd1==vertices) begin
+             if(op==3'd4 || scan_min>=8'd240) state<=FETCH;
+             else begin y<=scan_min;ei<=0;crossings<=0;state<=POLYTEST;end
+           end else begin ei<=ei+5'd1;state<=POLYEDGE;end
+         end else begin
+           if(step_x) x<=x<tx ? x+1'b1 : x-1'b1;
+           if(step_y) y<=y<ty ? y+1'b1 : y-1'b1;
+           ax<=step_x ? sum_x-threshold : sum_x;
+           ay<=step_y ? sum_y-threshold : sum_y;
          end
        end else if((op==0 && x==tx && y==ty) || (op!=0 && x==right_x && y==bottom_y)) begin
          if(list_mode) state<=FETCH;

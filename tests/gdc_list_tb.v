@@ -25,5 +25,5 @@ if(pixels[16'h0302]!=77 || pixels[16'h0504]!=77 || pixels[16'h0403]!=77 || pixel
 if(pixels[16'h0c0c]!=99 || pixels[16'h1414]!=0 || pixels[16'h0a0a]!=99) $fatal(1,"polygon");
 $display("PASS GDC list rectangle and polygon");$finish;
 end
-initial begin #10000000;$fatal(1,"timeout");end
+initial begin #500000;$fatal(1,"timeout");end
 endmodule
