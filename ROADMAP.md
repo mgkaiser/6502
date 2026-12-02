@@ -174,3 +174,5 @@ ROM RTL now implements fifteen 8 KiB banks and one fixed 8 KiB bank; ROM banking
 Migration build candidate: linker separates BASIC extensions into fixed ROM at F100; showcase copied from banks 3–5 into RAM at 4000 (DEMO destroys BASIC session). Branch CI enabled; validation and generated image publication pending.
 
 Fixed CI Python syntax failure in showcase relocation (run 46905480165); subsequent assembly validation pending.
+
+Removed duplicate stale build-script tail causing unmatched parenthesis in CI 46906172785. RTL CI now builds fresh firmware rather than comparing against the obsolete demo layout. Successful migration builds publish only to architecture/reu, including ROM_MAP.md. Validation pending.

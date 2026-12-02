@@ -12,29 +12,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install simulators
-        run: sudo apt-get update && sudo apt-get install -y iverilog verilator
-      - name: Verify ROM assembly
+        run: sudo apt-get update && sudo apt-get install -y iverilog verilator cc65
+      - name: Build and verify migrated firmware
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from build_rom import assemble
-          import re
-          for source in Path('.').rglob('*.asm'):
-              image = assemble(source.read_text())
-              assert len(image) == 32768, source
-          image = assemble(Path('program.asm').read_text())
-          published = bytes.fromhex(Path('rom.hex').read_text())
-          assert len(published) == 32768
-          if published[0x7ffc:0x7ffe] == image[0x7ffc:0x7ffe]:
-              assert published == image
-          else:
-              assert published[:0x4000] == image[:0x4000], 'Demo bank changed'
-              assert published[0x7ffc:0x7ffe] == bytes([0, 0xe0]), 'Unexpected BASIC reset vector'
-          rtl = bytearray([0xea]*32768)
-          for addr, val in re.findall(r"rom\[15'h([0-9a-fA-F]+)\] = 8'h([0-9a-fA-F]+);", Path('rom_init.vh').read_text()):
-              rtl[int(addr,16)] = int(val,16)
-          assert rtl == published, 'ROM initialization mismatch'
-          PY
+          git clone --depth 1 https://github.com/mist64/msbasic.git /tmp/msbasic
+          python3 build_basic.py /tmp/msbasic
+          python3 build_sd_tests.py basic_build/sd_tests_init.vh
+          cp basic_build/rom_init.vh basic_build/rom_banks_init.vh basic_build/sd_tests_init.vh .
       - name: ROM bank regression
         run: |
           iverilog -g2012 -I. -s rom_bank_tb -o /tmp/rom_bank_tb tests/rom_bank_tb.v
