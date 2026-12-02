@@ -172,7 +172,16 @@ def jump(addr):
     return bytes([0x4c,addr&255,addr>>8])
 source=(ROOT/"program.asm").read_text()
 # Assemble showcase in RAM, preserving symbolic references.
-source=re.sub(r'(?im)^\s*\.org\s+\$fff8[\s\S]*
+source=re.split(r'(?im)^\s*\.org\s+\$fff8', source)[0]
+source=re.sub(r'(?im)(\.org\s+\$)([0-9a-f]+)',lambda m:m[1]+format(int(m[2],16)-0x4000,'04x'),source)
+showcase=assemble(source,base=0x4000)
+image=bytearray([0xea]*32768)
+image[0x1800:0x2000]=showcase[0x3800:0x4000]
+ext=(out/"extensions.bin").read_bytes()
+assert len(ext)<=0xed0
+image[0x7100:0x7100+len(ext)]=ext
+image[0x7ff9]=0x40
+image[0x7ffe:0x8000]=bytes([0xf9,0xff])
 image[0x6000:0x7000]=(out/"console.bin").read_bytes()
 for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"demo"),(0xffdc,"bankcall"),(0xffdf,"banktest"),(0xffe2,"catalog"),(0xffe5,"file_save_fixed"),(0xffe8,"file_load_fixed"),(0xffeb,"rdkey"),(0xffee,"cout"),(0xfff1,"stopcheck"),(0xfff4,"disk_fixed")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
