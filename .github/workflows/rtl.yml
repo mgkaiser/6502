@@ -56,3 +56,8 @@ jobs:
         run: |
           iverilog -g2012 -I. -s gdc_tb -o /tmp/gdc_tb tests/gdc_tb.v
           vvp /tmp/gdc_tb
+
+      - name: GDC list regression
+        run: |
+          iverilog -g2012 -I. -s gdc_list_tb -o /tmp/gdc_list tests/gdc_list_tb.v
+          vvp /tmp/gdc_list
