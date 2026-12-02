@@ -257,3 +257,5 @@ User confirmed GRAPHICS/DMASHOW.bas works in browser. Visual VRAM DMA acceptance
 BASIC DMA candidate: REUSAVE ram,reu,length; REULOAD reu,ram,length; REUVSAVE vram,reu,length; REUVLOAD reu,vram,length; REUFILL reu,length,value; REUWAIT; REUBUSY(), REUSTATUS(), REUSIZE(). Length 1–65536, hardware validates end addresses, busy start/error produces illegal quantity. VRAM/fill asynchronous, RAM stalls. Tokens DC–E4 appended. DMASHOW now uses native commands. CI and browser validation pending; standalone KERNAL API not yet implemented.
 
 BASIC 146 / RTL 211 failed assembling new REU extensions: unsupported BRA and LDY/STY absolute,X addressing (STY absolute,X invalid). Replaced with JMP and accumulator/stack swap; rebuild pending.
+
+BASIC 147 / RTL 212: evaluator branch range failures. Use inverted local branches plus JMP for FRM_VARIABLE and MIN; relocate KEYWORDS segment into fixed ROM and verify token ABI from fixed image. Rebuild pending.

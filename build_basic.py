@@ -155,6 +155,9 @@ LEB69:
         inc     INDEX+1
 LEB69:""")
 s = replace_once(s, "L2D7B:\n", "L2D7B:\n        cmp #TOKEN_MGK_GET\n        bne :+\n        jmp MGK_GET\n:\n        cmp #TOKEN_MGK_SPRBUSY\n        bne :+\n        jmp MGK_SPRBUSY\n:\n        cmp #TOKEN_MGK_REUBUSY\n        bne :+\n        jmp MGK_REUBUSY\n:\n        cmp #TOKEN_MGK_REUSTATUS\n        bne :+\n        jmp MGK_REUSTATUS\n:\n        cmp #TOKEN_MGK_REUSIZE\n        bne :+\n        jmp MGK_REUSIZE\n:\n        cmp #TOKEN_MGK_BPEEK\n        bne :+\n        jmp MGK_BPEEK\n:\n")
+# Extension dispatch increases the distance to these evaluator targets.
+s = replace_once(s, "        bcs     FRM_VARIABLE\n", "        bcc :+\n        jmp FRM_VARIABLE\n:\n")
+s = replace_once(s, "        beq     MIN\n", "        bne :+\n        jmp MIN\n:\n")
 p.write_text(s)
 # OSI's legacy substring trampoline increments only the low byte of
 # the saved JSR return address. Firmware layout can put that address
@@ -178,6 +181,7 @@ p.write_text(p.read_text()+"\n.include \"mgk_extensions.s\"\n.export COLD_START\
 p = up / "osi.cfg"
 cfg = p.read_text().replace("start = $A000, size = $3F00","start = $C003, size = $1FFD")
 cfg = cfg.replace("MEMORY {", 'MEMORY {\n EXTROM: start=$F100, size=$0ED0, fill=no, file="basic_build/extensions.bin";')
+cfg = re.sub(r"(KEYWORDS:\s*load\s*=\s*)BASROM", r"\g<1>EXTROM", cfg)
 cfg = cfg.replace("SEGMENTS {", 'SEGMENTS {\n MGKEXT: load=EXTROM, type=ro;')
 cfg = cfg.replace('file="basic_build/extensions.bin"', 'file="'+str(out/"extensions.bin")+'"')
 (out/"basic.cfg").write_text(cfg)
@@ -222,10 +226,10 @@ boot=symbol(out/"console.lbl","boot")
 image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")
 # Verify actual assembled keyword bytes, not just source order.
 raw = (out/"basic.bin").read_bytes()
-offset = symbol(out/"basic.lbl","TOKEN_NAME_TABLE") - 0xC003
+offset = symbol(out/"basic.lbl","TOKEN_NAME_TABLE") - 0xF100
 actual = []
 word = ""
-for b in raw[offset:]:
+for b in ext[offset:]:
     if b == 0:
         break
     word += chr(b & 127)
