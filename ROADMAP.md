@@ -230,3 +230,6 @@ User confirmed all browser tests including RESTORE, direct registers, DEMO and B
 DEMO pagination: pause every 26 output lines, prompt for key, clear screen and continue; final summary remains visible. User reported scrolling made diagnostics unreadable. Browser validation pending.
 
 Fixed repeating DEMO header: 260-byte header exceeded 8-bit index; now uses 16-bit pointer. Count each individual report once (24 current tests), exclude summary, show decimal executed/passed/failed and T result, halt. CI/browser verification pending.
+
+## Phase 1 browser baseline accepted
+Build 1.134: user confirmed DEMO 24/24 passed, BASIC firmware CI 134 and RTL regression 197 successful. Earlier browser BASIC, RESTORE and direct register tests passed. Phase 1 browser milestone accepted; physical FPGA feature parity and hardware validation remain outstanding. Next: REU/DMA. Tested source bcbcd676608167b76a6258743ca8c9ea307c1986.
