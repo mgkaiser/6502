@@ -254,6 +254,7 @@ advance_report:
  jsr reu_test
  jsr video_dma_test
  jsr kernal_dma_test
+ jsr kd_extended_test
  ; Summary is not itself a test. Reserve space before printing.
  lda diag_lines
  cmp #20
@@ -1534,7 +1535,7 @@ timeout: .byte 0
 actual: .byte 0
 expected: .byte 0
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RM REU DMA AND IRQ",13,"DA-DJ VRAM DMA",13,"KA-KF KERNAL DMA",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RM REU DMA AND IRQ",13,"DA-DJ VRAM DMA",13,"KA-KJ KERNAL DMA",13,0
 
 kernal_dma_test:
  sei
@@ -1652,3 +1653,145 @@ kd_report:
  pla
  jmp report
 kd_desc: .byte 0,$a4,0,0,4,0,16,0,$96,0
+
+kd_extended_test:
+ sei
+ lda #$f8
+ sta $bff0
+ lda #$ff
+ sta $bff1
+ lda #1
+ sta $bff2
+ sta $bff4
+ ldx #0
+@seed:
+ txa
+ eor #$69
+ sta $bff3
+ inx
+ cpx #16
+ bne @seed
+ lda #3
+ ldx #<kd_vsrc
+ ldy #>kd_vsrc
+ jsr $f012
+ bcs @g_bad
+ jsr $f018
+ bcs @g_bad
+ cmp #2
+ bne @g_bad
+ ldx #0
+ bra @g_out
+@g_bad:
+ ldx #1
+@g_out:
+ lda #'G'
+ jsr kd_report
+ lda #4
+ ldx #<kd_vdst
+ ldy #>kd_vdst
+ jsr $f012
+ bcs @h_bad
+ jsr $f018
+ bcs @h_bad
+ cmp #2
+ bne @h_bad
+ jsr kd_vptr
+ ldx #0
+@verify:
+ txa
+ eor #$69
+ cmp $bff3
+ bne @h_bad
+ inx
+ cpx #16
+ bne @verify
+ ldx #0
+ bra @h_out
+@h_bad:
+ ldx #1
+@h_out:
+ lda #'H'
+ jsr kd_report
+ lda #2
+ ldx #<kd_long
+ ldy #>kd_long
+ jsr $f012
+ bcs @i_bad
+ and #1
+ beq @i_bad
+ lda #2
+ ldx #<kd_reject
+ ldy #>kd_reject
+ jsr $f012
+ bcc @i_bad
+ cmp #1
+ bne @i_bad
+ lda $bfc4
+ ora $bfc5
+ bne @i_bad
+ lda $bfc6
+ cmp #2
+ bne @i_bad
+ lda $bfcb
+ cmp #$a7
+ bne @i_bad
+ ldx #0
+ bra @i_wait
+@i_bad:
+ ldx #1
+@i_wait:
+ phx
+ jsr $f018
+ plx
+ bcs @i_error
+ cmp #2
+ beq @i_out
+@i_error:
+ ldx #1
+@i_out:
+ lda #'I'
+ jsr kd_report
+ lda #4
+ ldx #<kd_endpoint
+ ldy #>kd_endpoint
+ jsr $f012
+ bcs @j_bad
+ jsr $f018
+ bcs @j_bad
+ cmp #2
+ bne @j_bad
+ jsr kd_vptr
+ ldx #16
+@tail:
+ lda $bff3
+ cmp #$a7
+ bne @j_bad
+ dex
+ bne @tail
+ ldx #0
+ bra @j_out
+@j_bad:
+ ldx #1
+@j_out:
+ lda #'J'
+ jsr kd_report
+ stz $bfca
+ stz $bfc9
+ lda #6
+ sta $bfc0
+ rts
+kd_vptr:
+ stz $bff0
+ lda #$30
+ sta $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
+ rts
+kd_vsrc: .byte $f8,$ff,1,$f8,$ff,0,16,0,0,0
+kd_vdst: .byte 0,$30,3,$f8,$ff,0,16,0,0,0
+kd_long: .byte 0,0,0,0,0,2,0,0,$a7,0
+kd_reject: .byte 0,0,0,0,4,0,16,0,$19,0
+kd_endpoint: .byte 0,$30,3,$f0,$ff,2,16,0,0,0
