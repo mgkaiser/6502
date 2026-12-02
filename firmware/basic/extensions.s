@@ -759,8 +759,10 @@ reu_statement:
  ldx #2
 @swap:
  lda ra,x
- ldy rb,x
- sty ra,x
+ pha
+ lda rb,x
+ sta ra,x
+ pla
  sta rb,x
  dex
  bpl @swap
@@ -772,7 +774,7 @@ reu_statement:
  beq :+
  jmp reu_bad
 :
- bra @host
+ jmp @host
 @video:
  lda ra+2
  cmp #4
@@ -839,7 +841,7 @@ reu_length:
  lda FAC_LAST
  ora FAC_LAST-1
  bne @bad
- bra @write
+ jmp @write
 @short:
  lda FAC_LAST
  ora FAC_LAST-1
