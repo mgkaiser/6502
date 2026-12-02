@@ -6,7 +6,7 @@ module mgk_reu #(parameter A=18)(
  input clk,reset,cs,we,input [3:0] addr,input [7:0] din,
  output reg [7:0] dout,output busy,output reg event_irq,
  input grant,output [15:0] ram_addr,output [7:0] ram_din,
- input [7:0] ram_dout,output ram_we);
+ input [7:0] ram_dout,output ram_we,output ram_request);
  reg [7:0] mem [0:(1<<A)-1];
  reg [15:0] host_cfg,host;
  reg [23:0] reu_cfg,offset;
@@ -21,6 +21,7 @@ module mgk_reu #(parameter A=18)(
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
  assign busy=state!=IDLE;
+ assign ram_request=busy && operation!=2;
  assign ram_addr=host;
  reg [7:0] reu_read;
  assign ram_din=reu_read;
@@ -62,7 +63,7 @@ module mgk_reu #(parameter A=18)(
     10:irq_enable<=din[0];11:fill_cfg<=din;
     default:;
    endcase
-   if(grant) case(state)
+   if(grant || operation==2) case(state)
     READ:begin
      if(operation==1)reu_read<=mem[offset[A-1:0]];
      state<=WRITE;

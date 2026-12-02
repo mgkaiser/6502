@@ -1128,6 +1128,27 @@ reu_test:
 @l_report:
  lda #'L'
  jsr reu_report
+ ; RM: long fill must still be busy when CPU executes next instruction.
+ stz $bfca
+ jsr reu_setup
+ stz $bfc7
+ lda #1
+ sta $bfc8
+ lda #$82
+ sta $bfc1
+ lda $bfc0
+ and #1
+ beq @m_fail
+ jsr reu_wait
+ cmp #2
+ bne @m_fail
+ ldx #0
+ bra @m_report
+@m_fail:
+ ldx #1
+@m_report:
+ lda #'M'
+ jsr reu_report
  stz $bfca
  lda #8
  sta $bf88
@@ -1177,4 +1198,4 @@ timeout: .byte 0
 actual: .byte 0
 expected: .byte 0
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RL REU DMA AND IRQ",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RM REU DMA AND IRQ",13,0

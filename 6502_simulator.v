@@ -31,17 +31,17 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire legacy_io = addr_bus[15:4] == 12'hBFF;
   wire ram_select = addr_bus < 16'hBF00;
   wire rom_select = addr_bus >= 16'hC000;
-  wire ready, dma_grant, dma_busy, dma_event, dma_we;
+  wire ready, dma_grant, dma_busy, dma_event, dma_we, dma_request;
   wire [15:0] dma_addr;
   wire [7:0] dma_data, reu_data;
   wire reu_select = addr_bus[15:4]==12'hBFC;
   wire cpu_access = ready && !reset;
   wire [15:0] ram_addr = dma_grant ? dma_addr : addr_bus;
-  mgk_bus_arbiter arb(.clk(clk),.reset(reset),.request(dma_busy),.grant(dma_grant),.ready(ready));
+  mgk_bus_arbiter arb(.clk(clk),.reset(reset),.request(dma_request),.grant(dma_grant),.ready(ready));
   mgk_reu reu(.clk(clk),.reset(reset),.cs(reu_select && cpu_access),.we(write_enable),
     .addr(addr_bus[3:0]),.din(data_bus_out),.dout(reu_data),.busy(dma_busy),
     .event_irq(dma_event),.grant(dma_grant),.ram_addr(dma_addr),.ram_din(dma_data),
-    .ram_dout(ram_data),.ram_we(dma_we));
+    .ram_dout(ram_data),.ram_we(dma_we),.ram_request(dma_request));
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
