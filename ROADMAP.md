@@ -310,3 +310,5 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: LIST.BAS reaches GDC START after successful REU readback, then stalls. Replace asynchronous REU list memory read with registered request/valid byte handshake (one byte per two clocks), avoiding continuously evaluated large memory lookup. This is a suspected simulator compatibility fix, not confirmed root cause. Retest LIST.BAS and DEMO.
 
 2026-12-02: Build 1.170 still stalls at GDC START. Add ISO.BAS with END-only, line-only and rectangle-only REU lists, explicit before/after start markers. No hardware changes in this diagnostic commit. Root cause unresolved.
+
+2026-12-02: User confirms ISO.BAS END, LINE, RECT list tests pass. Extend ISO.BAS with separate small polygon outline and filled polygon tests to isolate polygon fetch/edge vs scanline stage. No hardware changes; root cause pending.
