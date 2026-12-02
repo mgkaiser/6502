@@ -7,6 +7,7 @@ start:
  sei
  cld
  stz failures
+ stz diag_lines
  lda $bbc0
  sta saved_handler
  lda $bbc1
@@ -17,7 +18,7 @@ start:
 header_loop:
  lda header,x
  beq ram_start
- jsr $ffee
+ jsr diag_out
  inx
  bra header_loop
 ram_start:
@@ -69,15 +70,15 @@ ram_fail:
  tya
  jsr hexbyte
  lda #32
- jsr $ffee
+ jsr diag_out
  pla
  jsr hexbyte
  lda #32
- jsr $ffee
+ jsr diag_out
  lda (ptr),y
  jsr hexbyte
  lda #13
- jsr $ffee
+ jsr diag_out
  ldx #1
  bra ram_report
 next_page:
@@ -150,7 +151,7 @@ vfail:
  tya
  jsr hexbyte
  lda #32
- jsr $ffee
+ jsr diag_out
  pla
  jsr hexbyte
  ; Do not read the advanced pointer: rewind to failing address.
@@ -159,11 +160,11 @@ vfail:
  sta $bff1
  sty $bff2
  lda #32
- jsr $ffee
+ jsr diag_out
  lda $bff3
  jsr hexbyte
  lda #13
- jsr $ffee
+ jsr diag_out
  ldx #1
 vreport:
  lda #'V'
@@ -257,9 +258,9 @@ halt:
  jmp halt
 ; A=test identifier, X=0 pass, nonzero fail.
 report:
- jsr $ffee
+ jsr diag_out
  lda #':'
- jsr $ffee
+ jsr diag_out
  cpx #0
  beq pass
  inc failures
@@ -268,9 +269,46 @@ report:
 pass:
  lda #'P'
 print_result:
- jsr $ffee
+ jsr diag_out
  lda #13
- jmp $ffee
+ jmp diag_out
+ ; Paginate at 26 lines, leaving room for prompt and failure details.
+ ; Preserve registers and flags just like K_COUT.
+diag_out:
+ php
+ pha
+ phx
+ phy
+ jsr $ffee
+ cmp #13
+ bne @done
+ inc diag_lines
+ lda diag_lines
+ cmp #26
+ bcc @done
+ ldx #0
+@prompt:
+ lda page_prompt,x
+ beq @key
+ jsr $ffee
+ inx
+ bra @prompt
+@key:
+ ; Poll FIFO directly, avoiding cursor rendering or scroll.
+ lda $bff9
+ and #1
+ beq @key
+ lda $bff8
+ jsr $ffd0
+ stz diag_lines
+@done:
+ ply
+ plx
+ pla
+ plp
+ rts
+diag_lines: .byte 0
+page_prompt: .byte "PRESS ANY KEY TO CONTINUE",0
 hexbyte:
  pha
  lsr
@@ -287,7 +325,7 @@ nibble:
 digit:
  clc
  adc #$30
- jmp $ffee
+ jmp diag_out
 irq_sprite_test:
  sei
  stz $bf8d
@@ -436,11 +474,11 @@ check_byte:
  lda expected
  jsr hexbyte
  lda #32
- jsr $ffee
+ jsr diag_out
  lda actual
  jsr hexbyte
  lda #13
- jsr $ffee
+ jsr diag_out
  ldx #1
  rts
 @ok:

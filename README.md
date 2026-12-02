@@ -140,3 +140,5 @@ Development versioning: 1.<CI run number> (optional .<attempt> for reruns); loca
 Phase 1 IRQ API and timers: see firmware/INTERRUPTS.md. RESTORE uses raw browser key $1C or externally debounced FPGA restore_n; deferred BASIC STOP, not a hard reset.
 
 DEMO IRQ API regression: J install, E enable/deliver, D disable/masked pending, N invalid source, Z source 31 boundary.
+
+DEMO output is paginated; press any key at the continuation prompt.
