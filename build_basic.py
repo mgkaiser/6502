@@ -53,9 +53,10 @@ s = replace_once(s, "L4106:\n", "L4106:\n        lda     #32\n        sta     Z1
 # Unique CI build number, including reruns; local builds use UTC timestamp.
 build_id = os.environ.get("GITHUB_RUN_NUMBER")
 if build_id:
-    build_id += "." + os.environ.get("GITHUB_RUN_ATTEMPT", "1")
+    attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
+    build_id = "1." + build_id + ("." + attempt if attempt != "1" else "")
 else:
-    build_id = datetime.now(timezone.utc).strftime("%y%m%d%H%M%S")
+    build_id = "1." + datetime.now(timezone.utc).strftime("%y%m%d%H%M%S")
 banner = "MGK BASIC BUILD " + build_id
 assert len(banner) <= 32 and re.fullmatch(r"[0-9.]+", build_id)
 print(banner, flush=True)
