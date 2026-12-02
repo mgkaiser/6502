@@ -7,3 +7,5 @@ DEMO R tests $0300-$3FFF and $A000-$BEFF with complementary address-derived patt
 Master BASIC suite: LOAD "TESTS/ALL.BAS" then RUN (or CHDIR "TESTS" and LOAD "ALL.BAS"). Runs numeric/string/VRAM/bank checks in one program using GOSUB, because LOAD replaces the active BASIC program. Prints stable case IDs, expected/actual on mismatch, and totals. Disk and interactive tests remain separate; interpreter errors stop execution at the reported line. DEMO RAM and VRAM failures print address (VRAM region for V), expected and actual in hex; other diagnostic failures still require finer instrumentation.
 
 POW and SQR use tolerance 1E-6 + 1E-5 * ABS(expected); integer arithmetic and string assertions remain exact. Runtime confirmed LEFT$ repair and 16/17 assertions before tolerance adjustment.
+
+IRQ/sprite DEMO cases Q (four delivered IRQs), X/Y (position), M (remaining movement), F (animation frame), U/W (VRAM position), G (VRAM glyph low byte). Bounded wait; mismatch prints expected and actual hex before case result. Tests exercise actual fixed-ROM sprite service, not BASIC command parsing. Reset after DEMO.

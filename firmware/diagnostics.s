@@ -7,6 +7,11 @@ start:
  sei
  cld
  stz failures
+ lda $bbc0
+ sta saved_handler
+ lda $bbc1
+ sta saved_handler+1
+ stz $bf8d
  jsr $ffd0
  ldx #0
 header_loop:
@@ -236,6 +241,7 @@ advance_report:
  sta $bff4
  lda #'A'
  jsr report
+ jsr irq_sprite_test
  lda failures
  beq all_pass
  ldx #1
@@ -280,5 +286,167 @@ digit:
  clc
  adc #$30
  jmp $ffee
+irq_sprite_test:
+ sei
+ stz $bf8d
+ ldx #3
+@mask:
+ stz $bf84,x
+ lda #$ff
+ sta $bf88,x
+ dex
+ bpl @mask
+ ldx #0
+@clear:
+ stz $bb00,x
+ inx
+ bpl @clear
+ lda #<test_handler
+ sta $bbc0
+ lda #>test_handler
+ sta $bbc1
+ stz ticks
+ ; Four frames: move (10,20) to (18,16), cycle frames 1..3.
+ lda #10
+ sta $bb00
+ lda #20
+ sta $bb01
+ lda #4
+ sta $bb02
+ sta $bb06
+ sta $bb07
+ lda #18
+ sta $bb03
+ lda #16
+ sta $bb04
+ lda #8
+ sta $bb05
+ lda #1
+ sta $bb0a
+ sta $bb0b
+ sta $bb0d
+ sta $bb0e
+ sta $bb0f
+ lda #3
+ sta $bb0c
+ lda #1
+ sta $bf88
+ sta $bf84
+ sta $bf8d
+ cli
+ ; Bounded wait, about millions of CPU cycles.
+ ldx #0
+ ldy #0
+ lda #32
+ sta timeout
+@wait:
+ lda ticks
+ cmp #4
+ beq @done
+ inx
+ bne @wait
+ iny
+ bne @wait
+ dec timeout
+ bne @wait
+@done:
+ sei
+ stz $bf8d
+ stz $bf84
+ lda #1
+ sta $bf88
+ lda saved_handler
+ sta $bbc0
+ lda saved_handler+1
+ sta $bbc1
+ lda #'Q'
+ ldy #4
+ lda ticks
+ jsr check_byte
+ lda #'Q'
+ jsr report
+ ; Check movement, remaining count, animation and actual VRAM.
+ lda $bb00
+ ldy #18
+ jsr check_byte
+ lda #'X'
+ jsr report
+ lda $bb01
+ ldy #16
+ jsr check_byte
+ lda #'Y'
+ jsr report
+ lda $bb02
+ ldy #0
+ jsr check_byte
+ lda #'M'
+ jsr report
+ lda $bb0d
+ ldy #2
+ jsr check_byte
+ lda #'F'
+ jsr report
+ stz $bff0
+ lda #$f9
+ sta $bff1
+ lda #3
+ sta $bff2
+ lda #1
+ sta $bff4
+ lda $bff3
+ ldy #18
+ jsr check_byte
+ lda #'U'
+ jsr report
+ lda #1
+ sta $bff0
+ lda $bff3
+ ldy #16
+ jsr check_byte
+ lda #'W'
+ jsr report
+ lda #2
+ sta $bff0
+ lda $bff3
+ ldy #16
+ jsr check_byte
+ lda #'G'
+ jsr report
+ rts
+; A actual, Y expected. X result; print expected/actual on mismatch.
+check_byte:
+ sta actual
+ sty expected
+ cmp expected
+ beq @ok
+ lda expected
+ jsr hexbyte
+ lda #32
+ jsr $ffee
+ lda actual
+ jsr hexbyte
+ lda #13
+ jsr $ffee
+ ldx #1
+ rts
+@ok:
+ ldx #0
+ rts
+test_handler:
+ jsr call_sprite
+ inc ticks
+ lda ticks
+ cmp #4
+ bne @return
+ stz $bf84
+@return:
+ rts
+call_sprite:
+ jmp (saved_handler)
+saved_handler: .word 0
+ticks: .byte 0
+timeout: .byte 0
+actual: .byte 0
+expected: .byte 0
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"NEW FAIL: EXP GOT (HEX)",13,0

@@ -611,6 +611,7 @@ sp_xy:
  rts
 MGK_SPRITE:
  jsr sp_xy
+ sei
  ldx sp_slot
  lda #0
  sta sp+2,x
@@ -629,6 +630,7 @@ MGK_SPRMOVE:
  jmp IQERR
 :
  stx sp_t
+ sei
  ldx sp_slot
  lda #0
  sta sp+2,x
@@ -663,9 +665,12 @@ MGK_SPRMOVE:
  jmp $f006
 MGK_SPRSTOP:
  jsr sp_parse
+ php
+ sei
  lda #0
  sta sp+2,x
  sta sp+10,x
+ plp
  rts
 MGK_SPRANIM:
  jsr sp_xy
@@ -681,6 +686,7 @@ MGK_SPRANIM:
  jmp IQERR
 :
  stx sp_t
+ sei
  ldx sp_slot
  lda #0
  sta sp+10,x
