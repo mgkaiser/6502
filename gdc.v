@@ -17,7 +17,10 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg [4:0] vertices,vi,ei;
  reg [7:0] crossings[0:31];
  reg [7:0] scan_min,scan_max;
- reg [7:0] probe;
+ reg [7:0] edge_x[0:15];
+ reg [8:0] edge_rem[0:15];
+ reg [8:0] accum;
+ reg [7:0] next_x;
  reg parity;
  wire [3:0] e0=ei[3:0];
  wire [3:0] e1=(ei+5'd1==vertices)?4'd0:ei[3:0]+4'd1;
@@ -26,12 +29,8 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  wire [7:0] hx=vy[e0]<=vy[e1]?vx[e1]:vx[e0];
  wire [7:0] hy=vy[e0]<=vy[e1]?vy[e1]:vy[e0];
  wire [7:0] span=hy-ly;
- wire [7:0] rise=y-ly;
  wire [7:0] distance=hx>=lx?hx-lx:lx-hx;
- wire [15:0] numerator={8'b0,rise}*{8'b0,distance};
- reg [15:0] div_rem;
- reg [7:0] quotient;
- wire [7:0] intersection=hx>=lx?lx+quotient:lx-quotient-(div_rem!=0?8'd1:8'd0);
+ wire [7:0] intersection=edge_x[e0]+((hx>=lx && edge_rem[e0]!=0)?8'd1:8'd0);
  wire [7:0] edge_dx=vx[e0]>=vx[e1]?vx[e0]-vx[e1]:vx[e1]-vx[e0];
  wire [7:0] edge_dy=vy[e0]>=vy[e1]?vy[e0]-vy[e1]:vy[e1]-vy[e0];
  wire [7:0] edge_major=edge_dx>=edge_dy?edge_dx:edge_dy;
@@ -146,20 +145,31 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        end
      end
      if(busy && state==POLYEDGE) begin
+       if(op==3'd5) begin
+         edge_x[e0]<=lx;edge_rem[e0]<=0;
+         if(ei+5'd1==vertices) begin
+           if(scan_min>=8'd240 || scan_min==scan_max) state<=FETCH;
+           else begin y<=scan_min;ei<=0;for(i=0;i<32;i=i+1) crossings[i]<=0;state<=POLYTEST;end
+         end else ei<=ei+5'd1;
+       end else begin
        x<=vx[e0];y<=vy[e0];tx<=vx[e1];ty<=vy[e1];
        dx<=edge_dx;dy<=edge_dy;major<=edge_major;
        ax<={2'b0,edge_major[7:1]};ay<={2'b0,edge_major[7:1]};
        state<=DRAW;
+       end
      end
      if(busy && state==POLYTEST) begin
-       if(y>=ly && y<hy) begin div_rem<=numerator;quotient<=0;state<=DIVIDE;end
+       if(y>=ly && y<hy) begin
+         crossings[intersection[7:3]]<=crossings[intersection[7:3]] ^ (8'd1 << intersection[2:0]);
+         accum<=edge_rem[e0]+{1'b0,distance};next_x<=edge_x[e0];state<=DIVIDE;
+       end
        else if(ei+5'd1==vertices) begin x<=0;parity<=0;state<=SCAN;end
        else ei<=ei+5'd1;
      end
      if(busy && state==DIVIDE) begin
-       if(div_rem>={8'b0,span}) begin div_rem<=div_rem-{8'b0,span};quotient<=quotient+8'd1;end
+       if(accum>={1'b0,span}) begin accum<=accum-{1'b0,span};next_x<=hx>=lx?next_x+8'd1:next_x-8'd1;end
        else begin
-         crossings[intersection[7:3]]<=crossings[intersection[7:3]] ^ (8'd1 << intersection[2:0]);
+         edge_x[e0]<=next_x;edge_rem[e0]<=accum;
          if(ei+5'd1==vertices) begin x<=0;parity<=0;state<=SCAN;end
          else begin ei<=ei+5'd1;state<=POLYTEST;end
        end
@@ -167,7 +177,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
      if(busy && state==SCAN && (!draw_pixel || grant)) begin
        parity<=parity^crossings[x[7:3]][x[2:0]];
        if(x==8'd255) begin
-         if(y==scan_max || y==8'd239) state<=FETCH;
+         if(y+8'd1==scan_max || y==8'd239) state<=FETCH;
          else begin y<=y+1'b1;ei<=0;for(i=0;i<32;i=i+1) crossings[i]<=8'd0;state<=POLYTEST;end
        end else x<=x+1'b1;
      end

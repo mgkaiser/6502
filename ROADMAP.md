@@ -316,3 +316,5 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: ISO stalls at POLY OUTLINE. Remove continuously evaluated combinational division/modulo (previously active even during outline and vertex fetch); replace with clocked unsigned subtraction for active scanline edges only. Suspected simulator arithmetic issue; not confirmed. This divider is a correctness-first implementation, performance optimization pending. Retest ISO.
 
 2026-12-02: ISO.BAS all five stages passed in browser after clocked divider change. Correct GDCLIST.BAS line 145 to use REUSTATUS() as required by BASIC. Full list pixel and visual acceptance pending.
+
+2026-12-02: Filled polygons now use half-open scanline coverage (ceil intersections, left inclusive/right exclusive, top inclusive/bottom exclusive), no separate outline. Incremental per-edge X/remainder replaces per-row multiplication/division; shallow edges advance via bounded subtraction. Outline-only retains Bresenham. Browser acceptance and expanded regression pending. Frame management and math accelerator remain planned.
