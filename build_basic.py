@@ -177,6 +177,10 @@ source=re.sub(r'(?im)(\.org\s+\$)([0-9a-f]+)',lambda m:m[1]+format(int(m[2],16)-
 showcase=assemble(source,base=0x4000)
 image=bytearray([0xea]*32768)
 image[0x1800:0x2000]=showcase[0x3800:0x4000]
+run("ca65",str(ROOT/"firmware/diagnostics.s"),"-o",str(out/"diagnostics.o"))
+run("ld65","-C",str(ROOT/"firmware/diagnostics.cfg"),str(out/"diagnostics.o"),"-o",str(out/"diagnostics.bin"))
+diagnostics=(out/"diagnostics.bin").read_bytes()
+assert len(diagnostics)==0x6000
 ext=(out/"extensions.bin").read_bytes()
 assert len(ext)<=0xed0
 image[0x7100:0x7100+len(ext)]=ext
@@ -212,14 +216,14 @@ assert len(bank)<=8192
 bank = bank.ljust(8192, bytes([0xea]))
 for n in range(2,15):
     if 3 <= n <= 5:
-        bank += showcase[(n-3)*8192:(n-2)*8192]
+        bank += diagnostics[(n-3)*8192:(n-2)*8192]
         continue
     run("ca65","-I",str(ROOT/"firmware"),"-D",f"BANK_ID={n}",str(ROOT/("firmware/sd.s" if n == 2 else "firmware/expansion.s")),"-o",str(out/f"bank{n}.o"))
     run("ld65","-C",str(ROOT/"firmware/expansion.cfg"),str(out/f"bank{n}.o"),"-o",str(out/f"bank{n}.bin"))
     bank += (out/f"bank{n}.bin").read_bytes()
 assert len(bank)==114688
 image=image[:8192]+image[24576:]
-(out/'ROM_MAP.md').write_text("# ROM allocation\n\nBASIC bank: "+str(len(raw)+3)+" bytes\nFixed BASIC extensions: "+str(len(ext))+" bytes\nBanks 3-5: RAM-loaded showcase\n")
+(out/'ROM_MAP.md').write_text("# ROM allocation\n\nBASIC bank: "+str(len(raw)+3)+" bytes\nFixed BASIC extensions: "+str(len(ext))+" bytes\nBanks 3-5: RAM-loaded diagnostics\n")
 (out/"rom.hex").write_text("".join(f"{b:02X}\n" for b in image))
 (out/"rom_init.vh").write_text("".join(f"    rom[14'h{i:04X}] = 8'h{b:02X};\n" for i,b in enumerate(image) if b!=0xea))
 (out/"rom_banks_init.vh").write_text("".join(f"    extra_rom[17'h{i:05X}] = 8'h{b:02X};\n" for i,b in enumerate(bank) if b!=0xea))

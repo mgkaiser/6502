@@ -17,7 +17,7 @@ boot:
  stz $bff6
  ldx #0
 @sprites_clear:
- stz $db00,x
+ stz $bb00,x
  inx
  bpl @sprites_clear
  lda #1
@@ -299,7 +299,7 @@ demo:
  sei
  ldx #$ff
  txs
- ; Load three consecutive showcase banks into RAM at $4000-$9fff.
+ ; Load three consecutive diagnostic banks into RAM at $4000-$9fff.
  lda #3
  sta $bffd
  stz $06

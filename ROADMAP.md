@@ -176,3 +176,6 @@ Migration build candidate: linker separates BASIC extensions into fixed ROM at F
 Fixed CI Python syntax failure in showcase relocation (run 46905480165); subsequent assembly validation pending.
 
 Removed duplicate stale build-script tail causing unmatched parenthesis in CI 46906172785. RTL CI now builds fresh firmware rather than comparing against the obsolete demo layout. Successful migration builds publish only to architecture/reu, including ROM_MAP.md. Validation pending.
+
+### Standalone diagnostics
+User confirmed migrated ROM boots; main fast-forwarded and checkpoint/post-memory-map preserved. DEMO now targets ca65 diagnostic image in banks 3–5, loaded at $4000. Initial tests cover upper RAM $A000–$B7FF, bank selector/fixed ROM byte, four VRAM regions and unmapped I/O. P/F results and total displayed; reset exits. Legacy showcase source retained for console font extraction. Full RAM/address alias, CPU instruction, SD, graphics rendering, BASIC, interrupt/timer and REU coverage pending. Build and runtime verification pending. Main publication restored.
