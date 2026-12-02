@@ -168,3 +168,5 @@ Approved: [world, camera, collision and physics specification](firmware/WORLD_PH
 
 ### Migration implementation checkpoint
 CPU top-level decode migrated to BF00 I/O, C000 banked ROM and E000 fixed ROM; CPU-mapped expansion RAM removed. This intermediate source commit is not bootable until ROM module, firmware, generated images and tests are migrated. BPEEK/BPOKE token IDs reserved, implementation removal pending.
+
+ROM RTL now implements fifteen 8 KiB banks and one fixed 8 KiB bank; ROM banking test updated. Firmware I/O, disk and sprite workspace references relocated; BPEEK/BPOKE reject use while retaining tokens. Generated images, BASIC linker and showcase migration remain pending; do not use this checkpoint as a boot image.

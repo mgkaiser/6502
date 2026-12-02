@@ -1,15 +1,15 @@
 .setcpu "65C02"
 .macpack longbranch
 .segment "CODE"
-; Bank 2 ABI: fixed sector buffer $7D00-$7EFF, LBA little endian $7CF0.
-; Reserve $7C00-$7EFF before calling from BASIC.
-LBA=$7cf0
-ARG=$7cf4
-CRC=$7cf8
-CMD=$7cf9
-BUF=$7d00
-SPI=$7ffb
-CTL=$7ffc
+; Bank 2 ABI: fixed sector buffer $bD00-$bEFF, LBA little endian $bCF0.
+; Reserve $bC00-$bEFF before calling from BASIC.
+LBA=$bcf0
+ARG=$bcf4
+CRC=$bcf8
+CMD=$bcf9
+BUF=$bd00
+SPI=$bffb
+CTL=$bffc
 jmp init
 jmp read_sector
 jmp write_sector
@@ -254,11 +254,11 @@ write_sector:
 
 .include "fat16.inc"
 
-; Demo-only tests. Backup sector in $7800-$79ff, no BASIC caller.
+; Demo-only tests. Backup sector in $b800-$b9ff, no BASIC caller.
 ; Save cluster and original FAT value; verify each FAT independently.
-TESTCL=$7c60
-TESTERR=$7c62
-TESTLBA=$7c64
+TESTCL=$bc60
+TESTERR=$bc62
+TESTLBA=$bc64
 test_alloc:
  jsr fat_alloc
  jcs test_return
@@ -356,11 +356,11 @@ test_data:
  ldx #0
 @backup:
  lda BUF,x
- sta $7800,x
+ sta $b800,x
  eor #$ff
  sta BUF,x
  lda BUF+256,x
- sta $7900,x
+ sta $b900,x
  eor #$ff
  sta BUF+256,x
  inx
@@ -372,11 +372,11 @@ test_data:
  bcs @record
  ldx #0
 @compare:
- lda $7800,x
+ lda $b800,x
  eor #$ff
  cmp BUF,x
  bne @mismatch
- lda $7900,x
+ lda $b900,x
  eor #$ff
  cmp BUF+256,x
  bne @mismatch
@@ -393,9 +393,9 @@ test_data:
 @restore:
  ldx #0
 @copy:
- lda $7800,x
+ lda $b800,x
  sta BUF,x
- lda $7900,x
+ lda $b900,x
  sta BUF+256,x
  inx
  bne @copy
@@ -407,10 +407,10 @@ test_data:
  ldx #0
 @verify:
  lda BUF,x
- cmp $7800,x
+ cmp $b800,x
  bne @restore_error
  lda BUF+256,x
- cmp $7900,x
+ cmp $b900,x
  bne @restore_error
  inx
  bne @verify
@@ -452,12 +452,12 @@ test_directory:
  jne test_return
  jsr fat_free_slot
  jcs test_return
- lda $7c50
- sta $7c66
- lda $7c51
- sta $7c67
- lda $7c52
- sta $7c68
+ lda $bc50
+ sta $bc66
+ lda $bc51
+ sta $bc67
+ lda $bc52
+ sta $bc68
  jsr test_alloc
  jcs test_return
  jsr fat_data_lba
@@ -521,14 +521,14 @@ test_directory:
  bne @cleanup
  jsr fat_free_slot
  bcs @cleanup
- lda $7c50
- cmp $7c66
+ lda $bc50
+ cmp $bc66
  bne @bad
- lda $7c51
- cmp $7c67
+ lda $bc51
+ cmp $bc67
  bne @bad
- lda $7c52
- cmp $7c68
+ lda $bc52
+ cmp $bc68
  bne @bad
  jmp test_release
 @bad:
@@ -540,8 +540,8 @@ test_directory:
  rts
 test_name: .byte "TEST    DAT"
 
-; File ABI: NAME83, $7c80 pointer, $7c82 byte count/capacity.
-; $7c84 first cluster, $7c86 previous, $7c88 original length.
+; File ABI: NAME83, $bc80 pointer, $bc82 byte count/capacity.
+; $bc84 first cluster, $bc86 previous, $bc88 original length.
 ; Zero page $06/07 saved by fixed ROM wrapper.
 file_save:
  jsr fat_mount
@@ -552,47 +552,47 @@ file_save:
  jne fat_return
  jsr fat_free_slot
  jcs fat_return
- stz $7c84
- stz $7c85
- stz $7c86
- stz $7c87
- lda $7c82
- sta $7c88
- lda $7c83
- sta $7c89
+ stz $bc84
+ stz $bc85
+ stz $bc86
+ stz $bc87
+ lda $bc82
+ sta $bc88
+ lda $bc83
+ sta $bc89
 @sector:
  jsr fat_alloc
  jcs fat_return
  lda CLUSTER
- sta $7c8a
+ sta $bc8a
  lda CLUSTER+1
- sta $7c8b
- lda $7c84
- ora $7c85
+ sta $bc8b
+ lda $bc84
+ ora $bc85
  bne @link
  lda CLUSTER
- sta $7c84
+ sta $bc84
  lda CLUSTER+1
- sta $7c85
+ sta $bc85
  bra @data
 @link:
  lda CLUSTER
  sta FATVAL
  lda CLUSTER+1
  sta FATVAL+1
- lda $7c86
+ lda $bc86
  sta CLUSTER
- lda $7c87
+ lda $bc87
  sta CLUSTER+1
  jsr fat_set
  jcs fat_return
 @data:
- lda $7c8a
+ lda $bc8a
  sta CLUSTER
- sta $7c86
- lda $7c8b
+ sta $bc86
+ lda $bc8b
  sta CLUSTER+1
- sta $7c87
+ sta $bc87
  jsr fat_data_lba
  jcs fat_return
  jsr file_pointer
@@ -611,8 +611,8 @@ file_save:
  jsr file_store_pointer
  jsr write_sector
  jcs fat_return
- lda $7c82
- ora $7c83
+ lda $bc82
+ ora $bc83
  jne @sector
  ldx #31
  lda #0
@@ -628,30 +628,30 @@ file_save:
  bpl @name
  lda #$20
  sta DIRENT+11
- lda $7c84
+ lda $bc84
  sta DIRENT+26
- lda $7c85
+ lda $bc85
  sta DIRENT+27
- lda $7c88
+ lda $bc88
  sta DIRENT+28
- lda $7c89
+ lda $bc89
  sta DIRENT+29
  jmp fat_entry_write
 file_pointer:
- lda $7c80
+ lda $bc80
  sta $06
- lda $7c81
+ lda $bc81
  sta $07
  rts
 file_store_pointer:
  lda $06
- sta $7c80
+ sta $bc80
  lda $07
- sta $7c81
+ sta $bc81
  rts
 file_take:
- lda $7c82
- ora $7c83
+ lda $bc82
+ ora $bc83
  beq @zero
  lda ($06)
  pha
@@ -666,11 +666,11 @@ file_advance:
  bne :+
  inc $07
 :
- lda $7c82
+ lda $bc82
  bne :+
- dec $7c83
+ dec $bc83
 :
- dec $7c82
+ dec $bc82
  rts
 file_load:
  jsr fat_mount
@@ -684,20 +684,20 @@ file_load:
  ora DIRENT+31
  jne fat_invalid
  lda DIRENT+29
- cmp $7c83
+ cmp $bc83
  bcc @size
  jne fat_invalid
  lda DIRENT+28
- cmp $7c82
+ cmp $bc82
  bcc @size
  jne fat_invalid
 @size:
  lda DIRENT+28
- sta $7c82
+ sta $bc82
  lda DIRENT+29
- sta $7c83
- lda $7c82
- ora $7c83
+ sta $bc83
+ lda $bc82
+ ora $bc83
  jeq fat_invalid
  lda DIRENT+26
  sta CLUSTER
@@ -721,8 +721,8 @@ file_load:
  inx
  bne @hi
  jsr file_store_pointer
- lda $7c82
- ora $7c83
+ lda $bc82
+ ora $bc83
  beq @done
  jsr fat_get
  jcs fat_return
@@ -737,8 +737,8 @@ file_load:
  rts
 file_put:
  pha
- lda $7c82
- ora $7c83
+ lda $bc82
+ ora $bc83
  beq @skip
  pla
  sta ($06)

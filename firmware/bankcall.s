@@ -2,17 +2,17 @@
 ; Preserve callee A, X, Y and status, restore caller bank from stack.
 bankcall:
         sta $020b
-        lda $7ffd
+        lda $bffd
         pha
         lda $020b
-        sta $7ffd
-        jsr $8000
+        sta $bffd
+        jsr $c000
         php
         pha
         phx
         tsx
         lda $0104,x
-        sta $7ffd
+        sta $bffd
         plx
         pla
         plp
@@ -30,7 +30,7 @@ bankcall:
         rts
 
 ; USR diagnostic: preserve BASIC FAC and all caller registers/status.
-; Return the input numeric argument unchanged; result at $7c70.
+; Return the input numeric argument unchanged; result at $bc70.
 banktest:
         php
         pha
@@ -39,13 +39,13 @@ banktest:
         lda #2
         ldx #0
         jsr bankcall
-        sta $7c70
+        sta $bc70
         bcc @status
         lda #$ff
-        sta $7c70
+        sta $bc70
 @status:
-        lda $7ffd
-        sta $7c71
+        lda $bffd
+        sta $bc71
         ply
         plx
         pla
@@ -57,23 +57,23 @@ catalog:
         php
         phx
         phy
-        lda $7ffd
+        lda $bffd
         pha
         lda #2
-        sta $7ffd
-        jsr $8009
+        sta $bffd
+        jsr $c009
         bcs @mount_error
-        jsr $8018
+        jsr $c018
         bcs @read_error
-        stz $7c72
+        stz $bc72
 @next:
-        jsr $801b
+        jsr $c01b
         bcs @end
         lda #1
-        sta $7c72
+        sta $bc72
         ldx #0
 @name:
-        lda $7c30,x
+        lda $bc30,x
         jsr cout
         inx
         cpx #8
@@ -81,12 +81,12 @@ catalog:
         lda #'.'
         jsr cout
 @ext:
-        lda $7c30,x
+        lda $bc30,x
         jsr cout
         inx
         cpx #11
         bne @ext
-        lda $7c3b
+        lda $bc3b
         and #$10
         beq :+
         lda #'/'
@@ -98,7 +98,7 @@ catalog:
 @end:
         cmp #$e2
         bne @read_error
-        lda $7c72
+        lda $bc72
         bne @return
         ldx #0
 @empty:
@@ -125,7 +125,7 @@ catalog:
         bra @read_msg
 @return:
         pla
-        sta $7ffd
+        sta $bffd
         ply
         plx
         plp
@@ -140,54 +140,54 @@ file_save_fixed:
 file_load_fixed:
  lda #1
 file_fixed:
- sta $7c8c
+ sta $bc8c
  lda $06
  pha
  lda $07
  pha
- lda $7ffd
+ lda $bffd
  pha
  lda #2
- sta $7ffd
- lda $7c8c
+ sta $bffd
+ lda $bc8c
  bne @load
- jsr $8036
+ jsr $c036
  bra @return
 @load:
- jsr $8039
+ jsr $c039
 @return:
- sta $7c8d
+ sta $bc8d
  php
  pla
  tax
  pla
- sta $7ffd
+ sta $bffd
  pla
  sta $07
  pla
  sta $06
  phx
  plp
- lda $7c8d
+ lda $bc8d
  rts
 
 disk_fixed:
  pha
- lda $7ffd
+ lda $bffd
  pha
  lda #2
- sta $7ffd
+ sta $bffd
  tsx
  lda $0102,x
- jsr $803c
- sta $7c8d
+ jsr $c03c
+ sta $bc8d
  php
  pla
  tax
  pla
- sta $7ffd
+ sta $bffd
  pla
  phx
  plp
- lda $7c8d
+ lda $bc8d
  rts

@@ -1,13 +1,13 @@
 ; FAT16 superfloppy mount, 512-byte sectors, one sector per cluster.
 ; Layout outputs are 16-bit sector numbers; volumes <=65535 sectors.
-FATSTART=$7c00
-ROOTSTART=$7c02
-DATASTART=$7c04
-ROOTSECT=$7c06
-TOTAL=$7c08
-FATSIZE=$7c0a
-FATCOUNT=$7c0c
-MOUNTED=$7c0d
+FATSTART=$bc00
+ROOTSTART=$bc02
+DATASTART=$bc04
+ROOTSECT=$bc06
+TOTAL=$bc08
+FATSIZE=$bc0a
+FATCOUNT=$bc0c
+MOUNTED=$bc0d
 fat_mount:
  stz MOUNTED
  jsr init
@@ -135,13 +135,13 @@ fat_root:
  jmp read_sector
 
 ; Cluster input, FAT value input/output, directory cursor and 8.3 key.
-CLUSTER=$7c10
-FATVAL=$7c12
-DIRLBA=$7c14
-DIRLEFT=$7c16
-DIRINDEX=$7c18
-NAME83=$7c20
-DIRENT=$7c30
+CLUSTER=$bc10
+FATVAL=$bc12
+DIRLBA=$bc14
+DIRLEFT=$bc16
+DIRINDEX=$bc18
+NAME83=$bc20
+DIRENT=$bc30
 ; Validate cluster and calculate its FAT sector and byte offset.
 fat_address:
  lda MOUNTED
@@ -346,11 +346,11 @@ fat_dir_next:
  bne @uppercopy
 @advance:
  lda DIRLBA
- sta $7c50
+ sta $bc50
  lda DIRLBA+1
- sta $7c51
+ sta $bc51
  lda DIRINDEX
- sta $7c52
+ sta $bc52
  inc DIRINDEX
  lda DIRINDEX
  cmp #16
@@ -403,18 +403,18 @@ fat_find:
  clc
  rts
 
-; Directory entry writeback: $7c50/41 sector, $7c52 slot.
+; Directory entry writeback: $bc50/41 sector, $bc52 slot.
 ; DIRENT contains the replacement entry.
 fat_entry_write:
- lda $7c50
+ lda $bc50
  sta LBA
- lda $7c51
+ lda $bc51
  sta LBA+1
  stz LBA+2
  stz LBA+3
  jsr read_sector
  jcs fat_return
- lda $7c52
+ lda $bc52
  and #7
  asl
  asl
@@ -422,7 +422,7 @@ fat_entry_write:
  asl
  asl
  tax
- lda $7c52
+ lda $bc52
  and #8
  bne @upper
  ldy #0
@@ -527,23 +527,23 @@ fat_free_slot:
  dec DIRLEFT
  bra @sector
 @found:
- sty $7c52
+ sty $bc52
  lda DIRLBA
- sta $7c50
+ sta $bc50
  lda DIRLBA+1
- sta $7c51
+ sta $bc51
  clc
  rts
 
 ; Directory state, separate from entry and file workspace.
-CWD=$7c90
-DCUR=$7c92
-DCOUNT=$7c94
-DNEW=$7c96
-DOLD=$7c98
-DSAVE=$7c9a
-DNEXT=$7c9c
-DOP=$7c9e
+CWD=$bc90
+DCUR=$bc92
+DCOUNT=$bc94
+DNEW=$bc96
+DOLD=$bc98
+DSAVE=$bc9a
+DNEXT=$bc9c
+DOP=$bc9e
 dir_cluster:
  jsr fat_data_lba
  jcs fat_return
@@ -658,11 +658,11 @@ disk_command:
  cmp #$10
  jne fat_invalid
  ; Save parent entry location and target cluster across emptiness scan.
- lda $7c50
+ lda $bc50
  sta DSAVE
- lda $7c51
+ lda $bc51
  sta DSAVE+1
- lda $7c52
+ lda $bc52
  sta DSAVE+2
  lda CWD
  sta DOLD
@@ -708,11 +708,11 @@ disk_command:
  cmp #$e2
  jne fat_error
  lda DSAVE
- sta $7c50
+ sta $bc50
  lda DSAVE+1
- sta $7c51
+ sta $bc51
  lda DSAVE+2
- sta $7c52
+ sta $bc52
  ; Re-read actual parent entry before marking deleted.
  jsr fat_find
  jcs fat_return

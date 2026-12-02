@@ -38,13 +38,13 @@ mgk_addr:
         rts
 mgk_setaddr:
         lda #1
-        sta $7ff4
+        sta $bff4
         lda $0208
-        sta $7ff0
+        sta $bff0
         lda $0209
-        sta $7ff1
+        sta $bff1
         lda $020a
-        sta $7ff2
+        sta $bff2
         rts
 MGK_VPOKE:
         jsr FRMNUM
@@ -64,12 +64,12 @@ MGK_VPOKE:
         pla
         sta $0208
         jsr mgk_setaddr
-        stx $7ff3
+        stx $bff3
         rts
 MGK_VPEEK:
         jsr mgk_addr
         jsr mgk_setaddr
-        lda $7ff3
+        lda $bff3
         tay
         jmp SNGFLT
 MGK_DEMO:
@@ -91,11 +91,11 @@ mgk_filename:
  bcc :+
  jmp IQERR
 :
- sta $7c8e
+ sta $bc8e
  ldx #10
  lda #' '
 @pad:
- sta $7c20,x
+ sta $bc20,x
  dex
  bpl @pad
  ldy #0
@@ -103,7 +103,7 @@ mgk_filename:
  lda (INDEX),y
  cmp #'.'
  bne @next
- lda $7c8e
+ lda $bc8e
  cmp #1
  beq @special
  cmp #2
@@ -112,10 +112,10 @@ mgk_filename:
  lda (INDEX),y
  cmp #'.'
  bne @bad
- sta $7c21
+ sta $bc21
 @special:
  lda #'.'
- sta $7c20
+ sta $bc20
  rts
 @next:
  lda (INDEX),y
@@ -134,28 +134,28 @@ mgk_filename:
  cpx #11
  bcs @bad
  pha
- lda $7c8f
+ lda $bc8f
  bne @extok
  cpx #8
  bcs @popbad
 @extok:
  pla
 @store:
- sta $7c20,x
+ sta $bc20,x
  inx
  iny
- cpy $7c8e
+ cpy $bc8e
  bne @next
  rts
 @dot:
  cpx #0
  beq @bad
- lda $7c8f
+ lda $bc8f
  bne @bad
- inc $7c8f
+ inc $bc8f
  ldx #8
  iny
- cpy $7c8e
+ cpy $bc8e
  bne @next
  jmp @bad
 @popbad:
@@ -164,25 +164,25 @@ mgk_filename:
  jmp IQERR
 mgk_file_args:
  lda #0
- sta $7c8f
+ sta $bc8f
  jsr mgk_filename
- lda $7c20
+ lda $bc20
  cmp #'.'
  beq mgk_disk_error
  lda TXTTAB
- sta $7c80
+ sta $bc80
  lda TXTTAB+1
- sta $7c81
+ sta $bc81
  rts
 MGK_SAVE:
  jsr mgk_file_args
  sec
  lda VARTAB
  sbc TXTTAB
- sta $7c82
+ sta $bc82
  lda VARTAB+1
  sbc TXTTAB+1
- sta $7c83
+ sta $bc83
  jsr $ffe5
  bcs mgk_disk_error
  rts
@@ -191,15 +191,15 @@ MGK_LOAD:
  sec
  lda MEMSIZ
  sbc TXTTAB
- sta $7c82
+ sta $bc82
  lda MEMSIZ+1
  sbc TXTTAB+1
- sta $7c83
+ sta $bc83
  jsr $ffe8
  bcs mgk_disk_error
- lda $7c80
+ lda $bc80
  sta VARTAB
- lda $7c81
+ lda $bc81
  sta VARTAB+1
  jmp CLEAR
 mgk_disk_error:
@@ -219,7 +219,7 @@ MGK_RMDIR:
 mgk_dir_command:
  pha
  lda #0
- sta $7c8f
+ sta $bc8f
  jsr mgk_filename
  pla
  jsr $fff4
@@ -228,10 +228,10 @@ mgk_dir_command:
 
 ; Parameterless extension function, appended token preserves legacy ABI.
 MGK_GET:
-        lda $7ff9
+        lda $bff9
         and #1
         beq @empty
-        lda $7ff8
+        lda $bff8
         pha
         lda #1
         jsr STRSPA
@@ -249,55 +249,9 @@ MGK_GET:
         jmp CHRGET
 
 ; BPEEK(bank,offset), BPOKE bank,offset,value. Banks numbered 0/1.
-mgk_bargs:
- jsr GETBYT
- cpx #2
- bcc :+
- jmp IQERR
-:
- txa
- ora #$80
- pha
- jsr CHKCOM
- jsr FRMNUM
- jsr mgk_addr
- lda $020a
- bne @bad
- lda $0209
- cmp #$40
- bcs @bad
- pla
- rts
-@bad:
- pla
- jmp IQERR
 MGK_BPEEK:
- jsr CHRGET
- jsr CHKOPN
- jsr mgk_bargs
- pha
- jsr CHKCLS
- pla
- ldx $0208
- ldy $0209
- jsr $f000
- tay
- jmp SNGFLT
 MGK_BPOKE:
- jsr mgk_bargs
- pha
- lda $0208
- pha
- lda $0209
- pha
- jsr COMBYTE
- stx $0210
- pla
- tay
- pla
- tax
- pla
- jmp $f003
+ jmp IQERR
 
 ; BASIC graphics workspace (below program start $0301).
 gx=$0211
@@ -323,33 +277,33 @@ MGK_MODE:
  jmp IQERR
 :
  lda #0
- sta $7fff
- sta $7ffe
+ sta $bfff
+ sta $bffe
  lda #1
- sta $7fff
+ sta $bfff
  lda #0
- sta $7ffe
+ sta $bffe
  lda #2
- sta $7fff
+ sta $bfff
  lda #1
- sta $7ffe
+ sta $bffe
  lda #$15
- sta $7fff
+ sta $bfff
  lda #0
- sta $7ffe
+ sta $bffe
  lda #$16
- sta $7fff
+ sta $bfff
  lda #0
- sta $7ffe
+ sta $bffe
  lda #$17
- sta $7fff
+ sta $bfff
  lda #0
- sta $7ffe
+ sta $bffe
  lda #$18
- sta $7fff
+ sta $bfff
  lda #0
- sta $7ffe
- stx $7ff5
+ sta $bffe
+ stx $bff5
  rts
 gfx_y:
  cpx #240
@@ -373,13 +327,13 @@ gfx_end:
  rts
 gfx_pixel:
  lda gx
- sta $7ff0
+ sta $bff0
  lda gy
- sta $7ff1
+ sta $bff1
  lda #1
- sta $7ff2
+ sta $bff2
  lda gc
- sta $7ff3
+ sta $bff3
  rts
 MGK_PLOT:
  jsr gfx_xy
@@ -471,21 +425,21 @@ MGK_LINE:
 MGK_SCROLL:
  jsr gfx_xy
  lda #$15
- sta $7fff
+ sta $bfff
  lda gx
- sta $7ffe
+ sta $bffe
  lda #$16
- sta $7fff
+ sta $bfff
  lda #0
- sta $7ffe
+ sta $bffe
  lda #$17
- sta $7fff
+ sta $bfff
  lda gy
- sta $7ffe
+ sta $bffe
  lda #$18
- sta $7fff
+ sta $bfff
  lda #0
- sta $7ffe
+ sta $bffe
  rts
 ; Forward rectangular bitmap copy; reject out-of-bounds rectangles.
 MGK_BLIT:
@@ -532,38 +486,38 @@ MGK_BLIT:
  jmp IQERR
 @setup:
  lda #$26
- sta $7fff
+ sta $bfff
 @wait:
- lda $7ffe
+ lda $bffe
  and #1
  bne @wait
  ldx #0
 @regs:
  lda gfx_regs,x
- sta $7fff
+ sta $bfff
  lda gfx_vals,x
  tay
  lda $0211,y
- sta $7ffe
+ sta $bffe
  inx
  cpx #6
  bne @regs
  ldx #0
 @fixed:
  lda gfx_fixed,x
- sta $7fff
+ sta $bfff
  inx
  lda gfx_fixed,x
- sta $7ffe
+ sta $bffe
  inx
  cpx #16
  bne @fixed
  lda #$26
- sta $7fff
+ sta $bfff
  lda #1
- sta $7ffe
+ sta $bffe
 @finish:
- lda $7ffe
+ lda $bffe
  and #1
  bne @finish
  rts
@@ -625,12 +579,12 @@ MGK_DISPATCH:
 :
  jmp MGK_LEGACY_STATEMENT
 
-; Eight software-managed sprites; 16-byte records at $7b00.
-sp=$7b00
-sp_slot=$7b80
-sp_x=$7b81
-sp_y=$7b82
-sp_t=$7b83
+; Eight software-managed sprites; 16-byte records at $bb00.
+sp=$bb00
+sp_slot=$bb80
+sp_x=$bb81
+sp_y=$bb82
+sp_t=$bb83
 sp_index:
  cpx #8
  bcc :+

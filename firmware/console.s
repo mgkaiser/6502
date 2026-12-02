@@ -11,105 +11,105 @@ boot:
  cld
  ldx #$ff
  txs
- stz $7ffd
- stz $7c90
- stz $7c91
- stz $7ff6
+ stz $bffd
+ stz $bc90
+ stz $bc91
+ stz $bff6
  ldx #0
 @sprites_clear:
- stz $7b00,x
+ stz $bb00,x
  inx
  bpl @sprites_clear
  lda #1
- sta $7ff4
- sta $7ff5
+ sta $bff4
+ sta $bff5
  stz col
  stz row
  ; map bases and font
  ldx #0
 @ext:
  lda indices,x
- sta $7fff
+ sta $bfff
  lda values,x
- sta $7ffe
+ sta $bffe
  inx
  cpx #12
  bne @ext
- stz $7ff0
+ stz $bff0
  lda #$50
- sta $7ff1
- stz $7ff2
+ sta $bff1
+ stz $bff2
  ldx #0
 @font:
  lda $b800,x
- sta $7ff3
+ sta $bff3
  inx
  bne @font
  ldx #0
 @f1: lda $b900,x
- sta $7ff3
+ sta $bff3
  inx
  bne @f1
 @f2: lda $ba00,x
- sta $7ff3
+ sta $bff3
  inx
  bne @f2
 @f3: lda $bb00,x
- sta $7ff3
+ sta $bff3
  inx
  bne @f3
 @f4: lda $bc00,x
- sta $7ff3
+ sta $bff3
  inx
  bne @f4
 @f5: lda $bd00,x
- sta $7ff3
+ sta $bff3
  inx
  bne @f5
 @f6: lda $be00,x
- sta $7ff3
+ sta $bff3
  inx
  bne @f6
 @f7: lda $bf00,x
- sta $7ff3
+ sta $bff3
  inx
  bne @f7
  lda #$fa
- sta $7ff0
+ sta $bff0
  lda #$ff
- sta $7ff1
+ sta $bff1
  lda #3
- sta $7ff2
- stz $7ff3
- stz $7ff3
- stz $7ff3
+ sta $bff2
+ stz $bff3
+ stz $bff3
+ stz $bff3
  lda #$ff
- sta $7ff3
- sta $7ff3
- sta $7ff3
- stz $7ff2
- stz $7ff0
+ sta $bff3
+ sta $bff3
+ sta $bff3
+ stz $bff2
+ stz $bff0
  lda #$44
- sta $7ff1
+ sta $bff1
  lda #$ff
  jsr fill
  lda #$fe
  jsr fill
  lda #$40
- sta $7ff1
+ sta $bff1
  lda #$20
  jsr fill
  lda #2
- sta $7ffa
+ sta $bffa
  lda #1
- sta $7ffd
- jmp $8000
+ sta $bffd
+ jmp $c000
 indices: .byte 3,4,5,6,7,8,9,10,11,18,19,20
 values: .byte 0,$40,0,0,$44,0,0,$48,0,0,$50,0
 fill:
  ldy #4
  ldx #0
-@loop: sta $7ff3
+@loop: sta $bff3
  inx
  bne @loop
  dey
@@ -125,16 +125,16 @@ rdkey:
 :
  jsr position
  lda #127
- sta $7ff3
+ sta $bff3
 @wait:
- lda $7ff9
+ lda $bff9
  beq @wait
  jsr position
  lda #32
- sta $7ff3
+ sta $bff3
  ply
  plx
- lda $7ff8
+ lda $bff8
  cmp #27
  bne @notescape
  lda #3
@@ -153,10 +153,10 @@ rdkey:
 stopcheck:
  pha
 @poll:
- lda $7ff9
+ lda $bff9
  and #2
  beq @none
- lda $7ff8
+ lda $bff8
  cmp #3
  beq @break
  cmp #27
@@ -192,7 +192,7 @@ cout:
 @write:
  jsr position
  lda ch
- sta $7ff3
+ sta $bff3
  inc col
  bra done
 newline:
@@ -209,25 +209,25 @@ advance_row:
  ldx #0
 @setup:
  lda blitvals,x
- sta $7fff
+ sta $bfff
  inx
  lda blitvals,x
- sta $7ffe
+ sta $bffe
  inx
  cpx #28
  bne @setup
  lda #$26
- sta $7fff
+ sta $bfff
  lda #1
- sta $7ffe
+ sta $bffe
 @busy:
- lda $7ffe
+ lda $bffe
  and #1
  bne @busy
  jsr position
  ldx #32
  lda #32
-@clear: sta $7ff3
+@clear: sta $bff3
  dex
  bne @clear
 @return:
@@ -238,7 +238,7 @@ back:
  dec col
  jsr position
  lda #32
- sta $7ff3
+ sta $bff3
 done:
  ply
  plx
@@ -252,7 +252,7 @@ position:
  lsr
  clc
  adc #$40
- sta $7ff1
+ sta $bff1
  lda row
  asl
  asl
@@ -260,8 +260,8 @@ position:
  asl
  asl
  ora col
- sta $7ff0
- stz $7ff2
+ sta $bff0
+ stz $bff2
  rts
 blitvals: .byte $27,32,$28,$40,$29,0,$2a,0,$2b,$40,$2c,0,$2d,32,$2e,0,$2f,29,$30,0,$31,32,$32,0,$33,32,$34,0
 
@@ -269,7 +269,7 @@ cls:
  stz col
  stz row
  lda #1
- sta $7ff4
+ sta $bff4
  jsr position
  lda #32
  jmp fill
@@ -277,11 +277,11 @@ color:
  pha
  phx
  lda #1
- sta $7ff4
- stz $7ff0
- stz $7ff2
+ sta $bff4
+ stz $bff0
+ stz $bff2
  lda #$44
- sta $7ff1
+ sta $bff1
  pla
  tay
  pla
@@ -295,12 +295,12 @@ locate:
  stx row
  rts
 demo:
- stz $7ff6
+ stz $bff6
  sei
  ldx #$ff
  txs
- stz $7ffd
- jmp $8000
+ stz $bffd
+ jmp $c000
 .include "bankcall.s"
 
 .export bpeek, bpoke
@@ -314,10 +314,10 @@ bpeek:
  tya
  ora #$80
  sta $020f
- lda $7ffd
+ lda $bffd
  pha
  lda $020d
- sta $7ffd
+ sta $bffd
  ; use a saved zero-page pointer for indirect access
  lda $06
  pha
@@ -334,7 +334,7 @@ bpeek:
  pla
  sta $06
  pla
- sta $7ffd
+ sta $bffd
  txa
  plp
  rts
@@ -347,10 +347,10 @@ bpoke:
  tya
  ora #$80
  sta $020f
- lda $7ffd
+ lda $bffd
  pha
  lda $020d
- sta $7ffd
+ sta $bffd
  lda $06
  pha
  lda $07
@@ -366,16 +366,16 @@ bpoke:
  pla
  sta $06
  pla
- sta $7ffd
+ sta $bffd
  plp
  rts
 
 .export sprite_arm, sprite_nmi
-sp=$7b00
+sp=$bb00
 sprite_arm:
- lda $7ff6
+ lda $bff6
  ora #1
- sta $7ff6
+ sta $bff6
  rts
 ; Preserve foreground VRAM pointer and increment; no BASIC zero page.
 sprite_nmi:
@@ -383,16 +383,16 @@ sprite_nmi:
  phx
  phy
  cld
- lda $7ff0
+ lda $bff0
  pha
- lda $7ff1
+ lda $bff1
  pha
- lda $7ff2
+ lda $bff2
  pha
- lda $7ff4
+ lda $bff4
  pha
  lda #1
- sta $7ff4
+ sta $bff4
  ldx #0
 @slot:
  lda sp+15,x
@@ -483,15 +483,15 @@ sprite_nmi:
 @frame:
  sta sp+13,x
 @position:
- stx $7ff0
+ stx $bff0
  lda #$f9
- sta $7ff1
+ sta $bff1
  lda #3
- sta $7ff2
+ sta $bff2
  lda sp,x
- sta $7ff3
+ sta $bff3
  lda sp+1,x
- sta $7ff3
+ sta $bff3
  lda sp+10,x
  beq @next
  ; 1bpp frame glyphs at $06000, 8 bytes each.
@@ -499,7 +499,7 @@ sprite_nmi:
  asl
  asl
  asl
- sta $7ff3
+ sta $bff3
  lda sp+13,x
  lsr
  lsr
@@ -507,8 +507,8 @@ sprite_nmi:
  lsr
  lsr
  ora #$60
- sta $7ff3
- stz $7ff3
+ sta $bff3
+ stz $bff3
 @next:
  txa
  clc
@@ -518,16 +518,16 @@ sprite_nmi:
  jmp @slot
 :
  pla
- sta $7ff4
+ sta $bff4
  pla
- sta $7ff2
+ sta $bff2
  pla
- sta $7ff1
+ sta $bff1
  pla
- sta $7ff0
- lda $7ff6
+ sta $bff0
+ lda $bff6
  ora #1
- sta $7ff6
+ sta $bff6
  ply
  plx
  pla
