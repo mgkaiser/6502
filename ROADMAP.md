@@ -216,3 +216,5 @@ Product identity: MGK-1 Personal Computer, MGK BASIC and MGK KERNAL. Startup ban
 Build 1.125 failed: INIT exceeded BASROM by 6 bytes; relocate QT_BASIC and trailing copyright into fixed MGKEXT using pushseg/popseg. RTL 187 failed due reversed positional IRQ testbench ports; use named connections. Retest pending.
 
 Browser 1.126 boots but splash prints garbage after 47103 BYTES FREE. OSI QT_BYTES_FREE falls through into QT_BASIC without a terminator; moving only QT_BASIC broke the contiguous string. Relocate both labels together into MGKEXT. Browser retest pending.
+
+Startup layout: print MGK-1 banner and copyright before dynamic free-memory count. Explicitly terminate QT_BYTES_FREE and print QT_BASIC separately; both remain in fixed ROM. CI and browser verification pending.

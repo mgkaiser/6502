@@ -69,6 +69,10 @@ assert all(len(line) <= 32 for line in splash)
 s = replace_once(s, "QT_BYTES_FREE:\n", '.pushseg\n.segment "MGKEXT"\nQT_BYTES_FREE:\n')
 s = replace_once(s, 'OSI 6502 BASIC VERSION 1.0 REV 3.2', '",13,"'.join(splash))
 s = replace_once(s, 'COPYRIGHT 1977 BY MICROSOFT CO.', 'COPYRIGHT 1977 MICROSOFT CO.')
+# OSI normally prints QT_BYTES_FREE and falls through to QT_BASIC.
+# Terminate the first string and explicitly print the banner before LINPRT.
+s = replace_once(s, '        .byte   CR,LF,CR,LF\n  .endif\nQT_BASIC:', '        .byte   CR,LF,CR,LF,0\n  .endif\nQT_BASIC:')
+s = replace_once(s, '.else\n        jsr     CRDO\n.endif\n        lda     MEMSIZ', '.else\n        jsr     CRDO\n        lda     #<QT_BASIC\n        ldy     #>QT_BASIC\n        jsr     STROUT\n        jsr     CRDO\n.endif\n        lda     MEMSIZ')
 s += '\n.popseg\n'
 p.write_text(s)
 # Enter native STOP with carry and zero set, preserving the caller stack.
