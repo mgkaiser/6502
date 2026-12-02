@@ -8065,10 +8065,10 @@
     extra_rom[17'h01F99] = 8'h44;
     extra_rom[17'h01F9A] = 8'h20;
     extra_rom[17'h01F9B] = 8'h31;
-    extra_rom[17'h01F9C] = 8'h32;
-    extra_rom[17'h01F9D] = 8'h33;
-    extra_rom[17'h01F9E] = 8'h2E;
-    extra_rom[17'h01F9F] = 8'h31;
+    extra_rom[17'h01F9C] = 8'h2E;
+    extra_rom[17'h01F9D] = 8'h31;
+    extra_rom[17'h01F9E] = 8'h32;
+    extra_rom[17'h01F9F] = 8'h34;
     extra_rom[17'h01FA0] = 8'h0D;
     extra_rom[17'h01FA1] = 8'h0A;
     extra_rom[17'h01FA2] = 8'h43;
