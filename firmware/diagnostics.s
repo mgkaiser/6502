@@ -57,6 +57,22 @@ ram_ok:
  ldx #0
  bra ram_report
 ram_fail:
+ ; A contains expected byte; Y is failing offset.
+ pha
+ lda ptr+1
+ jsr hexbyte
+ tya
+ jsr hexbyte
+ lda #32
+ jsr $ffee
+ pla
+ jsr hexbyte
+ lda #32
+ jsr $ffee
+ lda (ptr),y
+ jsr hexbyte
+ lda #13
+ jsr $ffee
  ldx #1
  bra ram_report
 next_page:
@@ -125,6 +141,24 @@ vread:
  ldx #0
  bra vreport
 vfail:
+ pha
+ tya
+ jsr hexbyte
+ lda #32
+ jsr $ffee
+ pla
+ jsr hexbyte
+ ; Do not read the advanced pointer: rewind to failing address.
+ stz $bff0
+ lda #$e0
+ sta $bff1
+ sty $bff2
+ lda #32
+ jsr $ffee
+ lda $bff3
+ jsr hexbyte
+ lda #13
+ jsr $ffee
  ldx #1
 vreport:
  lda #'V'
@@ -229,5 +263,22 @@ print_result:
  jsr $ffee
  lda #13
  jmp $ffee
+hexbyte:
+ pha
+ lsr
+ lsr
+ lsr
+ lsr
+ jsr nibble
+ pla
+ and #$0f
+nibble:
+ cmp #10
+ bcc digit
+ adc #6
+digit:
+ clc
+ adc #$30
+ jmp $ffee
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,0

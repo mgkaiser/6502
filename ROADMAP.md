@@ -182,3 +182,5 @@ User confirmed migrated ROM boots; main fast-forwarded and checkpoint/post-memor
 
 ### Regression gate expansion
 DEMO now tests lower/upper RAM outside loaded image with complementary patterns, CPU arithmetic/decimal/stack/page crossing, VRAM pointer carry and 256-byte advance. ROM RTL test exercises every valid bank. BASIC MATH and VIDEO now assert expected results; obsolete BANK test no longer invokes removed banked RAM commands. See tests/REGRESSION.md for repeatable gate and limitations. Build/runtime results pending. Next: validate gate, implement IRQ/timers and RESTORE, then REU main RAM DMA, asynchronous VRAM DMA, BASIC/KERNAL APIs and regression cases for each.
+
+Added TESTS/ALL.BAS master unattended BASIC regression with numbered cases, expected/actual values and totals; disk/interactive tests separate. DEMO RAM/VRAM mismatch output includes address/region and bytes. Remaining diagnostic failure detail and runtime validation pending.
