@@ -206,3 +206,5 @@ Documentation refresh: root README rewritten around current map, BASIC, SD, diag
 Documentation: added root BASIC.md with full locked token inventory, standard syntax, MGK extensions, examples and limitations; refreshed KERNAL ABI and ca65 include, current architecture SVG, and README links. No executable changes. Inherited optional BASIC syntax and SVG rendering not independently tested.
 
 Timer RTL initial implementation: four 16-bit CPU-clock timers at BF90–BF9F (previous joystick reservation must relocate), reload low/high, control bit0 enable bit1 periodic, count high/reload strobe. IRQ sources 9–12. Period reload+1 clocks. Both tops wired. Tests, firmware API, direct video and RESTORE remain pending. No runtime validation yet.
+
+Timer regression added: CI timers_tb checks one-shot isolation, masked pending, priority, periodic and disable; DEMO H and 0–3 check masked pending and actual CPU IRQ handlers with bounded waits. CI and browser results pending. Sprite concurrency and register preservation specific timer tests still outstanding.

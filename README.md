@@ -131,3 +131,5 @@ synthesis and simulation are still required.
 
 
 Next: finish IRQ regression, four timers, RESTORE, REU main RAM DMA, asynchronous VRAM DMA, graphics command processor, KERNAL threads, sound and game/world physics. Physical motherboard, flash-loaded protected firmware RAM, POST and hardware debugger remain planned. ROADMAP.md records scope and checkpoints; no claim of physical hardware validation.
+
+Timer diagnostics: DEMO H checks masked pending bits; 0–3 check one-shot IRQ delivery. RTL CI also checks periodic operation and priority. Validation pending.

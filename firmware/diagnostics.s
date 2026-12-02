@@ -242,6 +242,7 @@ advance_report:
  lda #'A'
  jsr report
  jsr irq_sprite_test
+ jsr timer_test
  lda failures
  beq all_pass
  ldx #1
@@ -455,10 +456,107 @@ test_handler:
  rts
 call_sprite:
  jmp (saved_handler)
+timer_test:
+ sei
+ stz $bf8d
+ stz $bf85
+ lda #$1e
+ sta $bf89
+ ldx #0
+@init:
+ stz timer_hits,x
+ inx
+ cpx #4
+ bne @init
+ lda #<timer0
+ sta $bbd2
+ lda #>timer0
+ sta $bbd3
+ lda #<timer1
+ sta $bbd4
+ lda #>timer1
+ sta $bbd5
+ lda #<timer2
+ sta $bbd6
+ lda #>timer2
+ sta $bbd7
+ lda #<timer3
+ sta $bbd8
+ lda #>timer3
+ sta $bbd9
+ ldx #0
+@arm:
+ stz $bf92,x
+ lda #$ff
+ sta $bf90,x
+ lda #0
+ sta $bf91,x
+ lda #1
+ sta $bf92,x
+ inx
+ inx
+ inx
+ inx
+ cpx #16
+ bne @arm
+ ; Allow all one-shots to expire while masked.
+ ldy #0
+@delay:
+ dey
+ bne @delay
+ lda $bf81
+ and #$1e
+ ldy #$1e
+ jsr check_byte
+ lda #'H'
+ jsr report
+ lda #$1e
+ sta $bf85
+ lda #1
+ sta $bf8d
+ cli
+ ldy #0
+@wait:
+ dey
+ bne @wait
+ sei
+ stz $bf8d
+ stz $bf85
+ stz timer_index
+@check:
+ ldx timer_index
+ lda timer_hits,x
+ ldy #1
+ jsr check_byte
+ lda timer_index
+ clc
+ adc #'0'
+ jsr report
+ inc timer_index
+ lda timer_index
+ cmp #4
+ bne @check
+ lda #$1e
+ sta $bf89
+ rts
+timer0:
+ inc timer_hits
+ rts
+timer1:
+ inc timer_hits+1
+ rts
+timer2:
+ inc timer_hits+2
+ rts
+timer3:
+ inc timer_hits+3
+ rts
+timer_hits: .res 4,0
+timer_index: .byte 0
 saved_handler: .word 0
 ticks: .byte 0
 timeout: .byte 0
 actual: .byte 0
 expected: .byte 0
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"NEW FAIL: EXP GOT (HEX)",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"NEW FAIL: EXP GOT (HEX)",13,0
