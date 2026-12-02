@@ -282,3 +282,5 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 2026-12-02: Browser reported cast 7/false to 31/true after GDC integration. Explicitly sized GDC register indexing, comparisons and doubled error arithmetic to avoid implicit integer casts. Browser retest pending; root cause not yet confirmed.
 
 2026-12-02: Browser cast error persisted after explicit sizing. Replaced signed GDC Bresenham arithmetic with unsigned dual accumulators matching prior BASIC line algorithm; 9-bit sums prevent overflow. Browser and CI retest pending.
+
+2026-12-02: User reports all tests pass after unsigned GDC accumulator fix b6c76bf. Browser compatibility accepted. Next: dedicated CPU-level GDC KERNAL/IRQ diagnostics, then rectangle fill and polygon commands. Physical FPGA validation outstanding; SD-to-REU parked.
