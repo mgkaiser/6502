@@ -1,3 +1,4 @@
+`include "timers.v"
 `include "irq_controller.v"
 `include "spi_controller.v"
 `include "sd_card_sim.v"
@@ -37,6 +38,10 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     if (reset) rom_bank <= 8'd0;
     else if (bank_select && write_enable) rom_bank <= data_bus_out;
   end
+  wire [7:0] timer_data;
+  wire [3:0] timer_events;
+  wire timer_select = addr_bus[15:4] == 12'hBF9;
+  mgk_timers timers(.clk(clk),.reset(reset),.cs(timer_select),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(timer_data),.events(timer_events));
   wire [7:0] irq_data;
   wire irq_select = addr_bus[15:4] == 12'hBF8;
   wire vblank_event, raster_event, collision_event;
@@ -59,6 +64,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
                        keyboard_select ? keyboard_data :
                        legacy_io ? io_read_data :
                        irq_select ? irq_data :
+                       timer_select ? timer_data :
                        io_select ? 8'hFF :
                                     ram_data;
 
@@ -84,7 +90,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire nmi, irq, irq_ack;
   wire sync;
   assign nmi=1'b0; // RESTORE input reserved for next milestone.
-  irq_controller intc(.clk(clk),.reset(reset),.cs(irq_select),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(irq_data),.sources({24'b0,collision_event,5'b0,raster_event,vblank_event}),.irq(irq));
+  irq_controller intc(.clk(clk),.reset(reset),.cs(irq_select),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(irq_data),.sources({19'b0,timer_events,1'b0,collision_event,5'b0,raster_event,vblank_event}),.irq(irq));
 
   cpu_65c02 cpu (
     .phi2(clk),

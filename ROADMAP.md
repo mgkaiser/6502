@@ -204,3 +204,5 @@ IRQ diagnostic runtime: Q/X/Y/M/F/U pass; W expected 10 got 3A, G expected 10 go
 Documentation refresh: root README rewritten around current map, BASIC, SD, diagnostics and IRQ implementation; BASIC and IRQ references updated. Historical roadmap entries retained as development history, not current status. KERNAL reference and computer.svg not audited in this pass.
 
 Documentation: added root BASIC.md with full locked token inventory, standard syntax, MGK extensions, examples and limitations; refreshed KERNAL ABI and ca65 include, current architecture SVG, and README links. No executable changes. Inherited optional BASIC syntax and SVG rendering not independently tested.
+
+Timer RTL initial implementation: four 16-bit CPU-clock timers at BF90–BF9F (previous joystick reservation must relocate), reload low/high, control bit0 enable bit1 periodic, count high/reload strobe. IRQ sources 9–12. Period reload+1 clocks. Both tops wired. Tests, firmware API, direct video and RESTORE remain pending. No runtime validation yet.

@@ -33,6 +33,7 @@ Physical firmware capacity is 128 KiB: fifteen selectable banks (0–14) plus fi
 | I/O range | Current use |
 |---|---|
 | $BF80–$BF8F | Interrupt controller |
+| $BF90–$BF9F | Four hardware timers (initial RTL, unvalidated) |
 | $BFF0–$BFF4 | VRAM pointer, data, increment |
 | $BFF5 | Video mode |
 | $BFF6 | Legacy video arm bits (no longer routed to CPU IRQ/NMI) |
