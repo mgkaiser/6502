@@ -23,6 +23,10 @@ jobs:
         run: |
           iverilog -g2012 -I. -s rom_bank_tb -o /tmp/rom_bank_tb tests/rom_bank_tb.v
           vvp /tmp/rom_bank_tb
+      - name: IRQ controller regression
+        run: |
+          iverilog -g2012 -I. -s irq_tb -o /tmp/irq_tb tests/irq_tb.v
+          vvp /tmp/irq_tb
       - name: Compile browser and FPGA tops
         run: |
           iverilog -g2012 -I. -s top -o /tmp/browser 6502_simulator.v

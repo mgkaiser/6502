@@ -1,3 +1,4 @@
+`include "irq_controller.v"
 `include "spi_controller.v"
 `include "ALU.v"
 `include "cpu_65c02.v"
@@ -34,6 +35,10 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     if (reset) rom_bank <= 8'd0;
     else if (bank_select && write_enable) rom_bank <= data_bus_out;
   end
+  wire [7:0] irq_data;
+  wire irq_select = addr_bus[15:4] == 12'hBF8;
+  wire vblank_event, raster_event, collision_event;
+  wire legacy_nmi, legacy_irq;
   wire [7:0] io_read_data;
 
   wire spi_select = addr_bus == 16'hBFFB || addr_bus == 16'hBFFC;
@@ -46,6 +51,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
                        bank_select ? rom_bank :
                        spi_select ? spi_data :
                        legacy_io ? io_read_data :
+                       irq_select ? irq_data :
                        io_select ? 8'hFF :
                                     ram_data;
 
@@ -70,6 +76,8 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   wire ready = 1'b1;
   wire nmi, irq, irq_ack;
   wire sync;
+  assign nmi=1'b0; // RESTORE input reserved for next milestone.
+  irq_controller intc(.clk(clk),.reset(reset),.cs(irq_select),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(irq_data),.sources({24'b0,collision_event,5'b0,raster_event,vblank_event}),.irq(irq));
 
   cpu_65c02 cpu (
     .phi2(clk),
@@ -97,9 +105,10 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .hsync(hsync),
     .vsync(vsync),
     .rgb(rgb),
-    .nmi(nmi),
-    .irq(irq),
-    .irq_ack(irq_ack)
+    .nmi(legacy_nmi),
+    .irq(legacy_irq),
+    .irq_ack(irq_ack),
+    .vblank_event(vblank_event),.raster_event(raster_event),.collision_event(collision_event)
   );
 
 endmodule

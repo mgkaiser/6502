@@ -205,6 +205,7 @@ for addr,name in [(0xf000,"bpeek"),(0xf003,"bpoke")]:
 for addr,name in [(0xf006,"sprite_arm")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 image[0x7ffa:0x7ffc]=symbol(out/"console.lbl","sprite_nmi").to_bytes(2,"little")
+image[0x7ffe:0x8000]=symbol(out/"console.lbl","irq_dispatch").to_bytes(2,"little")
 boot=symbol(out/"console.lbl","boot")
 image[0x7ffc:0x7ffe]=boot.to_bytes(2,"little")
 # Verify actual assembled keyword bytes, not just source order.

@@ -4,7 +4,7 @@
 `include "vram.v"
 
 // CPU-facing video peripheral; register addresses are local offsets.
-module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack);
+module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event);
   input clk, reset, cs, we;
   input [3:0] reg_addr;
   input [7:0] din;
@@ -12,11 +12,15 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   output hsync, vsync;
   output [31:0] rgb;
   output reg nmi, irq;
+  output vblank_event, raster_event, collision_event;
   input irq_ack;
+  assign collision_event = ext_data[37][1] && collision_any;
   reg nmi_enable, irq_enable;
   reg [7:0] irq_line;
   reg [8:0] previous_vpos;
   wire new_line = (vpos != previous_vpos);
+  assign vblank_event = new_line && vpos == 9'd240;
+  assign raster_event = new_line && vpos < 9'd240 && vpos == {1'b0, irq_line};
 
   wire display_on;
   wire [8:0] hpos, vpos;

@@ -15,6 +15,21 @@ boot:
  stz $bc90
  stz $bc91
  stz $bff6
+ stz $bf8d
+ ldx #0
+@irq_init:
+ lda #<irq_noop
+ sta $bbc0,x
+ lda #>irq_noop
+ sta $bbc1,x
+ inx
+ inx
+ cpx #64
+ bne @irq_init
+ lda #<sprite_service
+ sta $bbc0
+ lda #>sprite_service
+ sta $bbc1
  ldx #0
 @sprites_clear:
  stz $bb00,x
@@ -337,15 +352,67 @@ bpoke:
  sec
  rts
 
-.export sprite_arm, sprite_nmi
+.export sprite_arm, sprite_nmi, irq_dispatch
 sp=$bb00
 sprite_arm:
- lda $bff6
+ lda #1
+ sta $bf88
+ lda $bf84
  ora #1
- sta $bff6
+ sta $bf84
+ lda #1
+ sta $bf8d
+ cli
  rts
-; Preserve foreground VRAM pointer and increment; no BASIC zero page.
+; NMI reserved for RESTORE.
 sprite_nmi:
+ rti
+; Handler table $BBC0-$BBFF, fixed-ROM or current-bank RTS handlers.
+irq_dispatch:
+ pha
+ phx
+ phy
+ cld
+ tsx
+ lda $0104,x
+ and #$10
+ bne irq_exit
+ lda $bffd
+ pha
+ lda $bf8c
+ cmp #32
+ bcs irq_restore
+ pha
+ and #7
+ tax
+ lda irq_bits,x
+ pha
+ tsx
+ lda $0102,x
+ lsr
+ lsr
+ lsr
+ tax
+ pla
+ sta $bf88,x
+ pla
+ asl
+ tax
+ jsr irq_call
+irq_restore:
+ pla
+ sta $bffd
+irq_exit:
+ ply
+ plx
+ pla
+ rti
+irq_call:
+ jmp ($bbc0,x)
+irq_noop:
+ rts
+irq_bits: .byte 1,2,4,8,16,32,64,128
+sprite_service:
  pha
  phx
  phy
@@ -492,10 +559,7 @@ sprite_nmi:
  sta $bff1
  pla
  sta $bff0
- lda $bff6
- ora #1
- sta $bff6
  ply
  plx
  pla
- rti
+ rts

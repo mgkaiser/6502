@@ -27,6 +27,10 @@ jobs:
           iverilog -g2012 -I. -s top_fpga -o /tmp/basic_fpga 6502_fpga.v
           iverilog -g2012 -I. -s rom_bank_tb -o /tmp/romtest tests/rom_bank_tb.v
           vvp /tmp/romtest
+      - name: IRQ controller regression
+        run: |
+          iverilog -g2012 -I. -s irq_tb -o /tmp/irq_tb tests/irq_tb.v
+          vvp /tmp/irq_tb
       - uses: actions/upload-artifact@v4
         with:
           name: basic-rom

@@ -191,3 +191,6 @@ Runtime retest: LEFT$ fixed, ALL.BAS 16/17 pass; POW delta +3.66211E-04 (~1.43 p
 
 ### Regression baseline confirmed
 User confirmed all 17 master BASIC assertions pass after tolerance adjustment; earlier DEMO 6/6 pass. Checkpoint/regression-pass preserves current main. Separate disk, interactive and physical FPGA tests are not confirmed by this result. Next implementation: 32-source IRQ controller with RTL and firmware regression coverage.
+
+### IRQ controller implementation
+Added BF80–BF8F pending/mask/W1C/vector/global controller, both tops, vblank/raster events, browser collision level, fixed IRQ dispatcher and 32 RTS handler pointers at BBC0–BBFF. Sprite service moved from NMI to source 0; NMI disconnected pending RESTORE. Existing sprite tokens and F006 entry preserved. IRQ RTL test added to both CI workflows. FPGA collision source remains unavailable. Build, runtime and sprite regression pending; verify CPU indexed-indirect JMP support and foreground sprite record synchronization.
