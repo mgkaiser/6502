@@ -126,7 +126,7 @@ See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled r
 
 ## Approved architecture migration (2026-12-01)
 Rollback: checkpoint/pre-reu-memory-map at 4bc6936704aa28547484d6daa237d8dcb1d33c3a.
-This section supersedes earlier memory-map and banked-RAM plans. Implementation pending.
+This section supersedes earlier memory-map and banked-RAM plans. Memory-map migration implemented and boot confirmed; REU stages pending.
 
 - $0000–$BEFF: unbanked RAM; $BF00–$BFFF: 256-byte I/O page; $C000–$DFFF: fifteen selectable 8 KiB ROM banks; $E000–$FFFF: fixed 8 KiB ROM. Physical ROM remains 128 KiB.
 - Existing I/O offsets move from $7FF0–$7FFF to $BFF0–$BFFF. Reserve $BF40–$BF7F for sound and $BFC0–$BFCF for REU. Unassigned ports must not alias video registers.
@@ -142,7 +142,7 @@ Deliver a real FPGA motherboard, editable KiCad schematic, BOM, pin constraints,
 The 128 KiB system ROM shall be implemented as hardware-write-protected shadow RAM loaded from persistent SPI flash at cold boot. Keep only minimal immutable bootstrap/recovery logic in the FPGA configuration, preferably a Verilog state machine. Hold the 65C02 in reset, select and validate the firmware image (length/version/checksum), copy all 128 KiB, enable write protection against CPU and DMA, then release reset. CPU map remains $C000–$DFFF banked and $E000–$FFFF fixed. Separate firmware updates from FPGA synthesis/configuration. Support USB and SD updates, with JTAG emergency recovery; retain factory recovery and current/previous flash slots, verify inactive slot before activating, and provide a physical recovery button. Optional controlled per-bank unlock and RP2040 direct shadow-RAM upload for development; default locked, fixed recovery protected. Exact flash partition, memory placement and unlock protocol pending FPGA selection and implementation. Test corrupt image, interrupted update, recovery, and write protection.
 
 ## Interrupt controller
-Approved 32-source IRQ controller at $BF80–$BF8F; see [interrupt specification](firmware/INTERRUPTS.md). Implement during architecture migration, including KERNAL dispatch and tests; migrate sprite NMI to VBLANK IRQ. Implementation pending.
+Approved 32-source IRQ controller at $BF80–$BF8F; see [interrupt specification](firmware/INTERRUPTS.md). Implement during architecture migration, including KERNAL dispatch and tests; sprite NMI migrated to VBLANK IRQ. Core implemented; final diagnostic retest pending.
 
 ## NMI / RESTORE
 Reserve NMI for user-initiated RESTORE/debug break, not normal peripherals. Dedicated debounced physical RESTORE button, optional keyboard shortcut; generate one NMI edge per press, independent of IRQ masks and CPU I flag. Fixed firmware recovery handler restores bank, console and interrupt configuration, safely quiesces autonomous sprite/DMA operations, and returns to BASIC READY preserving program when interpreter state permits; otherwise warm restart. Do not interrupt storage writes unsafely; preserve filesystem integrity and report recovery limitations. Optional debugger interception. RESET and cold-boot firmware recovery remain separate. All routine peripheral interrupts use IRQ. Test SEI loops, banked execution, DMA stalls, repeated presses and recovery during disk activity. Implementation pending.
@@ -200,3 +200,5 @@ Build 116.1: user confirms existing regression suite passes after IRQ integratio
 IRQ closeout implementation: mask CPU IRQ during sprite record mutations after parsing; STOP restores prior status. DEMO saves boot sprite handler before destructive RAM test, installs bounded four-vblank wrapper, invokes actual dispatcher and sprite service, checks IRQ count, X/Y, remaining movement, frame and VRAM sprite coordinates/glyph low byte. Failure expected/actual hex; reset exits. Runtime confirmation pending; no claim of pass yet.
 
 IRQ diagnostic runtime: Q/X/Y/M/F/U pass; W expected 10 got 3A, G expected 10 got 50 (hex). Diagnostic report calls COUT, which changes VRAM pointer; reinitialize all pointer bytes and increment before W/G reads. No sprite service changes. Retest pending.
+
+Documentation refresh: root README rewritten around current map, BASIC, SD, diagnostics and IRQ implementation; BASIC and IRQ references updated. Historical roadmap entries retained as development history, not current status. KERNAL reference and computer.svg not audited in this pass.
