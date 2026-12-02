@@ -188,3 +188,6 @@ Added TESTS/ALL.BAS master unattended BASIC regression with numbered cases, expe
 User runtime: DEMO all six checks pass. ALL.BAS POW/SQR display expected integers but exact equality fails; use 0.0001 tolerance only for these approximate functions. LEFT$ returns numeric .000001; RIGHT$, MID$, CHR$, STR$, ASC confirmed correct. Patched upstream legacy SUBSTRING_SETUP return-address increment to propagate page carry (suspected layout-sensitive cause, not yet verified against linker addresses or runtime). Preserve token ABI. Rebuild and rerun ALL.BAS pending.
 
 Runtime retest: LEFT$ fixed, ALL.BAS 16/17 pass; POW delta +3.66211E-04 (~1.43 ppm). Approximate assertions now use 10 ppm relative plus 1E-6 absolute tolerance; exact tests unchanged. Final rerun pending.
+
+### Regression baseline confirmed
+User confirmed all 17 master BASIC assertions pass after tolerance adjustment; earlier DEMO 6/6 pass. Checkpoint/regression-pass preserves current main. Separate disk, interactive and physical FPGA tests are not confirmed by this result. Next implementation: 32-source IRQ controller with RTL and firmware regression coverage.
