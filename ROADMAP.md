@@ -212,3 +212,5 @@ Timer regression added: CI timers_tb checks one-shot isolation, masked pending, 
 Version policy: development builds remain 1.<CI run number>, with .<attempt> appended only for reruns. Local builds use 1.<UTC timestamp>. First release will explicitly transition to 2.0; CI does not increment major version.
 
 Product identity: MGK-1 Personal Computer, MGK BASIC and MGK KERNAL. Startup banner uses 32-column title, version and CPU/VRAM specification; original Microsoft copyright retained. Build and browser verification pending.
+
+Build 1.125 failed: INIT exceeded BASROM by 6 bytes; relocate QT_BASIC and trailing copyright into fixed MGKEXT using pushseg/popseg. RTL 187 failed due reversed positional IRQ testbench ports; use named connections. Retest pending.

@@ -10,7 +10,7 @@ wire [3:0] events;
 wire irq;
 integer hits[0:3],i,j;
 mgk_timers dut(clk,reset,cs,we,addr,din,dout,events);
-irq_controller ic(clk,reset,ics,iwe,ia,id,iod,{19'b0,events,9'b0},irq);
+irq_controller ic(.clk(clk),.reset(reset),.cs(ics),.we(iwe),.addr(ia),.din(id),.sources({19'b0,events,9'b0}),.dout(iod),.irq(irq));
 always #5 clk=~clk;
 always @(posedge clk) if(!reset) for(integer k=0;k<4;k=k+1) if(events[k]) hits[k]=hits[k]+1;
 task wr(input [3:0] a,input [7:0] d);

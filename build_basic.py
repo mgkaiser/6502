@@ -64,8 +64,10 @@ print(banner, flush=True)
 # Keep each line within the 32-column console and retain upstream credit.
 splash = ["**** MGK-1 PERSONAL COMPUTER ***", "", banner.center(32).rstrip(), "65C02 / 256K VIDEO RAM".center(32).rstrip(), ""]
 assert all(len(line) <= 32 for line in splash)
+s = replace_once(s, "QT_BASIC:\n", '.pushseg\n.segment "MGKEXT"\nQT_BASIC:\n')
 s = replace_once(s, 'OSI 6502 BASIC VERSION 1.0 REV 3.2', '",13,"'.join(splash))
 s = replace_once(s, 'COPYRIGHT 1977 BY MICROSOFT CO.', 'COPYRIGHT 1977 MICROSOFT CO.')
+s += '\n.popseg\n'
 p.write_text(s)
 # Enter native STOP with carry and zero set, preserving the caller stack.
 p = up / "osi_iscntc.s"
