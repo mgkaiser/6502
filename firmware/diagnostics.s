@@ -251,6 +251,7 @@ advance_report:
  jsr irq_sprite_test
  jsr timer_test
  jsr irq_api_test
+ jsr reu_test
  ; Summary is not itself a test. Reserve space before printing.
  lda diag_lines
  cmp #20
@@ -836,6 +837,338 @@ irq_api_test:
  lda #'Z'
  jsr report
  rts
+
+; REU tests use scratch RAM outside diagnostic image and KERNAL workspace.
+reu_test:
+ sei
+ stz $bf8d
+ stz $bf84
+ lda #8
+ sta $bf88
+ stz $bfca
+ lda #6
+ sta $bfc0
+ lda #$34
+ sta $bfc2
+ lda #$12
+ sta $bfc3
+ lda #$56
+ sta $bfc4
+ lda #$78
+ sta $bfc5
+ lda #1
+ sta $bfc6
+ lda #16
+ sta $bfc7
+ stz $bfc8
+ lda $bfc2
+ cmp #$34
+ bne @a_fail
+ lda $bfc3
+ cmp #$12
+ bne @a_fail
+ lda $bfc4
+ cmp #$56
+ bne @a_fail
+ lda $bfc5
+ cmp #$78
+ bne @a_fail
+ lda $bfc6
+ cmp #1
+ bne @a_fail
+ lda $bfc7
+ cmp #16
+ bne @a_fail
+ lda $bfc8
+ bne @a_fail
+ ldx #0
+ bra @a_report
+@a_fail:
+ ldx #1
+@a_report:
+ lda #'A'
+ jsr reu_report
+ lda $bfcc
+ cmp #18
+ bcc @b_fail
+ cmp #25
+ bcs @b_fail
+ ldx #0
+ bra @b_report
+@b_fail:
+ ldx #1
+@b_report:
+ lda #'B'
+ jsr reu_report
+ ldx #15
+@seed:
+ txa
+ eor #$a5
+ sta $a200,x
+ stz $a300,x
+ dex
+ bpl @seed
+ jsr reu_setup
+ lda #$80
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @c_fail
+ ldx #0
+ bra @c_report
+@c_fail:
+ ldx #1
+@c_report:
+ lda #'C'
+ jsr reu_report
+ lda #$a3
+ sta $bfc3
+ lda #$81
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @d_fail
+ ldx #0
+ bra @d_report
+@d_fail:
+ ldx #1
+@d_report:
+ lda #'D'
+ jsr reu_report
+ ldy #15
+@compare:
+ tya
+ eor #$a5
+ cmp $a300,y
+ bne @e_fail
+ dey
+ bpl @compare
+ ldx #0
+ bra @e_report
+@e_fail:
+ ldx #1
+@e_report:
+ lda #'E'
+ jsr reu_report
+ lda #$5a
+ sta $bfcb
+ lda #$82
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @f_fail
+ lda #$81
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @f_fail
+ ldy #15
+@fill:
+ lda $a300,y
+ cmp #$5a
+ bne @f_fail
+ dey
+ bpl @fill
+ ldx #0
+ bra @f_report
+@f_fail:
+ ldx #1
+@f_report:
+ lda #'F'
+ jsr reu_report
+ jsr reu_setup
+ lda #$f8
+ sta $bfc4
+ lda #$ff
+ sta $bfc5
+ stz $bfc6
+ lda #$80
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @g_fail
+ lda #$a3
+ sta $bfc3
+ lda #$81
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @g_fail
+ ldy #15
+@cross:
+ tya
+ eor #$a5
+ cmp $a300,y
+ bne @g_fail
+ dey
+ bpl @cross
+ ldx #0
+ bra @g_report
+@g_fail:
+ ldx #1
+@g_report:
+ lda #'G'
+ jsr reu_report
+ jsr reu_setup
+ lda #$ff
+ sta $bfc4
+ sta $bfc5
+ sta $bfc6
+ lda #$80
+ sta $bfc1
+ jsr reu_wait
+ cmp #4
+ bne @h_fail
+ ldx #0
+ bra @h_report
+@h_fail:
+ ldx #1
+@h_report:
+ lda #'H'
+ jsr reu_report
+ jsr reu_setup
+ lda #$bf
+ sta $bfc3
+ lda #$81
+ sta $bfc1
+ jsr reu_wait
+ cmp #4
+ bne @i_fail
+ lda #$c0
+ sta $bfc3
+ lda #$81
+ sta $bfc1
+ jsr reu_wait
+ cmp #4
+ bne @i_fail
+ ldx #0
+ bra @i_report
+@i_fail:
+ ldx #1
+@i_report:
+ lda #'I'
+ jsr reu_report
+ jsr reu_setup
+ ldx #$37
+ ldy #$69
+ sec
+ lda #$80
+ sta $bfc1
+ bcc @j_fail
+ cmp #$80
+ bne @j_fail
+ cpx #$37
+ bne @j_fail
+ cpy #$69
+ bne @j_fail
+ jsr reu_wait
+ cmp #2
+ bne @j_fail
+ ldx #0
+ bra @j_report
+@j_fail:
+ ldx #1
+@j_report:
+ lda #'J'
+ jsr reu_report
+ stz reu_hits
+ lda #<reu_handler
+ sta $bbc6
+ lda #>reu_handler
+ sta $bbc7
+ lda #8
+ sta $bf88
+ sta $bf84
+ lda #1
+ sta $bfca
+ sta $bf8d
+ cli
+ lda #$80
+ sta $bfc1
+ jsr reu_wait
+ ldy #0
+@irqwait:
+ dey
+ bne @irqwait
+ sei
+ stz $bf8d
+ stz $bf84
+ lda reu_hits
+ cmp #1
+ bne @k_fail
+ ldx #0
+ bra @k_report
+@k_fail:
+ ldx #1
+@k_report:
+ lda #'K'
+ jsr reu_report
+ sei
+ stz $bf8d
+ stz $bf84
+ lda #8
+ sta $bf88
+ lda #$80
+ sta $bfc1
+ jsr reu_wait
+ cmp #2
+ bne @l_fail
+ lda $bf80
+ and #8
+ beq @l_fail
+ lda #8
+ sta $bf88
+ lda $bf80
+ and #8
+ bne @l_fail
+ ldx #0
+ bra @l_report
+@l_fail:
+ ldx #1
+@l_report:
+ lda #'L'
+ jsr reu_report
+ stz $bfca
+ lda #8
+ sta $bf88
+ lda #6
+ sta $bfc0
+ rts
+reu_setup:
+ stz $bfc2
+ lda #$a2
+ sta $bfc3
+ stz $bfc4
+ stz $bfc5
+ stz $bfc6
+ lda #16
+ sta $bfc7
+ stz $bfc8
+ rts
+reu_wait:
+ phx
+ ldx #0
+@poll:
+ lda $bfc0
+ and #7
+ cmp #1
+ bne @exit
+ dex
+ bne @poll
+@exit:
+ plx
+ rts
+reu_handler:
+ inc reu_hits
+ rts
+reu_hits: .byte 0
+reu_report:
+ pha
+ lda #'R'
+ jsr diag_out
+ pla
+ jmp report
+
 timer_hits: .res 4,0
 timer_index: .byte 0
 saved_handler: .word 0
@@ -844,4 +1177,4 @@ timeout: .byte 0
 actual: .byte 0
 expected: .byte 0
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,"RA-RL REU DMA AND IRQ",13,0

@@ -18,3 +18,5 @@ DEMO pauses after 26 output lines. Capture each page before pressing a key; fina
 Final summary reports executed, passed and failed counts in decimal; T is not counted. Expected clean run: 024 executed, 024 passed, 000 failed. Header traversal uses 16-bit pointer.
 
 Bus arbiter timing test runs in RTL CI; integrated CPU DMA/IRQ tests remain pending.
+
+DEMO adds RA–RL (12 REU checks): register readback, capacity exponent 18–24, RAM-to-REU, REU-to-RAM, round trip, fill, 64 KiB crossing, invalid REU address, I/O and ROM rejection, CPU register/carry resume, delivered IRQ3, masked pending/W1C. Expected total 36. Uses scratch RAM A200/A300 and overwrites REU bytes 0–15 and FFF8–10007. Reset exits. CI and browser runtime pending; polling is bounded only while CPU runs, not if arbiter deadlocks.

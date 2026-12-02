@@ -148,3 +148,5 @@ DEMO final page shows decimal executed/passed/failed totals and T result; 24 cur
 Phase 2 REU standalone controller and proposed register map: [REU](firmware/REU.md). Not yet connected to CPU I/O.
 
 REU DMA and separate bus arbiter are connected in both RTL tops (validation pending); see [REU specification](firmware/REU.md).
+
+DEMO adds RA–RL (12 REU checks): register readback, capacity exponent 18–24, RAM-to-REU, REU-to-RAM, round trip, fill, 64 KiB crossing, invalid REU address, I/O and ROM rejection, CPU register/carry resume, delivered IRQ3, masked pending/W1C. Expected total 36. Uses scratch RAM A200/A300 and overwrites REU bytes 0–15 and FFF8–10007. Reset exits. CI and browser runtime pending; polling is bounded only while CPU runs, not if arbiter deadlocks.
