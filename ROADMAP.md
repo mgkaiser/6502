@@ -162,3 +162,6 @@ Cold boot: immutable bootstrap verifies firmware image integrity and shadow RAM 
 - Front panel: power, RESET, RESTORE, factory RECOVERY, power/SD activity and software-controlled status LEDs. Warm reset versus cold firmware reload; independent diagnostic LED codes.
 - POST: quick cold-boot diagnostics and optional extended destructive tests; validate firmware, memory, banking/protection, interrupts, timers and peripherals; optional absent devices nonfatal, fatal faults enter recovery. Report detected capacities and results before BASIC READY.
 All requirements are design scope, not completed implementations. Register allocations outside explicitly reserved ranges, component selection, electrical details and performance targets require validation. Preserve rollback checkpoint and existing software compatibility where practical.
+
+## World, camera and physics subsystem
+Approved: [world, camera, collision and physics specification](firmware/WORLD_PHYSICS.md). Pair-specific pixel collision, offscreen simulation, platform physics and extended maps with independent camera. Implementation pending.
