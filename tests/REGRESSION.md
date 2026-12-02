@@ -9,3 +9,6 @@ Master BASIC suite: LOAD "TESTS/ALL.BAS" then RUN (or CHDIR "TESTS" and LOAD "AL
 POW and SQR use tolerance 1E-6 + 1E-5 * ABS(expected); integer arithmetic and string assertions remain exact. Runtime confirmed LEFT$ repair and 16/17 assertions before tolerance adjustment.
 
 IRQ/sprite DEMO cases Q (four delivered IRQs), X/Y (position), M (remaining movement), F (animation frame), U/W (VRAM position), G (VRAM glyph low byte). Bounded wait; mismatch prints expected and actual hex before case result. Tests exercise actual fixed-ROM sprite service, not BASIC command parsing. Reset after DEMO.
+
+### KERNAL IRQ API (DEMO)
+J installs source 9 and checks vector/carry; E enables source 9, checks I preservation and real timer delivery; D disables with I clear and verifies masked pending without delivery; N rejects invalid sources; Z checks source 31 vector and mask boundary. All must report P. Waits are bounded. Reset after DEMO.

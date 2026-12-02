@@ -243,6 +243,7 @@ advance_report:
  jsr report
  jsr irq_sprite_test
  jsr timer_test
+ jsr irq_api_test
  lda failures
  beq all_pass
  ldx #1
@@ -551,6 +552,162 @@ timer2:
 timer3:
  inc timer_hits+3
  rts
+irq_api_test:
+ sei
+ stz $bf8d
+ stz $bf85
+ stz $bf87
+ lda #$ff
+ sta $bf89
+ sta $bf8b
+ stz timer_hits
+ ; J: install source 9 and verify pointer and carry.
+ lda #9
+ ldx #<timer0
+ ldy #>timer0
+ jsr $f009
+ bcs @install_fail
+ lda $bbd2
+ cmp #<timer0
+ bne @install_fail
+ lda $bbd3
+ cmp #>timer0
+ bne @install_fail
+ ldx #0
+ bra @install_report
+@install_fail:
+ ldx #1
+@install_report:
+ lda #'J'
+ jsr report
+ ; E: enable source 9, preserve SEI, then deliver a real timer IRQ.
+ lda #9
+ jsr $f00c
+ bcs @enable_fail
+ php
+ pla
+ and #4
+ beq @enable_fail
+ lda $bf85
+ cmp #2
+ bne @enable_fail
+ lda $bf8d
+ and #1
+ beq @enable_fail
+ stz $bf92
+ lda #$ff
+ sta $bf90
+ stz $bf91
+ lda #1
+ sta $bf92
+ cli
+ ldy #0
+@wait:
+ dey
+ bne @wait
+ sei
+ lda timer_hits
+ cmp #1
+ bne @enable_fail
+ ldx #0
+ bra @enable_report
+@enable_fail:
+ sei
+ ldx #1
+@enable_report:
+ lda #'E'
+ jsr report
+ ; D: disable with I clear; expiry remains pending but not delivered.
+ cli
+ lda #9
+ jsr $f00f
+ bcs @disable_fail
+ php
+ pla
+ and #4
+ bne @disable_fail
+ lda $bf85
+ and #2
+ bne @disable_fail
+ lda #1
+ sta $bf92
+ ldy #0
+@masked_wait:
+ dey
+ bne @masked_wait
+ sei
+ lda timer_hits
+ cmp #1
+ bne @disable_fail
+ lda $bf81
+ and #2
+ beq @disable_fail
+ ldx #0
+ bra @disable_report
+@disable_fail:
+ sei
+ ldx #1
+@disable_report:
+ lda #'D'
+ jsr report
+ stz $bf8d
+ stz $bf85
+ lda #2
+ sta $bf89
+ ; N: reject out-of-range sources without changing masks.
+ lda #32
+ jsr $f009
+ bcc @invalid_fail
+ lda #255
+ jsr $f00c
+ bcc @invalid_fail
+ lda #32
+ jsr $f00f
+ bcc @invalid_fail
+ lda $bf85
+ ora $bf87
+ ora $bf8d
+ bne @invalid_fail
+ ldx #0
+ bra @invalid_report
+@invalid_fail:
+ ldx #1
+@invalid_report:
+ lda #'N'
+ jsr report
+ ; Z: boundary source 31, independent enable/disable.
+ lda #31
+ ldx #<timer0
+ ldy #>timer0
+ jsr $f009
+ bcs @boundary_fail
+ lda $bbfe
+ cmp #<timer0
+ bne @boundary_fail
+ lda $bbff
+ cmp #>timer0
+ bne @boundary_fail
+ lda #31
+ jsr $f00c
+ bcs @boundary_fail
+ lda $bf87
+ cmp #$80
+ bne @boundary_fail
+ lda #31
+ jsr $f00f
+ bcs @boundary_fail
+ lda $bf87
+ bne @boundary_fail
+ ldx #0
+ bra @boundary_report
+@boundary_fail:
+ ldx #1
+@boundary_report:
+ stz $bf8d
+ stz $bf87
+ lda #'Z'
+ jsr report
+ rts
 timer_hits: .res 4,0
 timer_index: .byte 0
 saved_handler: .word 0
@@ -559,4 +716,4 @@ timeout: .byte 0
 actual: .byte 0
 expected: .byte 0
 header:
- .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"NEW FAIL: EXP GOT (HEX)",13,0
+ .byte "MGK DIAGNOSTICS",13,"R RAM B BANK V VRAM I IO",13,"C CPU A VRAM ADVANCE",13,"P PASS F FAIL T TOTAL",13,"R/V FAIL: ADDR EXP GOT (HEX)",13,"Q IRQ X/Y MOVE M REM F FRAME",13,"U/W VRAM XY G GLYPH",13,"H MASKED 0-3 TIMER IRQ",13,"J INSTALL E ENABLE D DISABLE",13,"N INVALID Z SOURCE 31",13,"NEW FAIL: EXP GOT (HEX)",13,0

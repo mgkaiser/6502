@@ -138,3 +138,5 @@ Timer diagnostics: DEMO H checks masked pending bits; 0–3 check one-shot IRQ d
 Development versioning: 1.<CI run number> (optional .<attempt> for reruns); local builds use 1.<UTC timestamp>. Major version 2.0 is reserved for the first release.
 
 Phase 1 IRQ API and timers: see firmware/INTERRUPTS.md. RESTORE uses raw browser key $1C or externally debounced FPGA restore_n; deferred BASIC STOP, not a hard reset.
+
+DEMO IRQ API regression: J install, E enable/deliver, D disable/masked pending, N invalid source, Z source 31 boundary.

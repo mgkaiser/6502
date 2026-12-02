@@ -224,3 +224,5 @@ Phase 1 closeout: BASIC build 128 passed; timer periodic test waits one addition
 User confirmed build 1.129 all tests pass. Phase 1 direct video register migration: browser BF00–BF35 direct, BF36–BF3F and BFFE/BFFF reserved; console and BASIC graphics migrated, video testbench updated. FPGA extended video remains unsupported; CI and browser validation pending. RESTORE and interrupt API remain outstanding.
 
 Phase 1: CI BASIC 130 and RTL 193 passed. Add fixed IRQ API F009/F00C/F00F, timer register documentation, deferred RESTORE NMI request at BB84, browser raw $1C and FPGA restore_n. Safe polling recovery only; hard lock recovery, browser key forwarding, API regression and CI verification outstanding.
+
+User confirmed all browser tests including RESTORE, direct registers, DEMO and BASIC regression pass. Added DEMO J/E/D/N/Z tests of fixed IRQ API, real timer delivery, masked pending, I preservation and source bounds. New build and browser test pending before Phase 1 checkpoint.
