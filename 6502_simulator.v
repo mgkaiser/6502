@@ -21,38 +21,39 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire [7:0] data_bus_out;
   wire write_enable;
 
-  // Video I/O occupies the top 16 bytes of the RAM window.
-  wire io_select = (addr_bus[15:4] == 12'h7FF);
-  wire banked_ram = addr_bus[15:14]==2'b10 && (rom_bank==8'h80 || rom_bank==8'h81);
-  wire ram_select = (~addr_bus[15] && !io_select) || banked_ram;
-  wire rom_select = addr_bus[15] && !banked_ram;
-  wire [15:0] ram_addr = banked_ram ? {1'b1,rom_bank[0],addr_bus[13:0]} : {1'b0,addr_bus[14:0]};
+  // New CPU map: 48 KiB less I/O, 8 KiB banked, 8 KiB fixed.
+  wire io_select = addr_bus[15:8] == 8'hBF;
+  wire legacy_io = addr_bus[15:4] == 12'hBFF;
+  wire ram_select = addr_bus < 16'hBF00;
+  wire rom_select = addr_bus >= 16'hC000;
+  wire [15:0] ram_addr = addr_bus;
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
   reg [7:0] rom_bank;
-  wire bank_select = addr_bus == 16'h7FFD;
+  wire bank_select = addr_bus == 16'hBFFD;
   always @(posedge clk) begin
     if (reset) rom_bank <= 8'd0;
     else if (bank_select && write_enable) rom_bank <= data_bus_out;
   end
   wire [7:0] io_read_data, keyboard_data;
-  wire keyboard_select = io_select && (addr_bus[3:0]>=4'd8 && addr_bus[3:0]<=4'd10);
+  wire keyboard_select = legacy_io && (addr_bus[3:0]>=4'd8 && addr_bus[3:0]<=4'd10);
   keyboard kbd(.clk(clk),.reset(reset),.keycode(keycode),.keystrobe(keystrobe),.cs(keyboard_select),.we(write_enable),.addr(addr_bus[1:0]),.din(data_bus_out),.dout(keyboard_data));
 
-  wire spi_select = addr_bus == 16'h7FFB || addr_bus == 16'h7FFC;
+  wire spi_select = addr_bus == 16'hBFFB || addr_bus == 16'hBFFC;
   wire [7:0] spi_data;
   wire sd_cs_n, sd_sclk, sd_mosi, sd_miso;
   sd_card_sim card(.cs_n(sd_cs_n),.sclk(sd_sclk),.mosi(sd_mosi),.miso(sd_miso));
   spi_controller spi(.clk(clk),.reset(reset),.cs(spi_select),.we(write_enable),
-    .addr(addr_bus==16'h7FFC),.din(data_bus_out),.dout(spi_data),
+    .addr(addr_bus==16'hBFFC),.din(data_bus_out),.dout(spi_data),
     .sd_cs_n(sd_cs_n),.sd_sclk(sd_sclk),.sd_mosi(sd_mosi),.sd_miso(sd_miso));
-  // IO reads take priority over RAM; ROM occupies $8000-$FFFF.
+  // IO reads take priority over RAM; ROM occupies $C000-$FFFF.
   assign data_bus_in = rom_select ? rom_data :
                        bank_select ? rom_bank :
                        spi_select ? spi_data :
                        keyboard_select ? keyboard_data :
-                       io_select  ? io_read_data :
+                       legacy_io ? io_read_data :
+                       io_select ? 8'hFF :
                                     ram_data;
 
   RAM_sync #(.A(16), .D(8)) ram (
@@ -64,13 +65,13 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   );
 
   ROM_sync #(
-    .A(15),
+    .A(14),
     .D(8)
   ) rom (
     .clk(clk),
-    .addr(addr_bus[14:0]),
+    .addr(addr_bus[13:0]),
     .dout(rom_data),
-    .bank(rom_bank[7:3]==0 ? rom_bank[2:0] : 3'd7)
+    .bank(rom_bank[7:4]==0 ? rom_bank[3:0] : 4'd15)
   );
 
   wire ready = 1'b1;
@@ -94,7 +95,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   video_chip video (
     .clk(clk),
     .reset(reset),
-    .cs(io_select && !keyboard_select && !bank_select && !spi_select),
+    .cs(legacy_io && !keyboard_select && !bank_select && !spi_select),
     .reg_addr(addr_bus[3:0]),
     .we(write_enable),
     .din(data_bus_out),

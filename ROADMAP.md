@@ -165,3 +165,6 @@ All requirements are design scope, not completed implementations. Register alloc
 
 ## World, camera and physics subsystem
 Approved: [world, camera, collision and physics specification](firmware/WORLD_PHYSICS.md). Pair-specific pixel collision, offscreen simulation, platform physics and extended maps with independent camera. Implementation pending.
+
+### Migration implementation checkpoint
+CPU top-level decode migrated to BF00 I/O, C000 banked ROM and E000 fixed ROM; CPU-mapped expansion RAM removed. This intermediate source commit is not bootable until ROM module, firmware, generated images and tests are migrated. BPEEK/BPOKE token IDs reserved, implementation removal pending.
