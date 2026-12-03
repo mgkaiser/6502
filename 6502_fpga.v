@@ -101,6 +101,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
                        spi_select ? spi_data :
                        (legacy_io || gdc_select) ? io_read_data :
                        irq_select ? irq_data :
+                       addr_bus==16'hBFEC ? PIXEL_DIV :
                        bench_select ? bench_data :
                        math_select ? math_data :
                        timer_select ? timer_data :

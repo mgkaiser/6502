@@ -107,6 +107,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
                        keyboard_select ? keyboard_data :
                        video_select ? io_read_data :
                        irq_select ? irq_data :
+                       addr_bus==16'hBFEC ? PIXEL_DIV :
                        bench_select ? bench_data :
                        math_select ? math_data :
                        timer_select ? timer_data :

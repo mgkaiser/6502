@@ -37,7 +37,7 @@ initial begin
 end
 initial begin
 repeat(3) @(negedge clk);reset=0;
-rd(8'hFE,8'hFF);rd(8'hFF,8'hFF);rd(8'h36,0);rd(8'hF4,1);rd(8'hF5,0);
+rd(8'hFE,8'hFF);rd(8'hFF,8'h00);rd(8'h36,0);rd(8'hF4,1);rd(8'hF5,0);
 ptr(18'h3ffff);wr(8'hF3,8'h42);rd(8'hF0,0);rd(8'hF1,0);rd(8'hF2,0);
 ptr(18'h3ffff);rd(8'hF3,8'h42);
 wr(8'hF4,0);ptr(18'h10000);wr(8'hF3,8'h12);rd(8'hF1,1);wr(8'hF4,1);
