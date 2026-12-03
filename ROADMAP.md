@@ -342,3 +342,5 @@ Roadmap only; no immediate implementation.
 - Provide an MGK-1 cc65 target/profile: ca65/ld65 configuration for current RAM/ROM/I/O map, startup (crt0), stack/zero-page allocation, BSS initialization, executable packaging compatible with BLOAD/BRUN, and documented calling conventions. Include C headers for KERNAL, video/GDC, REU, IRQ, timers and disk; assembly wrappers and runtime/library integration for console and file I/O. Distinguish standalone RAM applications from ROM-bank builds and BASIC-callable routines.
 - Supply reproducible cl65 or equivalent build commands, Makefile/example projects, a minimal hello-world and graphics/DMA demo, and CI compile/link plus emulator regression tests for binary round trips, invalid ranges, entry/return behavior and C runtime startup.
 - Keep linker layout, reserved workspace, KERNAL ABI and BASIC.md/README synchronized with the architecture; evaluate upstream cc65 target contribution after local support is stable.
+
+2026-12-02: RTL CI blocked by outdated positional video testbench ports. Convert to named connections, tie unused DMA/list inputs low. Add BASIC triangle edge checks. CI acceptance pending.
