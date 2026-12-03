@@ -1,6 +1,7 @@
 `include "bus_arbiter.v"
 `include "reu.v"
 `include "timers.v"
+`include "math_accel.v"
 `include "irq_controller.v"
 `include "spi_controller.v"
 `include "sd_card_sim.v"
@@ -60,6 +61,9 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     if (reset) rom_bank <= 8'd0;
     else if (cpu_access && bank_select && write_enable) rom_bank <= data_bus_out;
   end
+  wire [7:0] math_data;
+  wire math_select=addr_bus[15:4]==12'hBFB;
+  mgk_math math_unit(.clk(clk),.reset(reset),.cs(cpu_access && math_select),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(math_data));
   wire [7:0] timer_data;
   wire [3:0] timer_events;
   wire timer_select = addr_bus[15:4] == 12'hBF9;
@@ -88,6 +92,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
                        keyboard_select ? keyboard_data :
                        video_select ? io_read_data :
                        irq_select ? irq_data :
+                       math_select ? math_data :
                        timer_select ? timer_data :
                        io_select ? 8'hFF :
                                     ram_data;
