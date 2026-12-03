@@ -61,6 +61,21 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     if (reset) rom_bank <= 8'd0;
     else if (cpu_access && bank_select && write_enable) rom_bank <= data_bus_out;
   end
+  reg [31:0] bench_cycles,bench_snapshot;
+  wire bench_select=addr_bus[15:2]==14'h2FFA;
+  always @(posedge clk) begin
+    if(reset) begin bench_cycles<=0;bench_snapshot<=0;end
+    else begin
+      bench_cycles<=bench_cycles+32'd1;
+      if(cpu_access && write_enable && bench_select) begin
+        if(data_bus_out==0) bench_cycles<=0;
+        else bench_snapshot<=bench_cycles;
+      end
+    end
+  end
+  wire [7:0] bench_data=addr_bus[1:0]==0?bench_snapshot[7:0]:
+    addr_bus[1:0]==1?bench_snapshot[15:8]:
+    addr_bus[1:0]==2?bench_snapshot[23:16]:bench_snapshot[31:24];
   wire [7:0] math_data;
   wire math_select=addr_bus[15:4]==12'hBFB;
   mgk_math math_unit(.clk(clk),.reset(reset),.cs(cpu_access && math_select),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(math_data));
@@ -92,6 +107,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
                        keyboard_select ? keyboard_data :
                        video_select ? io_read_data :
                        irq_select ? irq_data :
+                       bench_select ? bench_data :
                        math_select ? math_data :
                        timer_select ? timer_data :
                        io_select ? 8'hFF :
