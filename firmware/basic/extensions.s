@@ -273,9 +273,13 @@ gh=$021f
 MGK_MODE:
  jsr GETBYT
  cpx #3
- bne :+
+ bcc :+
+ cpx #5
+ bcs :+
+ dex
+ dex
+ dex
  lda #6
- ldx #0
  jmp $ffdc
 :
  cpx #3

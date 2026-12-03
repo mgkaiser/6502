@@ -147,3 +147,5 @@ Native polygon demo: bank 6, invoked by BASIC MODE 3 / GRAPHICS/NATIVE.BAS. Hard
 Performance normalization: BFEC reads PIXEL_DIV; NATIVE.BAS uses 309*262*60*divider cycles/sec instead of assuming FPGA clock. RTL #253 failure was stale FF reset expectation after page flip allocation; updated test. Stage-specific profiling pending.
 
 Integrated iterative divider commands 3/4/5, geometry.inc Q8.8 math helpers, DIVHW.BAS regression. SD builder now chains directory clusters. Full 3D geometry and stage profiling still pending.
+
+Precomputed geometry benchmark: MODE 4 / GRAPHICS/PRECALC.BAS generates the same 60 frames of XY vertices before resetting the cycle counter, then replays cached coordinates with identical DMA, GDC clear/fill and vblank flip. MODE 3 remains live geometry. Scratch A000-A022 and A100-A2DF, REU 0-26 destructive; compare normalized FPS. Build and runtime validation pending.
