@@ -334,6 +334,16 @@ Approved for future development, not the immediate implementation queue. Keep in
 
 Status: deferred design only; no hardware or firmware implementation authorized at this stage.
 
+## Planned: zero-page virtual register ABI
+
+Roadmap only; no immediate implementation.
+
+- Reserve a contiguous 32-byte zero-page block for sixteen little-endian 16-bit virtual registers R0–R15. Audit BASIC, KERNAL and cc65 zero-page allocations before choosing a fixed absolute address; publish a definitive low-RAM ownership map including page 1 hardware stack and page 2 workspace.
+- Proposed ABI: R0–R3 arguments/results (R0 primary, R1 secondary), R4–R7 caller-saved scratch, R8–R15 callee-saved. Support indirect pointers, paired 32-bit values and 24-bit REU/VRAM addresses (define padding and register-pair ordering).
+- Keep the block available to BASIC-callable machine code as well as standalone native programs where feasible. Keep compiler-private cc65 zero-page workspace separate; provide symbolic definitions and assembly wrappers. Preserve existing KERNAL entry points and calling conventions.
+- IRQ/NMI handlers preserve virtual registers they modify; future lightweight thread contexts save/restore the register block. Define reentrancy and ownership rules.
+- Document ABI and linker reservations; test BASIC coexistence, native calls, register preservation, interrupts and far-memory operations before acceptance.
+
 ## Planned: native binary programs and cc65 target support
 
 Roadmap only; no immediate implementation.
