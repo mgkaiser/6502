@@ -145,3 +145,5 @@ Benchmark cycle counter $BFE8–$BFEB: write zero to reset running 32-bit system
 Native polygon demo: bank 6, invoked by BASIC MODE 3 / GRAPHICS/NATIVE.BAS. Hardware Q8.8 trig and signed multiply generate four vertices, REU list clear/fill, vblank flip, 60 frames or key exit, cycle snapshot and FPS. Scratch A000-A020 and REU 0-26 destructive; interrupts masked during demo. MODE 3 is a demo entry, not a display mode. Dedicated polygon-only benchmark and cube remain pending. Build/runtime validation pending.
 
 Performance normalization: BFEC reads PIXEL_DIV; NATIVE.BAS uses 309*262*60*divider cycles/sec instead of assuming FPGA clock. RTL #253 failure was stale FF reset expectation after page flip allocation; updated test. Stage-specific profiling pending.
+
+Integrated iterative divider commands 3/4/5, geometry.inc Q8.8 math helpers, DIVHW.BAS regression. SD builder now chains directory clusters. Full 3D geometry and stage profiling still pending.

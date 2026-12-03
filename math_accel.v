@@ -4,6 +4,16 @@ module mgk_math(input clk,reset,cs,we,input [3:0] addr,input [7:0] din,output re
 reg [15:0] a,b,angle;
 reg [31:0] product;
 reg [15:0] sine,cosine;
+reg [31:0] dividend,quotient;
+reg [16:0] remainder;
+reg [15:0] divisor;
+reg [5:0] steps;
+reg div_error,negate_result;
+wire [16:0] trial={remainder[15:0],dividend[31]};
+wire take_bit=trial>={1'b0,divisor};
+wire [31:0] next_q={quotient[30:0],take_bit};
+wire [31:0] numerator={8'b0,a,8'b0};
+wire [31:0] signed_num=a[15]?32'd0-{{8{a[15]}},a,8'b0}:numerator;
 wire [31:0] ua={16'b0,a},ub={16'b0,b};
 wire [31:0] unsigned_product=ua*ub;
 wire [31:0] signed_product=unsigned_product-(a[15]?{b,16'b0}:32'b0)-(b[15]?{a,16'b0}:32'b0);
@@ -85,15 +95,29 @@ begin
 end
 endfunction
 always @(posedge clk) begin
- if(reset) begin a<=0;b<=0;angle<=0;product<=0;sine<=0;cosine<=0;end
- else if(cs && we) case(addr)
+ if(reset) begin a<=0;b<=0;angle<=0;product<=0;sine<=0;cosine<=0;steps<=0;div_error<=0;dividend<=0;quotient<=0;remainder<=0;divisor<=0;negate_result<=0;end
+ else if(steps!=0) begin
+ dividend<={dividend[30:0],1'b0};
+ remainder<=take_bit?trial-{1'b0,divisor}:trial;
+ quotient<=next_q;
+ steps<=steps-1'b1;
+ if(steps==1) product<=negate_result?32'd0-next_q:next_q;
+ end else if(cs && we) case(addr)
  0:a[7:0]<=din;1:a[15:8]<=din;2:b[7:0]<=din;3:b[15:8]<=din;
  8:angle[7:0]<=din;9:angle[15:8]<=din;
- 14:case(din)
+ 14:begin div_error<=0;case(din)
  0:product<=unsigned_product;
  1:product<=signed_product;
  2:begin sine<=trig(angle[15:8]);cosine<=trig(angle[15:8]+8'd64);end
- endcase
+ 3,4,5:begin
+ if(b==0) begin div_error<=1;product<=0;end
+ else begin
+ dividend<=din==5?32'd65536:din==4?signed_num:numerator;
+ divisor<=din==4 && b[15]?16'd0-b:b;
+ negate_result<=din==4 && (a[15]^b[15]);
+ quotient<=0;remainder<=0;steps<=32;
+ end end
+ endcase end
  endcase
 end
 always @* begin
@@ -102,7 +126,7 @@ always @* begin
  4:dout=product[7:0];5:dout=product[15:8];6:dout=product[23:16];7:dout=product[31:24];
  8:dout=angle[7:0];9:dout=angle[15:8];
  10:dout=sine[7:0];11:dout=sine[15:8];12:dout=cosine[7:0];13:dout=cosine[15:8];
- 14:dout=0;15:dout=7;default:dout=255;
+ 14:dout={6'b0,div_error,steps!=0};15:dout=31;default:dout=255;
  endcase
 end
 endmodule
