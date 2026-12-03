@@ -100,7 +100,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          pc<=pc+24'd1;remaining<=remaining-16'd1;
          if(field==0) begin
            if(list_data==8'hff) begin busy<=0;done<=1;event_irq<=active_irq;end
-           else if(list_data>8'd5 || list_data==8'd3) begin busy<=0;error<=1;event_irq<=active_irq;end
+           else if(list_data>8'd6 || list_data==8'd3) begin busy<=0;error<=1;event_irq<=active_irq;end
            else begin op<=list_data[2:0];field<=1;end
          end else begin
            args[field-4'd1]<=list_data;
@@ -110,7 +110,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        end
      end
      if(busy && state==SETUP) begin
-       if((op==3'd3 || op>3'd5) || cmd_hi>8'd3 || last_addr>=19'h3f900) begin
+       if((op==3'd3 || op>3'd6) || cmd_hi>8'd3 || last_addr>=19'h3f900) begin
          busy<=0;error<=1;event_irq<=active_irq;
        end else begin
          color<=cmd_color;base<=cmd_base;
@@ -123,7 +123,8 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          y<=op==0?cmd_y1:(cmd_y1<=cmd_y2?cmd_y1:cmd_y2);
          dx<=cfg_dx;dy<=cfg_dy;major<=cfg_major;
          ax<={2'b0,cfg_major[7:1]};ay<={2'b0,cfg_major[7:1]};
-         if(op==3'd4 || op==3'd5) begin
+         if(op==3'd6) begin x<=0;y<=0;left_x<=0;right_x<=255;top_y<=0;bottom_y<=239;state<=DRAW;end
+         else if(op==3'd4 || op==3'd5) begin
            if(!list_mode || args[0]<8'd3 || args[0]>8'd16) begin busy<=0;error<=1;event_irq<=active_irq;end
            else begin vertices<=args[0][4:0];vi<=0;field<=0;scan_min<=8'd255;scan_max<=0;state<=POLYFETCH;end
          end else state<=DRAW;

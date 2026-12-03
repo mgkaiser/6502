@@ -747,8 +747,12 @@ gdc_start:
 gdc_submit:
  php
  sei
- cmp #4
+ cmp #7
  bcs @invalid
+ cmp #4
+ beq @invalid
+ cmp #5
+ beq @invalid
  asl
  asl
  asl

@@ -41,6 +41,18 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   reg [17:0] vram_address;
   reg [7:0] vram_advance;
   reg [1:0] display_mode;
+  reg [1:0] flip_page,active_page;
+  reg flip_pending,flip_done,flip_override;
+  always @(posedge clk) begin
+    if(reset) begin flip_page<=0;active_page<=0;flip_pending<=0;flip_done<=0;flip_override<=0;end
+    else begin
+      if(vblank_event && flip_pending) begin active_page<=flip_page;flip_pending<=0;flip_done<=1;flip_override<=1;end
+      if(cs && we && reg_addr==8'hFF && !flip_pending) begin
+        if(din[7] && din[1:0]!=3) begin flip_page<=din[1:0];flip_pending<=1;flip_done<=0;end
+        else if(din[6]) begin flip_override<=0;flip_done<=0;end
+      end
+    end
+  end
   reg [7:0] ext_data [0:57];
   integer e;
   wire [17:0] bitmap_base = {ext_data[2][1:0],ext_data[1],ext_data[0]};
@@ -79,6 +91,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
 
   // Undefined registers read as $FF; writes are ignored.
   assign dout =
+      (reg_addr == 8'hFF) ? {flip_pending,flip_done,flip_override,3'b0,active_page} :
       (reg_addr == 8'hF0) ? vram_address[7:0] :
       (reg_addr == 8'hF1) ? vram_address[15:8] :
       (reg_addr == 8'hF2) ? {6'b0, vram_address[17:16]} :
@@ -180,7 +193,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
     .clk(clk),
     .reset(reset),
     .display_mode(display_mode),
-    .bitmap_base(bitmap_base),
+    .bitmap_base(flip_override ? {active_page,16'b0} : bitmap_base),
     .char_base(char_base),
     .fg_base(fg_base),
     .bg_base(bg_base),

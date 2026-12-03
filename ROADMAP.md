@@ -358,3 +358,5 @@ Roadmap only; no immediate implementation.
 - Keep linker layout, reserved workspace, KERNAL ABI and BASIC.md/README synchronized with the architecture; evaluate upstream cc65 target contribution after local support is stable.
 
 2026-12-02: RTL CI blocked by outdated positional video testbench ports. Convert to named connections, tie unused DMA/list inputs low. Add BASIC triangle edge checks. CI acceptance pending.
+
+Framebuffer management (implementation, validation pending): GDC opcode 6 CLEAR uses existing descriptor color/base, ignores coordinates, writes 61440 bytes asynchronously. F027 accepts A=6 (4/5 list-only). $BFFF write $80|page (0–2) queues aligned bitmap page at vblank; read bit7 pending, bit6 done, bit5 override, bits1:0 active page. Write $40 when idle restores legacy base immediately. Requests while pending ignored. Wait for GDC completion before requesting flip. $BFFE remains reserved for border. FPGA physical validation pending.

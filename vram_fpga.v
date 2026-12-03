@@ -1,6 +1,6 @@
 // FPGA backend. clk and fast_clk must be phase-related, fast_clk >= 16*pixel rate (system clk / PIXEL_DIV).
 // CPU port and scheduled renderer port are independent synchronous ports.
-module VRAM_fpga(input clk, fast_clk, reset, input [1:0] display_mode,
+module VRAM_fpga(input clk, fast_clk, reset, input [1:0] display_mode,input [17:0] bitmap_base,
  input [7:0] pixel_x,pixel_y, input [8:0] raster_x,raster_y,
  output [23:0] rgb, input [17:0] cpu_addr, input [7:0] cpu_din,
  output reg [7:0] cpu_dout, input cpu_we,cpu_re);
@@ -95,7 +95,7 @@ module VRAM_fpga(input clk, fast_clk, reset, input [1:0] display_mode,
    x<=x+1;
    if(x==255) begin field<=0;state<=target_y>=240?DONE:(mode==1||mode==2?TREQ:BREQ);end
  end
- BREQ:begin fetch_addr<={2'b0,target_y[7:0],x};state<=BWAIT;end
+ BREQ:begin fetch_addr<=bitmap_base+{2'b0,target_y[7:0],x};state<=BWAIT;end
  BWAIT:state<=BGET;
  BGET:begin bg_write(fetch_data);x<=x+1;if(x==255)begin sn<=63;state<=SLOAD;end else state<=BREQ;end
  TREQ:begin
