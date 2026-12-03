@@ -377,3 +377,5 @@ Integrated iterative divider commands 3/4/5, geometry.inc Q8.8 math helpers, DIV
 
 
 Temporary native/replay benchmarks retired; MODE accepts only 0–2, bank 6 reserved again. BFEC pixel divider and BFE8–EB cycle counter retained. Geometry library adds checked signed Q8.8 projection component and translation; full transforms, clipping, culling and sorting pending.
+
+GRAPHICS/CUBE.BAS: reference solid cube demo using BASIC floating-point Y/X rotations, camera translation, perspective projection, projected winding culling, descending face depth sort, REU GDC filled polygons and double buffering. Camera depth fixed at 5 with unit cube so near plane never crossed; clipping and native 3-axis library still outstanding. Demo uses A000 scratch and REU offset zero. Runtime validation pending.
