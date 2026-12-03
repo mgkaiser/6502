@@ -344,6 +344,10 @@ Roadmap only; no immediate implementation.
 - IRQ/NMI handlers preserve virtual registers they modify; future lightweight thread contexts save/restore the register block. Define reentrancy and ownership rules.
 - Document ABI and linker reservations; test BASIC coexistence, native calls, register preservation, interrupts and far-memory operations before acceptance.
 
+### Exploratory option: REU-backed stack frames (not approved for implementation)
+
+Investigate a 65816-style macro-based calling convention for the 65C02: R00–R07 as parameter/result registers and R08–R15 as local registers, forming a resident zero-page frame backed by an REU stack. Consider 24-bit extended stack/frame pointers, DMA frame spill/restore, named PARAM/LOCAL and FRAME_ENTER/FRAME_LEAVE macros, and optional larger frame-relative local blocks. Define outgoing argument staging before overwriting caller parameters, return-value preservation, stack bounds, interrupt safety and DMA ownership. Ordinary JSR/RTS still use page 1 and limit call depth. Evaluate firmware-only implementation and overhead before considering hardware assistance; keep cc65 compatibility and future per-thread contexts in mind. This is an exploratory alternative to the proposed register ABI above, not a commitment or immediate work item.
+
 ## Planned: native binary programs and cc65 target support
 
 Roadmap only; no immediate implementation.
