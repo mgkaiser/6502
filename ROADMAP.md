@@ -370,3 +370,5 @@ Math accelerator BFB0–BFBF: operands A/B little endian offsets 0–3, product 
 GRAPHICS/BENCH.BAS provides wall-clock comparison stages (100 BASIC trig pairs, 100 hardware trig pairs including register reads, 10 GDC clears); hardware cycle timing and native benchmark remain pending.
 
 Benchmark cycle counter $BFE8–$BFEB: write zero to reset running 32-bit system-clock counter; write nonzero to latch snapshot; read four little-endian snapshot bytes. Wraps at 2^32 cycles. BENCH.BAS reports cycles and equivalent milliseconds at nominal 19.42992 MHz, including BASIC loop/register overhead, not host wall time. Both tops implemented; validation pending.
+
+Native polygon demo: bank 6, invoked by BASIC MODE 3 / GRAPHICS/NATIVE.BAS. Hardware Q8.8 trig and signed multiply generate four vertices, REU list clear/fill, vblank flip, 60 frames or key exit, cycle snapshot and FPS. Scratch A000-A020 and REU 0-26 destructive; interrupts masked during demo. MODE 3 is a demo entry, not a display mode. Dedicated polygon-only benchmark and cube remain pending. Build/runtime validation pending.
