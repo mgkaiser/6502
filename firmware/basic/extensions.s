@@ -274,16 +274,6 @@ MGK_MODE:
  jsr GETBYT
  cpx #3
  bcc :+
- cpx #5
- bcs :+
- dex
- dex
- dex
- lda #6
- jmp $ffdc
-:
- cpx #3
- bcc :+
  jmp IQERR
 :
  lda #0

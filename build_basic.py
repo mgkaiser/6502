@@ -246,7 +246,7 @@ for n in range(2,15):
     if 3 <= n <= 5:
         bank += diagnostics[(n-3)*8192:(n-2)*8192]
         continue
-    run("ca65","-I",str(ROOT/"firmware"),"-D",f"BANK_ID={n}",str(ROOT/("firmware/sd.s" if n == 2 else "firmware/poly_native.s" if n == 6 else "firmware/expansion.s")),"-o",str(out/f"bank{n}.o"))
+    run("ca65","-I",str(ROOT/"firmware"),"-D",f"BANK_ID={n}",str(ROOT/("firmware/sd.s" if n == 2 else "firmware/expansion.s")),"-o",str(out/f"bank{n}.o"))
     run("ld65","-C",str(ROOT/"firmware/expansion.cfg"),str(out/f"bank{n}.o"),"-o",str(out/f"bank{n}.bin"))
     bank += (out/f"bank{n}.bin").read_bytes()
 assert len(bank)==114688
