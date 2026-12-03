@@ -366,3 +366,5 @@ SD framebuffer smoke tests: GRAPHICS/CLEAR.BAS checks first/middle/last pixel an
 GRAPHICS/POLYANI.BAS: rotating filled quadrilateral, REU list CLEAR + FILLPOLY + END, alternating bitmap pages 1/2 after GDC completion and vblank flip acknowledgement. Any key exits; bounded polling detects errors. BASIC trigonometry generates vertices; hardware math acceleration remains future work. Runtime validation pending.
 
 Math accelerator BFB0–BFBF: operands A/B little endian offsets 0–3, product little endian 4–7, angle 8–9 (65536 units/turn, upper 8 bits used), signed Q8.8 sine/cosine offsets 10–13. Write offset14 command 0 unsigned multiply, 1 signed multiply, 2 trig; results latched on write clock. Read offset14 zero (no busy), offset15 capability 7. Q8.8 multiplication returns full Q16.16 product; caller shifts as needed. Both tops wired. Memory-mapped assembly interface; dedicated KERNAL wrappers and regression validation pending.
+
+GRAPHICS/BENCH.BAS provides wall-clock comparison stages (100 BASIC trig pairs, 100 hardware trig pairs including register reads, 10 GDC clears); hardware cycle timing and native benchmark remain pending.
