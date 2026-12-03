@@ -379,3 +379,11 @@ Integrated iterative divider commands 3/4/5, geometry.inc Q8.8 math helpers, DIV
 Temporary native/replay benchmarks retired; MODE accepts only 0–2, bank 6 reserved again. BFEC pixel divider and BFE8–EB cycle counter retained. Geometry library adds checked signed Q8.8 projection component and translation; full transforms, clipping, culling and sorting pending.
 
 GRAPHICS/CUBE.BAS: reference solid cube demo using BASIC floating-point Y/X rotations, camera translation, perspective projection, projected winding culling, descending face depth sort, REU GDC filled polygons and double buffering. Camera depth fixed at 5 with unit cube so near plane never crossed; clipping and native 3-axis library still outstanding. Demo uses A000 scratch and REU offset zero. Runtime validation pending.
+
+
+## Planned: selectable CPU clock and graphics timing calibration (2026-12-03)
+
+- Default 6502 speed to 8 MHz; add a software-selectable I/O register for 1, 2, 4, or 8 MHz. Register address and encoding TBD.
+- Keep graphics, video timing and DMA clocks independent of CPU speed; prefer a CPU clock enable and safe switching at a bus-cycle boundary.
+- Compare visible animation updates, simulated cycle counts and host wall-clock time at each speed to investigate discrepancies between reported and observed frame rates.
+- Specification only; implementation and validation pending.
