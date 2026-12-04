@@ -17,7 +17,10 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   input [7:0] keycode;
   output keystrobe;
 
-  parameter PIXEL_DIV = 2;
+  // Browser captures one pixel per system clock; keep raster undivided.
+  parameter PIXEL_DIV = 1;
+  // Virtual CPU rate reference; browser wall time is not hardware time.
+  parameter CPU_RATE_HZ = 8000000;
   input clk, reset;
   output hsync, vsync;
   output [31:0] rgb;
@@ -47,7 +50,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire cpu_tick;
   wire [7:0] cpu_mhz;
   wire cpu_access = ready && cpu_tick && !reset;
-  mgk_cpu_speed #(.SYSTEM_HZ(4857480*PIXEL_DIV)) cpu_speed(
+  mgk_cpu_speed #(.SYSTEM_HZ(CPU_RATE_HZ)) cpu_speed(
     .clk(clk),.reset(reset),.write_speed(cpu_access && write_enable && addr_bus==16'hBFED),
     .din(data_bus_out),.speed(cpu_mhz),.tick(cpu_tick));
   wire [15:0] ram_addr = dma_grant ? dma_addr : addr_bus;

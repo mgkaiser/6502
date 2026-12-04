@@ -395,3 +395,5 @@ CPU speed regression wired into RTL CI before top-level compilation.
 KERNAL boot explicitly writes 8 to $BFED before peripheral initialization, restoring 8 MHz even when entered without a hardware reset. Ordinary BASIC warm entry does not change the selected speed. Firmware build and boot validation pending.
 
 CPU speed decoder uses an explicit combinational case statement to avoid ambiguous decimal literal/question-mark tokenization in browser Verilator. Clock rates and register behavior unchanged; browser compilation validation pending.
+
+Browser rendering regression: restore PIXEL_DIV=1 for one-pixel-per-clock capture. Browser CPU enable uses an 8 MHz virtual reference (1/8, 1/4, 1/2, full system-cycle throughput); FPGA timing unchanged. Browser raster-relative CPU throughput and nominal benchmark timing are not hardware-equivalent; browser visual validation pending.
