@@ -403,3 +403,6 @@ CUBE.BAS optimization: precompute 524 sets of four trig values at startup; anima
 GDC standalone regression: allow SETUP to complete before asserting invalid-surface status; preserve expected error and done bits. CI rerun pending; no RTL change.
 
 CUBE.BAS remains in text mode during trig table initialization, prints progress every 64 entries and completion, then enters bitmap mode. SD image regeneration via firmware CI; browser validation pending.
+
+## Native binary commands
+`BLOAD "CUBE.BIN",32768` loads raw bytes; `BSAVE "COPY.BIN",32768,8192` saves a specified nonzero length; `BRUN "CUBE.BIN",32768` loads and calls the first byte (RTS returns to BASIC). Decimal addresses are supported. BASIC heap now ends at $8000; binary arena $8000–$BAFF, bounds enforced, no executable header yet. Native code must preserve BASIC zero page, stack and firmware state. CUBE.BIN is generated on SD in GRAPHICS, uses offline geometry, GDC lists and page flips, exits on key. REU offset zero is overwritten. CI/browser validation pending.

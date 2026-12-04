@@ -269,3 +269,6 @@ BASIC 148 and RTL 213 passed CI. Added TESTS/REU.BAS (10 assertions: capacity, f
 
 
 Temporary native/replay benchmarks retired; MODE accepts only 0–2, bank 6 reserved again. BFEC pixel divider and BFE8–EB cycle counter retained. Geometry library adds checked signed Q8.8 projection component and translation; full transforms, clipping, culling and sorting pending.
+
+## Native binary commands
+`BLOAD "CUBE.BIN",32768` loads raw bytes; `BSAVE "COPY.BIN",32768,8192` saves a specified nonzero length; `BRUN "CUBE.BIN",32768` loads and calls the first byte (RTS returns to BASIC). Decimal addresses are supported. BASIC heap now ends at $8000; binary arena $8000–$BAFF, bounds enforced, no executable header yet. Native code must preserve BASIC zero page, stack and firmware state. CUBE.BIN is generated on SD in GRAPHICS, uses offline geometry, GDC lists and page flips, exits on key. REU offset zero is overwritten. CI/browser validation pending.

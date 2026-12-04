@@ -447,6 +447,21 @@ gfx_fixed: .byte $29,1,$2c,1,$2e,0,$30,0,$31,0,$32,1,$33,0,$34,1
 
 ; Out-of-line dispatch keeps upstream relative branches in range.
 MGK_DISPATCH:
+ cmp #TOKEN_MGK_BLOAD
+ bne :+
+ jsr CHRGET
+ jmp MGK_BLOAD
+:
+ cmp #TOKEN_MGK_BSAVE
+ bne :+
+ jsr CHRGET
+ jmp MGK_BSAVE
+:
+ cmp #TOKEN_MGK_BRUN
+ bne :+
+ jsr CHRGET
+ jmp MGK_BRUN
+:
  cmp #TOKEN_MGK_REUSAVE
  bcc @old
  cmp #TOKEN_MGK_REUWAIT+1
@@ -827,3 +842,78 @@ reu_parens:
  jsr CHRGET
  jsr CHKOPN
  jmp CHKCLS
+
+; Native application arena $8000-$BAFF, excluded from BASIC heap.
+bin_start=$022a
+bin_length=$022c
+bin_args:
+ jsr mgk_file_args
+ jsr reu_comnum
+ lda FAC_LAST-2
+ bne bin_bad
+ lda FAC_LAST-1
+ cmp #$80
+ bcc bin_bad
+ cmp #$bb
+ bcs bin_bad
+ sta bin_start+1
+ lda FAC_LAST
+ sta bin_start
+ rts
+bin_bad:
+ jmp IQERR
+bin_capacity:
+ sec
+ lda #0
+ sbc bin_start
+ sta bin_length
+ lda #$bb
+ sbc bin_start+1
+ sta bin_length+1
+ rts
+bin_setup:
+ lda bin_start
+ sta $bc80
+ lda bin_start+1
+ sta $bc81
+ lda bin_length
+ sta $bc82
+ lda bin_length+1
+ sta $bc83
+ rts
+MGK_BLOAD:
+ jsr bin_args
+ jsr bin_capacity
+ jsr bin_setup
+ jsr $ffe8
+ bcs bin_bad
+ rts
+MGK_BSAVE:
+ jsr bin_args
+ jsr bin_capacity
+ jsr reu_comnum
+ lda FAC_LAST-2
+ bne bin_bad
+ lda FAC_LAST
+ ora FAC_LAST-1
+ beq bin_bad
+ lda FAC_LAST-1
+ cmp bin_length+1
+ bcc @ok
+ bne bin_bad
+ lda FAC_LAST
+ cmp bin_length
+ bcc @ok
+ bne bin_bad
+@ok:
+ lda FAC_LAST
+ sta bin_length
+ lda FAC_LAST-1
+ sta bin_length+1
+ jsr bin_setup
+ jsr $ffe5
+ bcs bin_bad
+ rts
+MGK_BRUN:
+ jsr MGK_BLOAD
+ jmp (bin_start)

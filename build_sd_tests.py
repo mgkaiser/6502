@@ -1,6 +1,6 @@
 """Generate sparse FAT16 test files for the simulator's existing BPB."""
 from pathlib import Path
-import re, struct, sys
+import re, struct, sys, subprocess, tempfile
 ROOT = Path(__file__).resolve().parent
 tokens = [(name, int(code,16)) for code,name in
           (line.split(" ",1) for line in (ROOT/"firmware/basic/tokens.lock").read_text().splitlines())]
@@ -61,8 +61,14 @@ image[65*512+32:65*512+64]=entry("GRAPHICS",16,3)
 cluster=4
 for folder, directory_cluster in (("tests/basic",2),("GRAPHICS",3)):
     directory=entry(".",16,directory_cluster)+entry("..",16,0)
-    for path in sorted((ROOT/folder).glob("*.bas")):
-        payload=program(path)
+    for path in sorted((ROOT/folder).glob("*.bas")) + ([ROOT / 'GRAPHICS/CUBE.BIN'] if folder == 'GRAPHICS' else []):
+        if path.suffix == '.BIN':
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp=Path(tmp)
+                subprocess.run([sys.executable, str(ROOT/'GRAPHICS/build_cube.py'), str(tmp/'CUBE.BIN')], check=True)
+                payload=(tmp/'CUBE.BIN').read_bytes()
+        else:
+            payload=program(path)
         first=cluster
         for i in range(0,len(payload),512):
             block=payload[i:i+512]
