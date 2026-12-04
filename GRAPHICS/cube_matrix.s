@@ -96,6 +96,17 @@ reset_speed:
  bra input_done
 key_other:
  lda keycode
+ cmp #'1'
+ bcc rotation_key
+ cmp #'5'
+ bcs rotation_key
+ sec
+ sbc #'0'
+ cmp $bf40
+ beq input_done
+ sta $bf40
+ rts
+rotation_key:
  cmp #'+'
  beq faster
  cmp #'='
