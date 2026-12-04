@@ -401,3 +401,5 @@ Browser rendering regression: restore PIXEL_DIV=1 for one-pixel-per-clock captur
 CUBE.BAS optimization: precompute 524 sets of four trig values at startup; animation uses indexed lookups. Clear each backbuffer fully on its first use, then use GDC filled rectangle opcode 2 over inclusive x=74..182, y=66..174 (conservative projected cube envelope, 11881 pixels versus 61440). No RTL change. SD image rebuild and browser performance validation pending.
 
 GDC standalone regression: allow SETUP to complete before asserting invalid-surface status; preserve expected error and done bits. CI rerun pending; no RTL change.
+
+CUBE.BAS remains in text mode during trig table initialization, prints progress every 64 entries and completion, then enters bitmap mode. SD image regeneration via firmware CI; browser validation pending.
