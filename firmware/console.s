@@ -11,6 +11,9 @@ boot:
  cld
  ldx #$ff
  txs
+ ; Restore maximum CPU speed on every KERNAL boot.
+ lda #8
+ sta $bfed
  stz $bffd
  stz $bc90
  stz $bc91

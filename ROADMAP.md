@@ -391,3 +391,5 @@ GRAPHICS/CUBE.BAS: reference solid cube demo using BASIC floating-point Y/X rota
 CPU speed control: $BFED read/write literal 1,2,4,8 MHz; reset 8; other writes ignored. Fractional RDY cycle enables at nominal system rate 4857480*PIXEL_DIV; browser divider now 2 (9.71496 MHz system), FPGA remains 4 (19.42992 MHz). CPU bus strobes gated with same enable; DMA, video, timers, SPI and cycle counter remain system-clocked. Rates are average cycle throughput before DMA stalls, not uniform physical clock periods. Physical timing closure and browser validation pending. GRAPHICS/CPUSPD.BAS checks readback and invalid writes; RTL cpu_speed_tb checks enable counts.
 
 CPU speed regression wired into RTL CI before top-level compilation.
+
+KERNAL boot explicitly writes 8 to $BFED before peripheral initialization, restoring 8 MHz even when entered without a hardware reset. Ordinary BASIC warm entry does not change the selected speed. Firmware build and boot validation pending.
