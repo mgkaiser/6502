@@ -1236,19 +1236,41 @@ gm_build:
 gm_acc:
  ldy #20
  clc
- adc ($06),y
+ lda ($06),y
+ adc $bfb4
  sta ($06),y
  iny
- txa
+ lda ($06),y
+ adc $bfb5
+ sta ($06),y
+ iny
+ lda ($06),y
+ adc $bfb6
+ sta ($06),y
+ iny
+ lda ($06),y
+ adc $bfb7
+ sta ($06),y
+ ; 40-bit signed accumulator: sign extension of product.
+ lda $bfb7
+ bmi @negative
+ lda #0
+ bra @extend
+@negative:
+ lda #255
+@extend:
+ ldy #19
  adc ($06),y
  sta ($06),y
  rts
 gm_zero:
- ldy #20
+ ldy #19
  lda #0
+@loop:
  sta ($06),y
  iny
- sta ($06),y
+ cpy #24
+ bne @loop
  rts
 gm_apply:
  ldx #0
@@ -1288,7 +1310,7 @@ gm_apply:
  clc
  adc #48
  tax
- ldy #20
+ ldy #21
  jsr geo_copyword
  plx
  inx
@@ -1321,7 +1343,7 @@ gm_dot:
  jsr geo_term
  jsr gm_acc
  ldx #48
- ldy #20
+ ldy #21
  jsr geo_copyword
  clc
  rts

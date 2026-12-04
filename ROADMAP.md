@@ -438,3 +438,5 @@ GEOTEST 1F: matrix builder restore loop CPY #6 overwrote success carry, always r
 Package experimental matrix cube as GRAPHICS/CUBEMAT.PRG alongside unchanged CUBELIVE.PRG. Uses F036 once per frame, F039/F033 per vertex; prints ! on geometry error. GEOTEST passed per user; matrix animation and build pending verification.
 
 CUBEMAT rotation controls: default phase increment 2 per frame, +/- (also =) adjust 1..16, 0 toggles pause, R resets speed and resumes, Q/Esc exits. CUBELIVE unchanged. Build and keyboard verification pending.
+
+Phase 4.1: matrix transform and dot product now accumulate full signed 16x16 products in a 40-bit descriptor scratch accumulator (19..23), then truncate once to Q8.8. Existing wrap semantics retained; checked overflow, cross-product wide accumulation and remaining phase 4 tasks pending. Correct GDC invalid-surface test to expect error-only status 4, one IRQ and no additional pixels. CI and native validation pending. Phase 5 target: autonomous REU scene descriptor, mesh/instance/camera/material/light records, geometry processor emits GDC list, optional render chaining/page flip; specification only.
