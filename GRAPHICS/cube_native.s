@@ -1,4 +1,5 @@
 .setcpu "65C02"
+.macpack longbranch
 .segment "CODE"
 start:
  lda #$40
@@ -39,7 +40,7 @@ loop:
  lda #$80
  sta $bfc1
  jsr $f018
- bcs exit
+ jcs exit
  stz $bf37
  stz $bf38
  stz $bf39
@@ -50,7 +51,7 @@ loop:
  lda #25
  sta $bf36
  jsr $f021
- bcs exit
+ jcs exit
  lda page
  ora #$80
  sta $bfff
@@ -59,7 +60,7 @@ waitflip:
  bmi waitflip
  lda $bff9
  and #1
- bne key
+ jne key
  lda page
  eor #3
  sta page
@@ -72,15 +73,15 @@ waitflip:
 :
  lda ptr+1
  cmp #>frames_end
- bne loop
+ jne loop
  lda ptr
  cmp #<frames_end
- bne loop
+ jne loop
  lda #<frames
  sta ptr
  lda #>frames
  sta ptr+1
- bra loop
+ jmp loop
 key:
  lda $bff8
 exit:

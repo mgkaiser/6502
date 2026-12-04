@@ -410,3 +410,5 @@ Native executable format revision: BASIC upper boundary restored to $BB00 (no pe
 Approved native execution policy (supersedes free-heap-only design): applications may reclaim BASIC RAM $0301–$BAFF without permanent reservation. Returning via RTS requires preserving BASIC state; destructive applications must invoke firmware boot instead (document and verify stable boot entry and initialization semantics). Protect firmware workspace and I/O. Implementation pending: safe destructive BRUN transfer and BLOAD return semantics; do not simply overwrite live interpreter state and resume it.
 
 Fix SD executable loader branch range reported by CI at sd.s:814; rebuild pending.
+
+Build 206 passed SD firmware assembly but failed native cube branch range. Use long branches for distant loop/exit/key targets; CI pending.
