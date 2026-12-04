@@ -6,8 +6,15 @@ module mgk_cpu_speed #(parameter SYSTEM_HZ=19429920)(
  input clk,reset,write_speed,input [7:0] din,
  output reg [7:0] speed,output tick);
  reg [25:0] phase;
- wire [25:0] increment=speed==8'd1?26'd1000000:
- speed==8'd2?26'd2000000:speed==8'd4?26'd4000000:26'd8000000;
+ reg [25:0] increment;
+ always @* begin
+  case (speed)
+   8'd1: increment = 26'd1000000;
+   8'd2: increment = 26'd2000000;
+   8'd4: increment = 26'd4000000;
+   default: increment = 26'd8000000;
+  endcase
+ end
  localparam [25:0] RATE=SYSTEM_HZ;
  wire [25:0] sum=phase+increment;
  assign tick=sum>=RATE;
