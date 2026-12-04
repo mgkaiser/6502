@@ -61,12 +61,12 @@ image[65*512+32:65*512+64]=entry("GRAPHICS",16,3)
 cluster=4
 for folder, directory_cluster in (("tests/basic",2),("GRAPHICS",3)):
     directory=entry(".",16,directory_cluster)+entry("..",16,0)
-    for path in sorted((ROOT/folder).glob("*.bas")) + ([ROOT / 'GRAPHICS/CUBE.PRG'] if folder == 'GRAPHICS' else []):
+    for path in sorted((ROOT/folder).glob("*.bas")) + ([ROOT / 'GRAPHICS/CUBE.PRG', ROOT / 'GRAPHICS/CUBELIVE.PRG'] if folder == 'GRAPHICS' else []):
         if path.suffix == '.PRG':
             with tempfile.TemporaryDirectory() as tmp:
                 tmp=Path(tmp)
-                subprocess.run([sys.executable, str(ROOT/'GRAPHICS/build_cube.py'), str(tmp/'CUBE.PRG')], check=True)
-                payload=(tmp/'CUBE.PRG').read_bytes()
+                subprocess.run([sys.executable, str(ROOT/'GRAPHICS'/('build_cube_live.py' if path.stem == 'CUBELIVE' else 'build_cube.py')), str(tmp/path.name)], check=True)
+                payload=(tmp/path.name).read_bytes()
         else:
             payload=program(path)
         first=cluster

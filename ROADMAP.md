@@ -412,3 +412,5 @@ Approved native execution policy (supersedes free-heap-only design): application
 Fix SD executable loader branch range reported by CI at sd.s:814; rebuild pending.
 
 Build 206 passed SD firmware assembly but failed native cube branch range. Use long branches for distant loop/exit/key targets; CI pending.
+
+Add GRAPHICS/CUBELIVE.PRG alongside CUBE.PRG: native Q5 two-axis rotation, perspective projection, convex face culling from transformed normals, per-frame GDC list construction, REU DMA and page flips. Only sine table precomputed. No permanent BASIC RAM reservation. CI and simulator verification pending.
