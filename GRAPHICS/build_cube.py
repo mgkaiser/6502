@@ -1,5 +1,5 @@
 """Build native cube replay at $8000 with offline projected geometry."""
-import math, pathlib, subprocess, tempfile, sys
+import math, pathlib, subprocess, tempfile, sys, struct
 root=pathlib.Path(__file__).resolve().parent
 out=pathlib.Path(sys.argv[1]).resolve()
 faces=[tuple(map(int,s)) for s in ('0231','4576','0154','2673','0462','1375')]
@@ -35,3 +35,6 @@ with tempfile.TemporaryDirectory() as d:
     subprocess.run(['ca65','cube.s','-o','cube.o'],cwd=d,check=True)
     subprocess.run(['ld65','-C','cube.cfg','cube.o','-o',str(out)],cwd=d,check=True)
 assert out.stat().st_size<=0x3b00
+
+payload=out.read_bytes()
+out.write_bytes(struct.pack('<4sHHHH',b'MGK1',0x8000,0x8000,len(payload),0)+payload)

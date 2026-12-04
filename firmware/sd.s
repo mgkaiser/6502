@@ -544,6 +544,15 @@ test_name: .byte "TEST    DAT"
 ; $bc84 first cluster, $bc86 previous, $bc88 original length.
 ; Zero page $06/07 saved by fixed ROM wrapper.
 file_save:
+ stz $bca1
+ lda $bca0
+ stz $bca0
+ cmp #$a2
+ bne :+
+ inc $bca1
+ jsr bin_validate
+ jcs fat_return
+:
  jsr fat_mount
  jcs fat_return
  jsr fat_find
@@ -560,6 +569,14 @@ file_save:
  sta $bc88
  lda $bc83
  sta $bc89
+ lda $bca1
+ beq @sector
+ clc
+ lda $bc88
+ adc #12
+ sta $bc88
+ bcc @sector
+ inc $bc89
 @sector:
  jsr fat_alloc
  jcs fat_return
@@ -598,6 +615,20 @@ file_save:
  jsr file_pointer
  ldx #0
  ldy #0
+ lda $bca1
+ beq @lo
+ ldx #0
+@header:
+ lda bin_magic,x
+ cpx #4
+ bcc :+
+ lda $bc9e,x
+:
+ sta BUF,x
+ inx
+ cpx #12
+ bne @header
+ stz $bca1
 @lo:
  jsr file_take
  sta BUF,x
@@ -673,6 +704,13 @@ file_advance:
  dec $bc82
  rts
 file_load:
+ stz $bca1
+ lda $bca0
+ stz $bca0
+ cmp #$a1
+ bne :+
+ inc $bca1
+:
  jsr fat_mount
  jcs fat_return
  jsr fat_find
@@ -683,6 +721,8 @@ file_load:
  lda DIRENT+30
  ora DIRENT+31
  jne fat_invalid
+ lda $bca1
+ bne @size
  lda DIRENT+29
  cmp $bc83
  bcc @size
@@ -708,8 +748,49 @@ file_load:
  jcs fat_return
  jsr read_sector
  jcs fat_return
- jsr file_pointer
  ldx #0
+ lda $bca1
+ beq @payload
+ stz $bca1
+@magic:
+ lda BUF,x
+ cmp bin_magic,x
+ jne fat_invalid
+ inx
+ cpx #4
+ bne @magic
+@fields:
+ lda BUF,x
+ sta $bc9e,x
+ inx
+ cpx #12
+ bne @fields
+ lda $bca8
+ ora $bca9
+ jne fat_invalid
+ sec
+ lda $bc82
+ sbc #12
+ sta $bc82
+ lda $bc83
+ sbc #0
+ sta $bc83
+ jcc fat_invalid
+ lda $bc82
+ cmp $bca6
+ jne fat_invalid
+ lda $bc83
+ cmp $bca7
+ jne fat_invalid
+ jsr bin_validate
+ jcs fat_return
+ lda $bca2
+ sta $bc80
+ lda $bca3
+ sta $bc81
+ ldx #12
+@payload:
+ jsr file_pointer
 @lo:
  lda BUF,x
  jsr file_put
@@ -745,4 +826,56 @@ file_put:
  jmp file_advance
 @skip:
  pla
+ rts
+
+; Header fields $bca2 load, $bca4 entry, $bca6 length, $bca8 flags.
+; Bounds supplied by BASIC: $bcac lower inclusive, $bcae upper exclusive.
+bin_magic: .byte "MGK1"
+bin_validate:
+ stz $bca8
+ stz $bca9
+ lda $bca6
+ ora $bca7
+ jeq fat_invalid
+ lda $bca3
+ cmp $bcad
+ jcc fat_invalid
+ bne :+
+ lda $bca2
+ cmp $bcac
+ jcc fat_invalid
+:
+ clc
+ lda $bca2
+ adc $bca6
+ sta $bcaa
+ lda $bca3
+ adc $bca7
+ sta $bcab
+ jcs fat_invalid
+ cmp $bcaf
+ bcc :+
+ jne fat_invalid
+ lda $bcaa
+ cmp $bcae
+ bcc :+
+ jne fat_invalid
+:
+ lda $bca5
+ cmp $bca3
+ jcc fat_invalid
+ bne :+
+ lda $bca4
+ cmp $bca2
+ jcc fat_invalid
+:
+ lda $bca5
+ cmp $bcab
+ bcc @ok
+ jne fat_invalid
+ lda $bca4
+ cmp $bcaa
+ jcs fat_invalid
+@ok:
+ clc
  rts

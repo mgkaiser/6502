@@ -404,5 +404,5 @@ GDC standalone regression: allow SETUP to complete before asserting invalid-surf
 
 CUBE.BAS remains in text mode during trig table initialization, prints progress every 64 entries and completion, then enters bitmap mode. SD image regeneration via firmware CI; browser validation pending.
 
-## Native binary commands
-`BLOAD "CUBE.BIN",32768` loads raw bytes; `BSAVE "COPY.BIN",32768,8192` saves a specified nonzero length; `BRUN "CUBE.BIN",32768` loads and calls the first byte (RTS returns to BASIC). Decimal addresses are supported. BASIC heap now ends at $8000; binary arena $8000–$BAFF, bounds enforced, no executable header yet. Native code must preserve BASIC zero page, stack and firmware state. CUBE.BIN is generated on SD in GRAPHICS, uses offline geometry, GDC lists and page flips, exits on key. REU offset zero is overwritten. CI/browser validation pending.
+
+Native executable format revision: BASIC upper boundary restored to $BB00 (no permanent reservation). MGK1 header: magic, load address, entry address, payload length, flags (all four fields little-endian 16-bit, flags zero). BLOAD/BRUN take filename only; BSAVE filename,address,length writes header with entry=load. Load/save require current free BASIC heap gap (STREND..FRETOP); loaded bytes are not reserved against subsequent BASIC allocations. BRUN calls entry immediately, RTS returns; native code must preserve BASIC state. CUBE.PRG replaces CUBE.BIN on SD. Raw binary override and standalone flags deferred. CI/browser validation pending.

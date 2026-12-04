@@ -843,77 +843,75 @@ reu_parens:
  jsr CHKOPN
  jmp CHKCLS
 
-; Native application arena $8000-$BAFF, excluded from BASIC heap.
-bin_start=$022a
-bin_length=$022c
+
+; Binary header request uses disk workspace $bcA0-$bcAF.
+; No permanent BASIC reservation. Only the current free heap gap is writable.
+bin_start=$bca2
+bin_length=$bca6
+bin_entry=$bca4
 bin_args:
  jsr mgk_file_args
  jsr reu_comnum
  lda FAC_LAST-2
  bne bin_bad
- lda FAC_LAST-1
- cmp #$80
- bcc bin_bad
- cmp #$bb
- bcs bin_bad
- sta bin_start+1
  lda FAC_LAST
  sta bin_start
+ lda FAC_LAST-1
+ sta bin_start+1
  rts
 bin_bad:
  jmp IQERR
-bin_capacity:
- sec
- lda #0
- sbc bin_start
- sta bin_length
- lda #$bb
- sbc bin_start+1
- sta bin_length+1
+bin_bounds:
+ lda STREND
+ sta $bcac
+ lda STREND+1
+ sta $bcad
+ lda FRETOP
+ sta $bcae
+ lda FRETOP+1
+ sta $bcaf
  rts
-bin_setup:
+MGK_BLOAD:
+ jsr mgk_file_args
+ jsr bin_bounds
+ lda #$a1
+ sta $bca0
+ jsr $ffe8
+ php
+ lda #0
+ sta $bca0
+ plp
+ bcs bin_bad
+ rts
+MGK_BSAVE:
+ jsr bin_args
+ jsr reu_comnum
+ lda FAC_LAST-2
+ bne bin_bad
+ lda FAC_LAST
+ sta bin_length
+ lda FAC_LAST-1
+ sta bin_length+1
  lda bin_start
+ sta bin_entry
  sta $bc80
  lda bin_start+1
+ sta bin_entry+1
  sta $bc81
  lda bin_length
  sta $bc82
  lda bin_length+1
  sta $bc83
- rts
-MGK_BLOAD:
- jsr bin_args
- jsr bin_capacity
- jsr bin_setup
- jsr $ffe8
- bcs bin_bad
- rts
-MGK_BSAVE:
- jsr bin_args
- jsr bin_capacity
- jsr reu_comnum
- lda FAC_LAST-2
- bne bin_bad
- lda FAC_LAST
- ora FAC_LAST-1
- beq bin_bad
- lda FAC_LAST-1
- cmp bin_length+1
- bcc @ok
- bne bin_bad
- lda FAC_LAST
- cmp bin_length
- bcc @ok
- bne bin_bad
-@ok:
- lda FAC_LAST
- sta bin_length
- lda FAC_LAST-1
- sta bin_length+1
- jsr bin_setup
+ jsr bin_bounds
+ lda #$a2
+ sta $bca0
  jsr $ffe5
+ php
+ lda #0
+ sta $bca0
+ plp
  bcs bin_bad
  rts
 MGK_BRUN:
  jsr MGK_BLOAD
- jmp (bin_start)
+ jmp (bin_entry)
