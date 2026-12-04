@@ -43,10 +43,24 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   reg [1:0] display_mode;
   reg [1:0] flip_page,active_page;
   reg flip_pending,flip_done,flip_override;
+  reg [31:0] frame_count, frame_snapshot, missed_count, missed_snapshot;
+  reg [2:0] present_interval, present_phase;
+  wire present_boundary = present_phase == 0;
   always @(posedge clk) begin
-    if(reset) begin flip_page<=0;active_page<=0;flip_pending<=0;flip_done<=0;flip_override<=0;end
+    if(reset) begin flip_page<=0;active_page<=0;flip_pending<=0;flip_done<=0;flip_override<=0;frame_count<=0;frame_snapshot<=0;missed_count<=0;missed_snapshot<=0;present_interval<=1;present_phase<=0;end
     else begin
-      if(vblank_event && flip_pending) begin active_page<=flip_page;flip_pending<=0;flip_done<=1;flip_override<=1;end
+      if(vblank_event) begin
+        frame_count<=frame_count+1;
+        if(present_boundary) begin
+          present_phase<=present_interval-1;
+          if(present_interval!=1 && !flip_pending) missed_count<=missed_count+1;
+        end else present_phase<=present_phase-1;
+      end
+      if(cs && we && reg_addr==8'h40 && !flip_pending && din>=1 && din<=4) begin
+        present_interval<=din[2:0];present_phase<=0;missed_count<=0;
+      end
+      if(cs && we && reg_addr==8'h41) begin frame_snapshot<=frame_count;missed_snapshot<=missed_count;end
+      if(vblank_event && present_boundary && flip_pending) begin active_page<=flip_page;flip_pending<=0;flip_done<=1;flip_override<=1;end
       if(cs && we && reg_addr==8'hFF && !flip_pending) begin
         if(din[7] && din[1:0]!=3) begin flip_page<=din[1:0];flip_pending<=1;flip_done<=0;end
         else if(din[6]) begin flip_override<=0;flip_done<=0;end
@@ -91,6 +105,10 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
 
   // Undefined registers read as $FF; writes are ignored.
   assign dout =
+      (reg_addr == 8'h40) ? {5'b0,present_interval} :
+      (reg_addr == 8'h41) ? {5'b0,present_phase} :
+      (reg_addr >= 8'h42 && reg_addr <= 8'h45) ? frame_snapshot[(reg_addr-8'h42)*8 +: 8] :
+      (reg_addr >= 8'h46 && reg_addr <= 8'h49) ? missed_snapshot[(reg_addr-8'h46)*8 +: 8] :
       (reg_addr == 8'hFF) ? {flip_pending,flip_done,flip_override,3'b0,active_page} :
       (reg_addr == 8'hF0) ? vram_address[7:0] :
       (reg_addr == 8'hF1) ? vram_address[15:8] :

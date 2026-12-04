@@ -33,7 +33,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
 
   // New CPU map: 48 KiB less I/O, 8 KiB banked, 8 KiB fixed.
   wire io_select = addr_bus[15:8] == 8'hBF;
-  wire video_select = (addr_bus[15:6] == 10'h2FC) || (addr_bus[15:3] == 13'h17FE) || addr_bus==16'hBFFF;
+  wire video_select = (addr_bus>=16'hBF40 && addr_bus<=16'hBF49) || (addr_bus[15:6] == 10'h2FC) || (addr_bus[15:3] == 13'h17FE) || addr_bus==16'hBFFF;
   wire legacy_io = addr_bus[15:4] == 12'hBFF;
   wire ram_select = addr_bus < 16'hBF00;
   wire rom_select = addr_bus >= 16'hC000;

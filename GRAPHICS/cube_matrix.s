@@ -2,13 +2,6 @@
 .macpack longbranch
 .segment "CODE"
 start:
- ; Own VBlank pending bit while demo runs; restore prior enable on exit.
- lda $bf84
- sta saved_irq
- and #$fe
- sta $bf84
- lda #1
- sta $bf88
  lda #$40
  sta $bfff
  stz $bf00
@@ -28,7 +21,8 @@ start:
  jsr clear
  lda #2
  sta page
- jsr wait_blank
+ lda #2
+ sta $bf40
 loop:
  tsx
  stx frame_sp
@@ -60,23 +54,12 @@ loop:
  ; GDC now runs concurrently with CPU input processing.
  stz quit
  jsr poll_key
- ; Wait for first refresh of the two-refresh presentation interval.
- jsr wait_blank
 render_poll:
  jsr poll_key
  jsr $f024
  jcs exit
  and #1
- beq render_ready
- lda $bf80
- and #1
- beq render_poll
- ; Missed deadline: skip this presentation slot, preserve cadence.
- lda #1
- sta $bf88
- inc missed
- jsr wait_blank
- bra render_poll
+ bne render_poll
 render_ready:
  lda quit
  jne exit
@@ -86,16 +69,7 @@ render_ready:
 waitflip:
  lda $bfff
  bmi waitflip
- lda #1
- sta $bf88
  jmp advance
-wait_blank:
- lda $bf80
- and #1
- beq wait_blank
- lda #1
- sta $bf88
- rts
 poll_key:
  lda $bff9
  and #1
@@ -161,8 +135,8 @@ next_frame:
  jmp loop
 exit:
 exit_display:
- lda saved_irq
- sta $bf84
+ lda #1
+ sta $bf40
  lda #$40
  sta $bfff
  lda #1
@@ -190,9 +164,7 @@ angle: .byte 0
 speed: .byte 2
 paused: .byte 0
 keycode: .byte 0
-saved_irq: .byte 0
 quit: .byte 0
-missed: .byte 0
 vx: .res 8,0
 vy: .res 8,0
 vz: .res 8,0
