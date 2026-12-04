@@ -39,6 +39,10 @@ jobs:
         run: |
           iverilog -g2012 -I. -s bus_arbiter_tb -o /tmp/arb tests/bus_arbiter_tb.v
           vvp /tmp/arb
+      - name: CPU speed regression
+        run: |
+          iverilog -g2012 -I. -s cpu_speed_tb -o /tmp/cpu_speed tests/cpu_speed_tb.v
+          vvp /tmp/cpu_speed
       - name: Compile browser and FPGA tops
         run: |
           iverilog -g2012 -I. -s top -o /tmp/browser 6502_simulator.v
