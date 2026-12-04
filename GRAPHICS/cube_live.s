@@ -92,7 +92,7 @@ vx: .res 8,0
 vy: .res 8,0
 vz: .res 8,0
 record: .res 64,0
-desc: .res 24,0
+desc: .res 55,0
 vertex: .byte 0
 depthlo: .byte 0
 geometry:
@@ -103,6 +103,10 @@ geometry:
  stz desc+8
  lda #100
  sta desc+9
+ ldx #<desc
+ ldy #>desc
+ jsr $f036
+ jcs math_fail
  stz vertex
 @vertex:
  stz desc
@@ -138,7 +142,7 @@ geometry:
  sta desc+5
  ldx #<desc
  ldy #>desc
- jsr $f030
+ jsr $f039
  jcs math_fail
  ; Depth for existing face culling: signed Q5 from Q8.8.
  lda desc+4

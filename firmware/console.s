@@ -874,6 +874,15 @@ geo_project3:
  lda #1
 geo_enter:
  pha
+ lda $bfbe
+ and #1
+ beq :+
+ pla
+ sec
+ rts
+:
+ pla
+ pha
  lda $06
  pha
  lda $07
@@ -1093,3 +1102,383 @@ geo_copyword:
  rts
 geo_u: .byte 4,2,0
 geo_v: .byte 0,4,2
+
+.export geo_matrix,geo_transform,geo_dot,geo_cross,geo_bulk,geo_clip
+; Fixed descriptor extension; all arithmetic wraps to signed Q8.8.
+; Shared entry saves pointer and dispatches through a fixed jump table.
+geo_matrix:
+ lda #0
+ bra geo_ext
+geo_transform:
+ lda #1
+ bra geo_ext
+geo_dot:
+ lda #2
+ bra geo_ext
+geo_cross:
+ lda #3
+ bra geo_ext
+geo_bulk:
+ lda #4
+ bra geo_ext
+geo_clip:
+ lda #5
+geo_ext:
+ pha
+ lda $bfbe
+ and #1
+ beq :+
+ pla
+ sec
+ rts
+:
+ pla
+ pha
+ lda $06
+ pha
+ lda $07
+ pha
+ stx $06
+ sty $07
+ tsx
+ lda $0103,x
+ asl a
+ tax
+ jsr geo_dispatch
+ pla
+ sta $07
+ pla
+ sta $06
+ pla
+ rts
+geo_dispatch:
+ jmp (geo_entries,x)
+geo_entries: .word gm_build,gm_apply,gm_dot,gm_cross,gm_bulk,gm_clip
+gm_build:
+ ldy #5
+@save:
+ lda ($06),y
+ pha
+ dey
+ bpl @save
+ ldx #0
+@column:
+ phx
+ ldy #5
+ lda #0
+@zero:
+ sta ($06),y
+ dey
+ bpl @zero
+ txa
+ asl a
+ inc a
+ tay
+ lda #1
+ sta ($06),y
+ ldx $06
+ ldy $07
+ jsr geo_rotate
+ plx
+ bcs @error
+ phx
+ txa
+ asl a
+ sta $bfb0
+ asl a
+ clc
+ adc $bfb0
+ adc #24
+ tax
+ ldy #0
+@copy:
+ jsr geo_copyword
+ inx
+ inx
+ iny
+ cpy #6
+ bne @copy
+ plx
+ inx
+ cpx #3
+ bne @column
+ clc
+ bra @restore
+@error:
+ sec
+@restore:
+ ldy #0
+@pop:
+ pla
+ sta ($06),y
+ iny
+ cpy #6
+ bne @pop
+ rts
+; A/X term from geo_term, accumulate into scratch word 20.
+gm_acc:
+ ldy #20
+ clc
+ adc ($06),y
+ sta ($06),y
+ iny
+ txa
+ adc ($06),y
+ sta ($06),y
+ rts
+gm_zero:
+ ldy #20
+ lda #0
+ sta ($06),y
+ iny
+ sta ($06),y
+ rts
+gm_apply:
+ ldx #0
+@row:
+ phx
+ jsr gm_zero
+ plx
+ phx
+ txa
+ clc
+ adc #24
+ tax
+ lda #0
+ jsr geo_term
+ jsr gm_acc
+ plx
+ phx
+ txa
+ clc
+ adc #30
+ tax
+ lda #2
+ jsr geo_term
+ jsr gm_acc
+ plx
+ phx
+ txa
+ clc
+ adc #36
+ tax
+ lda #4
+ jsr geo_term
+ jsr gm_acc
+ plx
+ phx
+ txa
+ clc
+ adc #48
+ tax
+ ldy #20
+ jsr geo_copyword
+ plx
+ inx
+ inx
+ cpx #6
+ bne @row
+ ldx #0
+ ldy #48
+@copy:
+ jsr geo_copyword
+ inx
+ inx
+ iny
+ cpx #6
+ bne @copy
+ clc
+ rts
+gm_dot:
+ jsr gm_zero
+ lda #0
+ ldx #42
+ jsr geo_term
+ jsr gm_acc
+ lda #2
+ ldx #44
+ jsr geo_term
+ jsr gm_acc
+ lda #4
+ ldx #46
+ jsr geo_term
+ jsr gm_acc
+ ldx #48
+ ldy #20
+ jsr geo_copyword
+ clc
+ rts
+gm_cross:
+ lda #2
+ ldx #46
+ jsr geo_term
+ ldy #20
+ sta ($06),y
+ iny
+ txa
+ sta ($06),y
+ lda #4
+ ldx #44
+ jsr geo_term
+ ldy #20
+ eor #255
+ sec
+ adc ($06),y
+ pha
+ iny
+ txa
+ eor #255
+ adc ($06),y
+ ldy #49
+ sta ($06),y
+ dey
+ pla
+ sta ($06),y
+ lda #4
+ ldx #42
+ jsr geo_term
+ ldy #20
+ sta ($06),y
+ iny
+ txa
+ sta ($06),y
+ lda #0
+ ldx #46
+ jsr geo_term
+ ldy #20
+ eor #255
+ sec
+ adc ($06),y
+ pha
+ iny
+ txa
+ eor #255
+ adc ($06),y
+ ldy #51
+ sta ($06),y
+ dey
+ pla
+ sta ($06),y
+ lda #0
+ ldx #44
+ jsr geo_term
+ ldy #20
+ sta ($06),y
+ iny
+ txa
+ sta ($06),y
+ lda #2
+ ldx #42
+ jsr geo_term
+ ldy #20
+ eor #255
+ sec
+ adc ($06),y
+ pha
+ iny
+ txa
+ eor #255
+ adc ($06),y
+ ldy #53
+ sta ($06),y
+ dey
+ pla
+ sta ($06),y
+ clc
+ rts
+; count 0..33, packed XYZ words at 55, transformed in place.
+gm_bulk:
+ ldy #54
+ lda ($06),y
+ cmp #34
+ bcs @bad
+ beq @bad
+ tax
+ beq @done
+ ldy #55
+@next:
+ phx
+ phy
+ ldx #0
+@load:
+ jsr geo_copyword
+ inx
+ inx
+ iny
+ cpx #6
+ bne @load
+ jsr gm_apply
+ ply
+ tya
+ tax
+ ldy #0
+@store:
+ jsr geo_copyword
+ inx
+ inx
+ iny
+ cpy #6
+ bne @store
+ txa
+ tay
+ plx
+ dex
+ bne @next
+@done:
+ clc
+ rts
+@bad:
+ sec
+ rts
+; Near-plane classification for segment endpoints XYZ and second XYZ.
+; near depth word at 48, result mask at 50: bit0 first inside, bit1 second.
+; No intersection generation in this entry.
+gm_clip:
+ ldy #49
+ lda ($06),y
+ bmi @bad
+ dey
+ ora ($06),y
+ beq @bad
+ lda #0
+ ldy #50
+ sta ($06),y
+ ldx #4
+ jsr gm_inside
+ bcc :+
+ ldy #50
+ lda #1
+ sta ($06),y
+:
+ ldx #46
+ jsr gm_inside
+ bcc :+
+ ldy #50
+ lda ($06),y
+ ora #2
+ sta ($06),y
+:
+ clc
+ rts
+@bad:
+ sec
+ rts
+gm_inside:
+ txa
+ tay
+ iny
+ lda ($06),y
+ bmi @out
+ ldy #49
+ cmp ($06),y
+ bne @return
+ txa
+ tay
+ lda ($06),y
+ ldy #48
+ cmp ($06),y
+@return:
+ rts
+@out:
+ clc
+ rts

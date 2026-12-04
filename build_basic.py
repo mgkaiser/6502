@@ -218,7 +218,7 @@ for addr,name in [(0xffd0,"cls"),(0xffd3,"color"),(0xffd6,"locate"),(0xffd9,"dem
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 for addr,name in [(0xf000,"bpeek"),(0xf003,"bpoke")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
-for addr,name in [(0xf006,"sprite_arm"),(0xf009,"irq_install"),(0xf00c,"irq_enable_source"),(0xf00f,"irq_disable_source"),(0xf012,"dma_start"),(0xf015,"dma_status"),(0xf018,"dma_wait"),(0xf01b,"dma_size"),(0xf01e,"gdc_start"),(0xf021,"gdc_wait"),(0xf024,"gdc_status"),(0xf027,"gdc_submit"),(0xf02a,"math_exec"),(0xf02d,"math_trig"),(0xf030,"geo_rotate"),(0xf033,"geo_project3")]:
+for addr,name in [(0xf006,"sprite_arm"),(0xf009,"irq_install"),(0xf00c,"irq_enable_source"),(0xf00f,"irq_disable_source"),(0xf012,"dma_start"),(0xf015,"dma_status"),(0xf018,"dma_wait"),(0xf01b,"dma_size"),(0xf01e,"gdc_start"),(0xf021,"gdc_wait"),(0xf024,"gdc_status"),(0xf027,"gdc_submit"),(0xf02a,"math_exec"),(0xf02d,"math_trig"),(0xf030,"geo_rotate"),(0xf033,"geo_project3"),(0xf036,"geo_matrix"),(0xf039,"geo_transform"),(0xf03c,"geo_dot"),(0xf03f,"geo_cross"),(0xf042,"geo_bulk"),(0xf045,"geo_clip")]:
     image[addr-0x8000:addr-0x8000+3]=jump(symbol(out/"console.lbl",name))
 image[0x7ffa:0x7ffc]=symbol(out/"console.lbl","sprite_nmi").to_bytes(2,"little")
 image[0x7ffe:0x8000]=symbol(out/"console.lbl","irq_dispatch").to_bytes(2,"little")
