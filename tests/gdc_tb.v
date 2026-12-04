@@ -34,6 +34,8 @@ initial begin
  repeat(30) @(negedge clk);
  if(q!==2 || n!=4 || events!=2) $fatal(1,"clip");
  wr(14,3);wr(13,8'hff);wr(6,1);
+ // Address validation occurs in SETUP, after the command write.
+ repeat(2) @(negedge clk);
  if(q!==6) $fatal(1,"invalid surface");
  $display("PASS GDC stall, busy, latch, clipping, IRQ and bounds");$finish;
 end
