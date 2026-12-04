@@ -811,7 +811,7 @@ file_load:
  sta CLUSTER
  lda FATVAL+1
  sta CLUSTER+1
- bra @sector
+ jmp @sector
 @done:
  lda #0
  clc
