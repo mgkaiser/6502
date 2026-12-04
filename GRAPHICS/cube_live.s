@@ -22,6 +22,8 @@ start:
  lda #2
  sta page
 loop:
+ tsx
+ stx frame_sp
  jsr geometry
  lda #<record
  sta $bfc2
@@ -79,6 +81,11 @@ clear:
  lda #49
  sta $bf36
  jmp $f021
+math_fail:
+ ldx frame_sp
+ txs
+ jmp exit
+frame_sp: .byte 0
 page: .byte 0
 angle: .byte 0
 ca: .byte 0
@@ -88,130 +95,125 @@ sb: .byte 0
 j: .byte 0
 k: .byte 0
 l: .byte 0
-tmp: .byte 0
 arg: .byte 0
-sgn: .byte 0
 lo: .byte 0
 hi: .byte 0
-factor: .byte 0
 den: .byte 0
-quot: .byte 0
 vx: .res 8,0
 vy: .res 8,0
 vz: .res 8,0
 record: .res 64,0
-; Q5 signed multiplication, A * arg / 32, truncates toward zero.
+; Sign extend A into MPU operand A.
+operand_a:
+ sta $bfb0
+ ldx #0
+ cmp #$80
+ bcc :+
+ dex
+:
+ stx $bfb1
+ rts
+; Signed Q5 multiplication, truncate toward zero.
 mul:
- sta tmp
- eor arg
- sta sgn
- lda tmp
- bpl :+
- eor #255
- inc a
-:
- sta factor
+ jsr operand_a
  lda arg
- bpl :+
- eor #255
- inc a
+ sta $bfb2
+ ldx #0
+ cmp #$80
+ bcc :+
+ dex
 :
- tax
- stz lo
- stz hi
- cpx #0
- beq @shift
-@add:
+ stx $bfb3
+ lda #1
+ jsr $f02a
+ jcs math_fail
+ lda $bfb4
+ sta lo
+ lda $bfb5
+ sta hi
+ ; Negative product: add 31 before arithmetic shift.
+ bpl @shift
  clc
  lda lo
- adc factor
+ adc #31
  sta lo
- bcc :+
+ bcc @shift
  inc hi
-:
- dex
- bne @add
 @shift:
  ldx #5
 @bit:
- lsr hi
+ lda hi
+ asl a
+ ror hi
  ror lo
  dex
  bne @bit
  lda lo
- bit sgn
- bpl :+
- eor #255
- inc a
-:
  rts
-; Project signed Q5 coordinate A, denominator in Q5, scale 100.
+; Perspective: signed coordinate * 100 / positive depth.
 project:
- sta sgn
- bpl :+
- eor #255
- inc a
-:
- tax
- stz lo
- stz hi
- stz quot
- cpx #0
- beq @done
-@scale:
+ jsr operand_a
+ lda #100
+ sta $bfb2
+ stz $bfb3
+ lda #1
+ jsr $f02a
+ jcs math_fail
+ lda $bfb4
+ sta $bfb0
+ lda $bfb5
+ sta $bfb1
+ lda $bfb6
+ sta $bfb8
+ lda $bfb7
+ sta $bfb9
+ lda den
+ sta $bfb2
+ stz $bfb3
+ lda #7
+ jsr $f02a
+ jcs math_fail
+ lda $bfb4
+ rts
+; Convert signed Q8.8 trig to Q5, rounding to nearest (ties up).
+trig_q5:
+ sta lo
+ stx hi
  clc
- lda lo
- adc #100
+ adc #4
  sta lo
  bcc :+
  inc hi
 :
+ ldx #3
+@shift:
+ lda hi
+ asl a
+ ror hi
+ ror lo
  dex
- bne @scale
-@divide:
- lda hi
- bne @sub
+ bne @shift
  lda lo
- cmp den
- bcc @done
-@sub:
- sec
- lda lo
- sbc den
- sta lo
- lda hi
- sbc #0
- sta hi
- inc quot
- bra @divide
-@done:
- lda quot
- bit sgn
- bpl :+
- eor #255
- inc a
-:
  rts
 geometry:
- ldx angle
- lda sine,x
+ lda angle
+ jsr $f02d
+ jcs math_fail
+ jsr trig_q5
  sta sa
- txa
- clc
- adc #64
- tax
- lda sine,x
+ lda $bfbc
+ ldx $bfbd
+ jsr trig_q5
  sta ca
  lda angle
  asl a
- tax
- lda sine,x
+ jsr $f02d
+ jcs math_fail
+ jsr trig_q5
  sta sb
- txa
- clc
- adc #64
- tax
- lda sine,x
+ lda $bfbc
+ ldx $bfbd
+ jsr trig_q5
  sta cb
  lda ca
  eor #255
@@ -978,20 +980,3 @@ skip5:
  sta record,y
  rts
 clear_record: .byte 2,70,62,186,178,0,0,0,0
-sine:
- .byte 0,1,2,2,3,4,5,5,6,7,8,9,9,10,11,12
- .byte 12,13,14,14,15,16,16,17,18,18,19,20,20,21,21,22
- .byte 23,23,24,24,25,25,26,26,27,27,27,28,28,29,29,29
- .byte 30,30,30,30,31,31,31,31,31,32,32,32,32,32,32,32
- .byte 32,32,32,32,32,32,32,32,31,31,31,31,31,30,30,30
- .byte 30,29,29,29,28,28,27,27,27,26,26,25,25,24,24,23
- .byte 23,22,21,21,20,20,19,18,18,17,16,16,15,14,14,13
- .byte 12,12,11,10,9,9,8,7,6,5,5,4,3,2,2,1
- .byte 0,255,254,254,253,252,251,251,250,249,248,247,247,246,245,244
- .byte 244,243,242,242,241,240,240,239,238,238,237,236,236,235,235,234
- .byte 233,233,232,232,231,231,230,230,229,229,229,228,228,227,227,227
- .byte 226,226,226,226,225,225,225,225,225,224,224,224,224,224,224,224
- .byte 224,224,224,224,224,224,224,224,225,225,225,225,225,226,226,226
- .byte 226,227,227,227,228,228,229,229,229,230,230,231,231,232,232,233
- .byte 233,234,235,235,236,236,237,238,238,239,240,240,241,242,242,243
- .byte 244,244,245,246,247,247,248,249,250,251,251,252,253,254,254,255
