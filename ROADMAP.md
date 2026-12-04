@@ -432,3 +432,5 @@ Regression: user reports no cube after shared geometry migration. Restore CUBELI
 GEOTEST stall: fixed geo_copyword to preserve X and return source-high Y, as required by matrix and bulk copy loops; prior routine returned destination Y and could loop indefinitely. GEOTEST now prints numbered stages before calls. Browser validation pending.
 
 GEOTEST 1F: matrix builder restore loop CPY #6 overwrote success carry, always reporting error. Preserve carry across comparison. Test now distinguishes matrix API carry error C from value mismatch F. Execution pending.
+
+2026-12-04: User confirmed GEOTEST.PRG fully passed after carry preservation fix 1f97eb3. Simulator smoke regression passes all eight stages. Preserve working CUBELIVE baseline; next validate matrix cube separately before replacing it. Full clipping and wide accumulation remain pending.
