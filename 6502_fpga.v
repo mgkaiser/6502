@@ -1,4 +1,5 @@
 `include "bus_arbiter.v"
+`include "cpu_speed.v"
 `include "reu.v"
 `include "timers.v"
 `include "math_accel.v"
@@ -43,7 +44,12 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   wire [15:0] dma_addr;
   wire [7:0] dma_data, reu_data;
   wire reu_select = addr_bus[15:4]==12'hBFC;
-  wire cpu_access = ready && !reset;
+  wire cpu_tick;
+  wire [7:0] cpu_mhz;
+  wire cpu_access = ready && cpu_tick && !reset;
+  mgk_cpu_speed #(.SYSTEM_HZ(4857480*PIXEL_DIV)) cpu_speed(
+    .clk(clk),.reset(reset),.write_speed(cpu_access && write_enable && addr_bus==16'hBFED),
+    .din(data_bus_out),.speed(cpu_mhz),.tick(cpu_tick));
   wire [15:0] ram_addr = dma_grant ? dma_addr : addr_bus;
   mgk_bus_arbiter arb(.clk(clk),.reset(reset),.request(dma_request),.grant(dma_grant),.ready(ready));
   mgk_reu reu(.clk(clk),.reset(reset),.cs(reu_select && cpu_access),.we(write_enable),
@@ -101,6 +107,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
                        spi_select ? spi_data :
                        (legacy_io || gdc_select) ? io_read_data :
                        irq_select ? irq_data :
+                       addr_bus==16'hBFED ? cpu_mhz :
                        addr_bus==16'hBFEC ? PIXEL_DIV :
                        bench_select ? bench_data :
                        math_select ? math_data :
@@ -142,7 +149,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .IRQ(irq),
     .IRQ_ACK(irq_ack),
     .NMI(nmi),
-    .RDY(ready),
+    .RDY(ready && cpu_tick),
     .SYNC(sync)
   );
 

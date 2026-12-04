@@ -387,3 +387,5 @@ GRAPHICS/CUBE.BAS: reference solid cube demo using BASIC floating-point Y/X rota
 - Keep graphics, video timing and DMA clocks independent of CPU speed; prefer a CPU clock enable and safe switching at a bus-cycle boundary.
 - Compare visible animation updates, simulated cycle counts and host wall-clock time at each speed to investigate discrepancies between reported and observed frame rates.
 - Specification only; implementation and validation pending.
+
+CPU speed control: $BFED read/write literal 1,2,4,8 MHz; reset 8; other writes ignored. Fractional RDY cycle enables at nominal system rate 4857480*PIXEL_DIV; browser divider now 2 (9.71496 MHz system), FPGA remains 4 (19.42992 MHz). CPU bus strobes gated with same enable; DMA, video, timers, SPI and cycle counter remain system-clocked. Rates are average cycle throughput before DMA stalls, not uniform physical clock periods. Physical timing closure and browser validation pending. GRAPHICS/CPUSPD.BAS checks readback and invalid writes; RTL cpu_speed_tb checks enable counts.

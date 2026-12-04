@@ -1,4 +1,5 @@
 `include "bus_arbiter.v"
+`include "cpu_speed.v"
 `include "reu.v"
 `include "timers.v"
 `include "math_accel.v"
@@ -16,7 +17,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   input [7:0] keycode;
   output keystrobe;
 
-  parameter PIXEL_DIV = 1;
+  parameter PIXEL_DIV = 2;
   input clk, reset;
   output hsync, vsync;
   output [31:0] rgb;
@@ -43,7 +44,12 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire [15:0] dma_addr;
   wire [7:0] dma_data, reu_data;
   wire reu_select = addr_bus[15:4]==12'hBFC;
-  wire cpu_access = ready && !reset;
+  wire cpu_tick;
+  wire [7:0] cpu_mhz;
+  wire cpu_access = ready && cpu_tick && !reset;
+  mgk_cpu_speed #(.SYSTEM_HZ(4857480*PIXEL_DIV)) cpu_speed(
+    .clk(clk),.reset(reset),.write_speed(cpu_access && write_enable && addr_bus==16'hBFED),
+    .din(data_bus_out),.speed(cpu_mhz),.tick(cpu_tick));
   wire [15:0] ram_addr = dma_grant ? dma_addr : addr_bus;
   mgk_bus_arbiter arb(.clk(clk),.reset(reset),.request(dma_request),.grant(dma_grant),.ready(ready));
   mgk_reu reu(.clk(clk),.reset(reset),.cs(reu_select && cpu_access),.we(write_enable),
@@ -107,6 +113,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
                        keyboard_select ? keyboard_data :
                        video_select ? io_read_data :
                        irq_select ? irq_data :
+                       addr_bus==16'hBFED ? cpu_mhz :
                        addr_bus==16'hBFEC ? PIXEL_DIV :
                        bench_select ? bench_data :
                        math_select ? math_data :
@@ -148,7 +155,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .IRQ(irq),
     .IRQ_ACK(irq_ack),
     .NMI(nmi),
-    .RDY(ready),
+    .RDY(ready && cpu_tick),
     .SYNC(sync)
   );
 
