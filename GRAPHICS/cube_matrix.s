@@ -59,14 +59,60 @@ waitflip:
  bmi waitflip
  lda $bff9
  and #1
- jne key
+ beq advance
+ lda $bff8
+ sta keycode
+ cmp #27
+ beq exit
+ and #$df
+ cmp #'Q'
+ beq exit
+ cmp #'R'
+ beq reset_speed
+ ; Recover original punctuation key.
+ bra key_other
+reset_speed:
+ lda #2
+ sta speed
+ stz paused
+ bra advance
+key_other:
+ lda keycode
+ cmp #'+'
+ beq faster
+ cmp #'='
+ beq faster
+ cmp #'-'
+ beq slower
+ cmp #'0'
+ bne advance
+ lda paused
+ eor #1
+ sta paused
+ bra advance
+faster:
+ lda speed
+ cmp #16
+ bcs advance
+ inc speed
+ bra advance
+slower:
+ lda speed
+ cmp #1
+ beq advance
+ dec speed
+advance:
  lda page
  eor #3
  sta page
- inc angle
+ lda paused
+ bne next_frame
+ clc
+ lda angle
+ adc speed
+ sta angle
+next_frame:
  jmp loop
-key:
- lda $bff8
 exit:
 exit_display:
  lda #$40
@@ -93,6 +139,9 @@ math_fail:
 frame_sp: .byte 0
 page: .byte 0
 angle: .byte 0
+speed: .byte 2
+paused: .byte 0
+keycode: .byte 0
 vx: .res 8,0
 vy: .res 8,0
 vz: .res 8,0
