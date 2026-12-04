@@ -13,7 +13,7 @@ start:
  ldx #<desc
  ldy #>desc
  jsr $f036
- jcs fail
+ jcs carryfail
  lda desc+24
  cmp #0
  jne fail
@@ -184,6 +184,9 @@ start:
  cmp #1
  jne fail
  lda #'P'
+ bra report
+carryfail:
+ lda #'C'
  bra report
 fail:
  lda #'F'

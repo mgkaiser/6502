@@ -430,3 +430,5 @@ GEOTEST.PRG native smoke regression added for identity matrix, dot, cross, quart
 Regression: user reports no cube after shared geometry migration. Restore CUBELIVE source from 92b090d (hardware MPU via KERNAL, Q5); retain experimental matrix consumer in cube_matrix.s, not built into SD. Phase 3 reopened until GEOTEST and matrix demo pass. Browser validation pending.
 
 GEOTEST stall: fixed geo_copyword to preserve X and return source-high Y, as required by matrix and bulk copy loops; prior routine returned destination Y and could loop indefinitely. GEOTEST now prints numbered stages before calls. Browser validation pending.
+
+GEOTEST 1F: matrix builder restore loop CPY #6 overwrote success carry, always reporting error. Preserve carry across comparison. Test now distinguishes matrix API carry error C from value mismatch F. Execution pending.

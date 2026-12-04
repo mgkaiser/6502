@@ -1223,8 +1223,14 @@ gm_build:
  pla
  sta ($06),y
  iny
+ ; CPY changes carry; preserve status across loop comparison.
+ php
  cpy #6
- bne @pop
+ beq @restored
+ plp
+ bra @pop
+@restored:
+ plp
  rts
 ; A/X term from geo_term, accumulate into scratch word 20.
 gm_acc:
