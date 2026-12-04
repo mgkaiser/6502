@@ -1392,7 +1392,6 @@ gm_bulk:
  lda ($06),y
  cmp #34
  bcs @bad
- beq @bad
  tax
  beq @done
  ldy #55
