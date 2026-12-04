@@ -397,3 +397,5 @@ KERNAL boot explicitly writes 8 to $BFED before peripheral initialization, resto
 CPU speed decoder uses an explicit combinational case statement to avoid ambiguous decimal literal/question-mark tokenization in browser Verilator. Clock rates and register behavior unchanged; browser compilation validation pending.
 
 Browser rendering regression: restore PIXEL_DIV=1 for one-pixel-per-clock capture. Browser CPU enable uses an 8 MHz virtual reference (1/8, 1/4, 1/2, full system-cycle throughput); FPGA timing unchanged. Browser raster-relative CPU throughput and nominal benchmark timing are not hardware-equivalent; browser visual validation pending.
+
+CUBE.BAS optimization: precompute 524 sets of four trig values at startup; animation uses indexed lookups. Clear each backbuffer fully on its first use, then use GDC filled rectangle opcode 2 over inclusive x=74..182, y=66..174 (conservative projected cube envelope, 11881 pixels versus 61440). No RTL change. SD image rebuild and browser performance validation pending.
