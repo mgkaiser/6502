@@ -39,6 +39,10 @@ jobs:
         run: |
           iverilog -g2012 -I. -s bus_arbiter_tb -o /tmp/arb tests/bus_arbiter_tb.v
           vvp /tmp/arb
+      - name: Math accelerator regression
+        run: |
+          iverilog -g2012 -I. -s math_tb -o /tmp/math_tb tests/math_tb.v
+          vvp /tmp/math_tb
       - name: CPU speed regression
         run: |
           iverilog -g2012 -I. -s cpu_speed_tb -o /tmp/cpu_speed tests/cpu_speed_tb.v
