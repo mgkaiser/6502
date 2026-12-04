@@ -6,6 +6,10 @@ start:
  sta desc+6
  sta desc+7
  sta desc+8
+ lda #'1'
+ jsr $ffee
+ lda #13
+ jsr $ffee
  ldx #<desc
  ldy #>desc
  jsr $f036
@@ -67,6 +71,10 @@ start:
  lda #1
  sta desc+1
  sta desc+43
+ lda #'2'
+ jsr $ffee
+ lda #13
+ jsr $ffee
  ldx #<desc
  ldy #>desc
  jsr $f03c
@@ -81,6 +89,10 @@ start:
  sta desc+43
  lda #1
  sta desc+45
+ lda #'3'
+ jsr $ffee
+ lda #13
+ jsr $ffee
  ldx #<desc
  ldy #>desc
  jsr $f03f
@@ -93,10 +105,18 @@ start:
  jne fail
  lda #64
  sta desc+6
+ lda #'4'
+ jsr $ffee
+ lda #13
+ jsr $ffee
  ldx #<desc
  ldy #>desc
  jsr $f036
  jcs fail
+ lda #'5'
+ jsr $ffee
+ lda #13
+ jsr $ffee
  ldx #<desc
  ldy #>desc
  jsr $f039
@@ -113,6 +133,10 @@ start:
  sta desc+1
  lda #100
  sta desc+9
+ lda #'6'
+ jsr $ffee
+ lda #13
+ jsr $ffee
  ldx #<desc
  ldy #>desc
  jsr $f033
@@ -126,6 +150,10 @@ start:
  lda #1
  sta desc+54
  sta desc+56
+ lda #'7'
+ jsr $ffee
+ lda #13
+ jsr $ffee
  ldx #<desc
  ldy #>desc
  jsr $f042
@@ -144,6 +172,10 @@ start:
  lda #5
  sta desc+5
  stz desc+4
+ lda #'8'
+ jsr $ffee
+ lda #13
+ jsr $ffee
  ldx #<desc
  ldy #>desc
  jsr $f045

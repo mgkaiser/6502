@@ -1090,15 +1090,26 @@ geo_copyword:
  pha
  iny
  lda ($06),y
+ phx
+ phy
  pha
  txa
  tay
  pla
  iny
  sta ($06),y
- dey
+ ply
+ plx
+ pla
+ phx
+ phy
+ pha
+ txa
+ tay
  pla
  sta ($06),y
+ ply
+ plx
  rts
 geo_u: .byte 4,2,0
 geo_v: .byte 0,4,2
