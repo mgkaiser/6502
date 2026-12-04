@@ -864,3 +864,232 @@ math_trig:
  lda #1
  sec
  rts
+
+.export geo_rotate,geo_project3
+; XY descriptor pointer. Preserve ZP06/07; caller owns descriptor and MPU.
+geo_rotate:
+ lda #0
+ bra geo_enter
+geo_project3:
+ lda #1
+geo_enter:
+ pha
+ lda $06
+ pha
+ lda $07
+ pha
+ stx $06
+ sty $07
+ tsx
+ lda $0103,x
+ beq :+
+ jmp @project
+:
+ ldx #0
+@axis:
+ phx
+ txa
+ clc
+ adc #6
+ tay
+ lda ($06),y
+ bne :+
+ jmp @skip
+:
+ jsr math_trig
+ bcc :+
+ jmp @axisbad
+:
+ ldy #14
+ lda $bfba
+ sta ($06),y
+ iny
+ lda $bfbb
+ sta ($06),y
+ iny
+ lda $bfbc
+ sta ($06),y
+ iny
+ lda $bfbd
+ sta ($06),y
+ plx
+ phx
+ lda geo_u,x
+ ldy #18
+ sta ($06),y
+ lda geo_v,x
+ iny
+ sta ($06),y
+ ; u'=u*cos-v*sin, v'=u*sin+v*cos
+ ldy #18
+ lda ($06),y
+ ldx #16
+ jsr geo_term
+ ldy #20
+ sta ($06),y
+ iny
+ txa
+ sta ($06),y
+ ldy #19
+ lda ($06),y
+ ldx #14
+ jsr geo_term
+ ldy #20
+ eor #$ff
+ sec
+ adc ($06),y
+ sta ($06),y
+ iny
+ txa
+ eor #$ff
+ adc ($06),y
+ sta ($06),y
+ ldy #18
+ lda ($06),y
+ ldx #14
+ jsr geo_term
+ ldy #22
+ sta ($06),y
+ iny
+ txa
+ sta ($06),y
+ ldy #19
+ lda ($06),y
+ ldx #16
+ jsr geo_term
+ ldy #22
+ clc
+ adc ($06),y
+ sta ($06),y
+ iny
+ txa
+ adc ($06),y
+ sta ($06),y
+ ldy #18
+ lda ($06),y
+ tax
+ ldy #20
+ jsr geo_copyword
+ ldy #19
+ lda ($06),y
+ tax
+ ldy #22
+ jsr geo_copyword
+@skip:
+ plx
+ inx
+ cpx #3
+ bne :+
+ jmp @ok
+:
+ jmp @axis
+@axisbad:
+ plx
+ bra @bad
+@project:
+ ldy #5
+ lda ($06),y
+ bmi @bad
+ dey
+ ora ($06),y
+ beq @bad
+ ldx #0
+@component:
+ phx
+ txa
+ tay
+ lda ($06),y
+ sta $bfb0
+ iny
+ lda ($06),y
+ sta $bfb1
+ ldy #9
+ lda ($06),y
+ sta $bfb2
+ stz $bfb3
+ lda #1
+ jsr math_exec
+ lda $bfb4
+ sta $bfb0
+ lda $bfb5
+ sta $bfb1
+ lda $bfb6
+ sta $bfb8
+ lda $bfb7
+ sta $bfb9
+ ldy #4
+ lda ($06),y
+ sta $bfb2
+ iny
+ lda ($06),y
+ sta $bfb3
+ lda #7
+ jsr math_exec
+ bcs @projbad
+ plx
+ txa
+ clc
+ adc #10
+ tay
+ lda $bfb4
+ sta ($06),y
+ iny
+ lda $bfb5
+ sta ($06),y
+ inx
+ inx
+ cpx #4
+ beq :+
+ jmp @component
+:
+@ok:
+ clc
+ bra @leave
+@projbad:
+ plx
+@bad:
+ sec
+@leave:
+ pla
+ sta $07
+ pla
+ sta $06
+ pla
+ rts
+; A=coordinate offset, X=coefficient offset. Q8.8 product wraps.
+geo_term:
+ tay
+ lda ($06),y
+ sta $bfb0
+ iny
+ lda ($06),y
+ sta $bfb1
+ txa
+ tay
+ lda ($06),y
+ sta $bfb2
+ iny
+ lda ($06),y
+ sta $bfb3
+ lda #1
+ jsr math_exec
+ lda $bfb5
+ ldx $bfb6
+ rts
+geo_copyword:
+ lda ($06),y
+ pha
+ iny
+ lda ($06),y
+ pha
+ txa
+ tay
+ pla
+ iny
+ sta ($06),y
+ dey
+ pla
+ sta ($06),y
+ rts
+geo_u: .byte 4,2,0
+geo_v: .byte 0,4,2

@@ -88,525 +88,95 @@ math_fail:
 frame_sp: .byte 0
 page: .byte 0
 angle: .byte 0
-ca: .byte 0
-sa: .byte 0
-cb: .byte 0
-sb: .byte 0
-j: .byte 0
-k: .byte 0
-l: .byte 0
-arg: .byte 0
-lo: .byte 0
-hi: .byte 0
-den: .byte 0
 vx: .res 8,0
 vy: .res 8,0
 vz: .res 8,0
 record: .res 64,0
-; Sign extend A into MPU operand A.
-operand_a:
- sta $bfb0
- ldx #0
- cmp #$80
- bcc :+
- dex
-:
- stx $bfb1
- rts
-; Signed Q5 multiplication, truncate toward zero.
-mul:
- jsr operand_a
- lda arg
- sta $bfb2
- ldx #0
- cmp #$80
- bcc :+
- dex
-:
- stx $bfb3
- lda #1
- jsr $f02a
- jcs math_fail
- lda $bfb4
- sta lo
- lda $bfb5
- sta hi
- ; Negative product: add 31 before arithmetic shift.
- bpl @shift
- clc
- lda lo
- adc #31
- sta lo
- bcc @shift
- inc hi
-@shift:
- ldx #5
-@bit:
- lda hi
- asl a
- ror hi
- ror lo
- dex
- bne @bit
- lda lo
- rts
-; Perspective: signed coordinate * 100 / positive depth.
-project:
- jsr operand_a
- lda #100
- sta $bfb2
- stz $bfb3
- lda #1
- jsr $f02a
- jcs math_fail
- lda $bfb4
- sta $bfb0
- lda $bfb5
- sta $bfb1
- lda $bfb6
- sta $bfb8
- lda $bfb7
- sta $bfb9
- lda den
- sta $bfb2
- stz $bfb3
- lda #7
- jsr $f02a
- jcs math_fail
- lda $bfb4
- rts
-; Convert signed Q8.8 trig to Q5, rounding to nearest (ties up).
-trig_q5:
- sta lo
- stx hi
- clc
- adc #4
- sta lo
- bcc :+
- inc hi
-:
- ldx #3
-@shift:
- lda hi
- asl a
- ror hi
- ror lo
- dex
- bne @shift
- lda lo
- rts
+desc: .res 24,0
+vertex: .byte 0
+depthlo: .byte 0
 geometry:
  lda angle
- jsr $f02d
- jcs math_fail
- jsr trig_q5
- sta sa
- lda $bfbc
- ldx $bfbd
- jsr trig_q5
- sta ca
- lda angle
+ sta desc+6
  asl a
- jsr $f02d
+ sta desc+7
+ stz desc+8
+ lda #100
+ sta desc+9
+ stz vertex
+@vertex:
+ stz desc
+ stz desc+2
+ stz desc+4
+ ldx vertex
+ txa
+ and #1
+ beq :+
+ lda #1
+ bra :++
+:
+ lda #$ff
+:
+ sta desc+1
+ txa
+ and #2
+ beq :+
+ lda #1
+ bra :++
+:
+ lda #$ff
+:
+ sta desc+3
+ txa
+ and #4
+ beq :+
+ lda #1
+ bra :++
+:
+ lda #$ff
+:
+ sta desc+5
+ ldx #<desc
+ ldy #>desc
+ jsr $f030
  jcs math_fail
- jsr trig_q5
- sta sb
- lda $bfbc
- ldx $bfbd
- jsr trig_q5
- sta cb
- lda ca
- eor #255
- inc a
- sta j
- lda sa
- eor #255
- inc a
+ ; Depth for existing face culling: signed Q5 from Q8.8.
+ lda desc+4
+ sta depthlo
+ lda desc+5
+ ldy #3
+@shift:
+ cmp #$80
+ ror a
+ ror depthlo
+ dey
+ bne @shift
+ ldx vertex
+ lda depthlo
+ sta vz,x
  clc
- adc j
- sta j
- lda ca
- eor #255
- inc a
- sta k
- lda sa
- clc
- adc k
- sta k
- lda sb
- sta arg
- lda k
- jsr mul
- sta l
- lda cb
- eor #255
- inc a
- sec
- sbc l
- sta l
- lda cb
- sta arg
- lda k
- jsr mul
- sta k
- lda sb
- eor #255
- inc a
- clc
- adc k
- sta vz+0
- clc
- adc #160
- sta den
- lda j
- jsr project
+ lda desc+5
+ adc #5
+ sta desc+5
+ ldx #<desc
+ ldy #>desc
+ jsr $f033
+ jcs math_fail
+ ldx vertex
+ lda desc+10
  clc
  adc #128
- sta vx+0
- lda l
- jsr project
+ sta vx,x
+ lda desc+12
  clc
  adc #120
- sta vy+0
- lda ca
- sta j
- lda sa
- eor #255
- inc a
- clc
- adc j
- sta j
- lda ca
- eor #255
- inc a
- sta k
- lda sa
- eor #255
- inc a
- clc
- adc k
- sta k
- lda sb
- sta arg
- lda k
- jsr mul
- sta l
- lda cb
- eor #255
- inc a
- sec
- sbc l
- sta l
- lda cb
- sta arg
- lda k
- jsr mul
- sta k
- lda sb
- eor #255
- inc a
- clc
- adc k
- sta vz+1
- clc
- adc #160
- sta den
- lda j
- jsr project
- clc
- adc #128
- sta vx+1
- lda l
- jsr project
- clc
- adc #120
- sta vy+1
- lda ca
- eor #255
- inc a
- sta j
- lda sa
- eor #255
- inc a
- clc
- adc j
- sta j
- lda ca
- eor #255
- inc a
- sta k
- lda sa
- clc
- adc k
- sta k
- lda sb
- sta arg
- lda k
- jsr mul
- sta l
- lda cb
- sec
- sbc l
- sta l
- lda cb
- sta arg
- lda k
- jsr mul
- sta k
- lda sb
- clc
- adc k
- sta vz+2
- clc
- adc #160
- sta den
- lda j
- jsr project
- clc
- adc #128
- sta vx+2
- lda l
- jsr project
- clc
- adc #120
- sta vy+2
- lda ca
- sta j
- lda sa
- eor #255
- inc a
- clc
- adc j
- sta j
- lda ca
- eor #255
- inc a
- sta k
- lda sa
- eor #255
- inc a
- clc
- adc k
- sta k
- lda sb
- sta arg
- lda k
- jsr mul
- sta l
- lda cb
- sec
- sbc l
- sta l
- lda cb
- sta arg
- lda k
- jsr mul
- sta k
- lda sb
- clc
- adc k
- sta vz+3
- clc
- adc #160
- sta den
- lda j
- jsr project
- clc
- adc #128
- sta vx+3
- lda l
- jsr project
- clc
- adc #120
- sta vy+3
- lda ca
- eor #255
- inc a
- sta j
- lda sa
- clc
- adc j
- sta j
- lda ca
- sta k
- lda sa
- clc
- adc k
- sta k
- lda sb
- sta arg
- lda k
- jsr mul
- sta l
- lda cb
- eor #255
- inc a
- sec
- sbc l
- sta l
- lda cb
- sta arg
- lda k
- jsr mul
- sta k
- lda sb
- eor #255
- inc a
- clc
- adc k
- sta vz+4
- clc
- adc #160
- sta den
- lda j
- jsr project
- clc
- adc #128
- sta vx+4
- lda l
- jsr project
- clc
- adc #120
- sta vy+4
- lda ca
- sta j
- lda sa
- clc
- adc j
- sta j
- lda ca
- sta k
- lda sa
- eor #255
- inc a
- clc
- adc k
- sta k
- lda sb
- sta arg
- lda k
- jsr mul
- sta l
- lda cb
- eor #255
- inc a
- sec
- sbc l
- sta l
- lda cb
- sta arg
- lda k
- jsr mul
- sta k
- lda sb
- eor #255
- inc a
- clc
- adc k
- sta vz+5
- clc
- adc #160
- sta den
- lda j
- jsr project
- clc
- adc #128
- sta vx+5
- lda l
- jsr project
- clc
- adc #120
- sta vy+5
- lda ca
- eor #255
- inc a
- sta j
- lda sa
- clc
- adc j
- sta j
- lda ca
- sta k
- lda sa
- clc
- adc k
- sta k
- lda sb
- sta arg
- lda k
- jsr mul
- sta l
- lda cb
- sec
- sbc l
- sta l
- lda cb
- sta arg
- lda k
- jsr mul
- sta k
- lda sb
- clc
- adc k
- sta vz+6
- clc
- adc #160
- sta den
- lda j
- jsr project
- clc
- adc #128
- sta vx+6
- lda l
- jsr project
- clc
- adc #120
- sta vy+6
- lda ca
- sta j
- lda sa
- clc
- adc j
- sta j
- lda ca
- sta k
- lda sa
- eor #255
- inc a
- clc
- adc k
- sta k
- lda sb
- sta arg
- lda k
- jsr mul
- sta l
- lda cb
- sec
- sbc l
- sta l
- lda cb
- sta arg
- lda k
- jsr mul
- sta k
- lda sb
- clc
- adc k
- sta vz+7
- clc
- adc #160
- sta den
- lda j
- jsr project
- clc
- adc #128
- sta vx+7
- lda l
- jsr project
- clc
- adc #120
- sta vy+7
+ sta vy,x
+ inc vertex
+ lda vertex
+ cmp #8
+ jeq @done
+ jmp @vertex
+@done:
  ldx #8
 @copy:
  lda clear_record,x
