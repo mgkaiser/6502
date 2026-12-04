@@ -813,3 +813,54 @@ gdc_status:
  pla
  clc
  rts
+
+; Math API: operands/results in MPU registers, synchronous command.
+; A=opcode 0..7, returns A=status, C=error; X/Y preserved.
+.export math_exec, math_trig
+math_exec:
+ cmp #8
+ bcs @invalid
+ pha
+ lda $bfbe
+ and #1
+ bne @busy
+ pla
+ sta $bfbe
+@wait:
+ lda $bfbe
+ lsr a
+ bcs @wait
+ asl a
+ cmp #2
+ rts
+@busy:
+ pla
+ lda #1
+ sec
+ rts
+@invalid:
+ lda #$80
+ sec
+ rts
+; A=phase 0..255, returns sine in A/X (low/high), cosine in registers.
+math_trig:
+ pha
+ lda $bfbe
+ and #1
+ bne @busy
+ pla
+ stz $bfb8
+ sta $bfb9
+ lda #2
+ jsr math_exec
+ bcs @done
+ lda $bfba
+ ldx $bfbb
+ clc
+@done:
+ rts
+@busy:
+ pla
+ lda #1
+ sec
+ rts
