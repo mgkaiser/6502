@@ -68,6 +68,7 @@ waitflip:
 key:
  lda $bff8
 exit:
+exit_display:
  lda #$40
  sta $bfff
  lda #1
@@ -84,7 +85,11 @@ clear:
 math_fail:
  ldx frame_sp
  txs
- jmp exit
+ jsr exit_display
+ lda #'!'
+ jsr $ffee
+ lda #13
+ jmp $ffee
 frame_sp: .byte 0
 page: .byte 0
 angle: .byte 0

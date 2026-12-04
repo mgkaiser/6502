@@ -434,3 +434,5 @@ GEOTEST stall: fixed geo_copyword to preserve X and return source-high Y, as req
 GEOTEST 1F: matrix builder restore loop CPY #6 overwrote success carry, always reporting error. Preserve carry across comparison. Test now distinguishes matrix API carry error C from value mismatch F. Execution pending.
 
 2026-12-04: User confirmed GEOTEST.PRG fully passed after carry preservation fix 1f97eb3. Simulator smoke regression passes all eight stages. Preserve working CUBELIVE baseline; next validate matrix cube separately before replacing it. Full clipping and wide accumulation remain pending.
+
+Package experimental matrix cube as GRAPHICS/CUBEMAT.PRG alongside unchanged CUBELIVE.PRG. Uses F036 once per frame, F039/F033 per vertex; prints ! on geometry error. GEOTEST passed per user; matrix animation and build pending verification.
