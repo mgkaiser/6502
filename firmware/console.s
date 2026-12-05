@@ -994,14 +994,18 @@ geo_enter:
  jmp @axis
 @axisbad:
  plx
- bra @bad
+ jmp @bad
 @project:
  ldy #5
  lda ($06),y
- bmi @bad
+ bpl :+
+ jmp @bad
+:
  dey
  ora ($06),y
- beq @bad
+ bne :+
+ jmp @bad
+:
  ldx #0
 @component:
  phx
@@ -1317,6 +1321,12 @@ gm_apply:
  lda #4
  jsr geo_term
  jsr gm_acc
+ jsr gm_check
+ bcc :+
+ plx
+ sec
+ rts
+:
  plx
  phx
  txa
@@ -1355,6 +1365,10 @@ gm_dot:
  ldx #46
  jsr geo_term
  jsr gm_acc
+ jsr gm_check
+ bcc :+
+ rts
+:
  ldx #48
  ldy #21
  jsr geo_copyword
@@ -1370,6 +1384,10 @@ gm_cross:
  ldx #44
  jsr geo_term
  jsr gm_sub
+ jsr gm_check
+ bcc :+
+ rts
+:
  ldx #48
  ldy #21
  jsr geo_copyword
@@ -1382,6 +1400,10 @@ gm_cross:
  ldx #46
  jsr geo_term
  jsr gm_sub
+ jsr gm_check
+ bcc :+
+ rts
+:
  ldx #50
  ldy #21
  jsr geo_copyword
@@ -1394,9 +1416,37 @@ gm_cross:
  ldx #42
  jsr geo_term
  jsr gm_sub
+ jsr gm_check
+ bcc :+
+ rts
+:
  ldx #52
  ldy #21
  jsr geo_copyword
+ clc
+ rts
+; Carry set if shifted 40-bit accumulator exceeds signed Q8.8.
+gm_check:
+ ldy #22
+ lda ($06),y
+ bmi @negative
+ iny
+ lda ($06),y
+ ldy #19
+ ora ($06),y
+ beq @fit
+ sec
+ rts
+@negative:
+ iny
+ lda ($06),y
+ ldy #19
+ and ($06),y
+ cmp #255
+ beq @fit
+ sec
+ rts
+@fit:
  clc
  rts
 ; Subtract full signed product from 40-bit accumulator.
@@ -1452,6 +1502,12 @@ gm_bulk:
  cpx #6
  bne @load
  jsr gm_apply
+ bcc :+
+ ply
+ plx
+ sec
+ rts
+:
  ply
  tya
  tax
