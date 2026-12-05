@@ -450,3 +450,5 @@ Hardware presentation scheduler initial slice: BF40 interval 1..4 (reset 1; writ
 CUBEMAT: keys 1–4 select hardware presentation interval (60/30/20/15 FPS at 60 Hz); ignore repeated selection to avoid rephasing. Existing rotation controls unchanged; angle increment remains per presented frame. Build and keyboard validation pending.
 
 MULTICUB.PRG initial stress test: 1–32 independently phase-offset cubes on fixed grid, live matrix geometry or G fixed preprojected geometry, shared REU list/full-screen clear, [ ] count, 1–4 FPS, B 30-frame-per-count automatic sweep at 30 FPS, Q exit prints hex N object count/F presented/M missed slots. Fixed cached pose is a raster workload proxy, not identical animated geometry. On-screen timing breakdown and exact matched replay remain pending. Build and visual validation pending.
+
+Phase 4 arithmetic increment: cross products now subtract full signed 32-bit products in the existing 40-bit accumulator before truncation; projection rejects quotients outside signed 16-bit range. Cross output still wraps; checked matrix/dot/cross overflow, clipping and profiling remain pending. Firmware build and native regression pending.

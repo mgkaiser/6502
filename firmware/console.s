@@ -1035,6 +1035,19 @@ geo_enter:
  lda #7
  jsr math_exec
  bcs @projbad
+ ; Verify signed 32-bit quotient fits signed 16-bit output.
+ lda $bfb5
+ bmi @projneg
+ lda $bfb6
+ ora $bfb7
+ bne @projbad
+ bra @projfit
+@projneg:
+ lda $bfb6
+ and $bfb7
+ cmp #$ff
+ bne @projbad
+@projfit:
  plx
  txa
  clc
@@ -1348,82 +1361,75 @@ gm_dot:
  clc
  rts
 gm_cross:
+ jsr gm_zero
  lda #2
  ldx #46
  jsr geo_term
- ldy #20
- sta ($06),y
- iny
- txa
- sta ($06),y
+ jsr gm_acc
  lda #4
  ldx #44
  jsr geo_term
- ldy #20
- eor #255
- sec
- adc ($06),y
- pha
- iny
- txa
- eor #255
- adc ($06),y
- ldy #49
- sta ($06),y
- dey
- pla
- sta ($06),y
+ jsr gm_sub
+ ldx #48
+ ldy #21
+ jsr geo_copyword
+ jsr gm_zero
  lda #4
  ldx #42
  jsr geo_term
- ldy #20
- sta ($06),y
- iny
- txa
- sta ($06),y
+ jsr gm_acc
  lda #0
  ldx #46
  jsr geo_term
- ldy #20
- eor #255
- sec
- adc ($06),y
- pha
- iny
- txa
- eor #255
- adc ($06),y
- ldy #51
- sta ($06),y
- dey
- pla
- sta ($06),y
+ jsr gm_sub
+ ldx #50
+ ldy #21
+ jsr geo_copyword
+ jsr gm_zero
  lda #0
  ldx #44
  jsr geo_term
- ldy #20
- sta ($06),y
- iny
- txa
- sta ($06),y
+ jsr gm_acc
  lda #2
  ldx #42
  jsr geo_term
- ldy #20
- eor #255
- sec
- adc ($06),y
- pha
- iny
- txa
- eor #255
- adc ($06),y
- ldy #53
- sta ($06),y
- dey
- pla
- sta ($06),y
+ jsr gm_sub
+ ldx #52
+ ldy #21
+ jsr geo_copyword
  clc
+ rts
+; Subtract full signed product from 40-bit accumulator.
+gm_sub:
+ ldy #20
+ sec
+ lda ($06),y
+ sbc $bfb4
+ sta ($06),y
+ iny
+ lda ($06),y
+ sbc $bfb5
+ sta ($06),y
+ iny
+ lda ($06),y
+ sbc $bfb6
+ sta ($06),y
+ iny
+ lda ($06),y
+ sbc $bfb7
+ sta ($06),y
+ lda $bfb7
+ bmi @negative
+ lda #0
+ bra @extend
+@negative:
+ lda #255
+@extend:
+ sta $bfb0
+ ldy #19
+ lda ($06),y
+ sbc $bfb0
+ sta ($06),y
  rts
 ; count 0..33, packed XYZ words at 55, transformed in place.
 gm_bulk:
