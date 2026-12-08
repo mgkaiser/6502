@@ -458,3 +458,5 @@ Phase 4 checked matrix/dot/cross results: reject signed Q8.8 overflow with carry
 Phase 4 clipping increment: F045 generates near-plane intersection for crossing segments, retaining classification mask and using unsigned wide interpolation. Full polygon clipping/culling/sorting and dedicated tests remain pending. CI validation pending.
 
 Phase 4 polygon pipeline prototype in CUBEMAT: camera-space convex quad clipping against z=1 via F045, projected signed shoelace backface rejection, variable vertex GDC records. Offscreen polygons rejected (not viewport clipped); fixed cube distance means near-plane crossings require dedicated test. Existing MULTICUB unchanged. CI and visual validation pending; reusable KERNAL polygon API and depth sorting remain outstanding.
+
+Phase 4 depth sorting prototype: CUBEMAT sorts six face indices by signed 24-bit sum of camera-space Z (equivalent to mean for quads), stable far-to-near, before clipping/culling and GDC emission. User confirmed previous clipping/culling cube runs. Sorting is per cube, not global scene sorting; clipped mean depths and intersecting polygons not handled. CI/runtime validation pending.

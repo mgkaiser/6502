@@ -262,8 +262,12 @@ geometry:
  sta record+8
  lda #9
  sta cursor
- stz face
+ jsr sort_faces
+ stz order_index
 @face:
+ ldx order_index
+ lda face_order,x
+ sta face
  jsr clip_face
  jcs math_fail
  lda clipped_count
@@ -275,14 +279,116 @@ geometry:
  bcs @next
  jsr emit_face
 @next:
- inc face
- lda face
+ inc order_index
+ lda order_index
  cmp #6
  bne @face
  ldx cursor
  lda #255
  sta record,x
  rts
+; Stable descending sum of four signed camera-space Z values.
+; All cube faces have four vertices, so sum orders their mean depths.
+sort_faces:
+ stz face
+@face:
+ stz sum
+ stz sum+1
+ stz sum+2
+ lda face
+ asl a
+ asl a
+ sta facebase
+ stz edge
+@vertex:
+ lda facebase
+ clc
+ adc edge
+ tax
+ lda faces,x
+ tax
+ lda offsets,x
+ tax
+ clc
+ lda sum
+ adc camera+4,x
+ sta sum
+ lda sum+1
+ adc camera+5,x
+ sta sum+1
+ lda camera+5,x
+ bmi @neg
+ lda #0
+ bra @extend
+@neg:
+ lda #255
+@extend:
+ adc sum+2
+ sta sum+2
+ inc edge
+ lda edge
+ cmp #4
+ bne @vertex
+ ldx face
+ txa
+ sta face_order,x
+ lda sum
+ sta sort_lo,x
+ lda sum+1
+ sta sort_mid,x
+ lda sum+2
+ eor #$80
+ sta sort_hi,x
+ inc face
+ lda face
+ cmp #6
+ bne @face
+ ; Stable bubble sort indices by signed 24-bit depth, farthest first.
+ lda #5
+ sta passes
+@pass:
+ stz edge
+@pair:
+ ldy edge
+ ldx face_order,y
+ stx left_face
+ iny
+ ldx face_order,y
+ stx right_face
+ ldy left_face
+ lda sort_hi,y
+ cmp sort_hi,x
+ bne @compare
+ lda sort_mid,y
+ cmp sort_mid,x
+ bne @compare
+ lda sort_lo,y
+ cmp sort_lo,x
+@compare:
+ bcs @keep
+ ldy edge
+ lda right_face
+ sta face_order,y
+ iny
+ lda left_face
+ sta face_order,y
+@keep:
+ inc edge
+ lda edge
+ cmp passes
+ bcc @pair
+ dec passes
+ bne @pass
+ rts
+face_order: .res 6,0
+sort_lo: .res 6,0
+sort_mid: .res 6,0
+sort_hi: .res 6,0
+sum: .res 3,0
+passes: .byte 0
+left_face: .byte 0
+right_face: .byte 0
+order_index: .byte 0
 ; Convex quad Sutherland-Hodgman against z >= 1.0.
 clip_face:
  stz clipped_count
