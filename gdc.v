@@ -16,7 +16,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg [7:0] vx[0:15],vy[0:15];
  reg [4:0] vertices,vi,ei;
  reg [7:0] crossings[0:31];
- reg [7:0] scan_min,scan_max;
+ reg [7:0] scan_min,scan_max,scan_left,scan_right;
  reg [7:0] edge_x[0:15];
  reg [8:0] edge_rem[0:15];
  reg [8:0] accum;
@@ -126,7 +126,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          if(op==3'd6) begin x<=0;y<=0;left_x<=0;right_x<=255;top_y<=0;bottom_y<=239;state<=DRAW;end
          else if(op==3'd4 || op==3'd5) begin
            if(!list_mode || args[0]<8'd3 || args[0]>8'd16) begin busy<=0;error<=1;event_irq<=active_irq;end
-           else begin vertices<=args[0][4:0];vi<=0;field<=0;scan_min<=8'd255;scan_max<=0;state<=POLYFETCH;end
+           else begin vertices<=args[0][4:0];vi<=0;field<=0;scan_min<=8'd255;scan_max<=0;scan_left<=8'd255;scan_right<=0;state<=POLYFETCH;end
          end else state<=DRAW;
        end
      end
@@ -134,7 +134,11 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        if(remaining==0 || list_error) begin busy<=0;error<=1;event_irq<=active_irq;end
        else if(list_valid) begin
          pc<=pc+24'd1;remaining<=remaining-16'd1;
-         if(field==0) begin vx[vi[3:0]]<=list_data;field<=1;end
+         if(field==0) begin
+           vx[vi[3:0]]<=list_data;field<=1;
+           if(list_data<scan_left) scan_left<=list_data;
+           if(list_data>scan_right) scan_right<=list_data;
+         end
          else begin
            vy[vi[3:0]]<=list_data;field<=0;
            if(list_data<scan_min) scan_min<=list_data;
@@ -164,20 +168,20 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          crossings[intersection[7:3]]<=crossings[intersection[7:3]] ^ (8'd1 << intersection[2:0]);
          accum<=edge_rem[e0]+{1'b0,distance};next_x<=edge_x[e0];state<=DIVIDE;
        end
-       else if(ei+5'd1==vertices) begin x<=0;parity<=0;state<=SCAN;end
+       else if(ei+5'd1==vertices) begin x<=scan_left;parity<=0;state<=SCAN;end
        else ei<=ei+5'd1;
      end
      if(busy && state==DIVIDE) begin
        if(accum>={1'b0,span}) begin accum<=accum-{1'b0,span};next_x<=hx>=lx?next_x+8'd1:next_x-8'd1;end
        else begin
          edge_x[e0]<=next_x;edge_rem[e0]<=accum;
-         if(ei+5'd1==vertices) begin x<=0;parity<=0;state<=SCAN;end
+         if(ei+5'd1==vertices) begin x<=scan_left;parity<=0;state<=SCAN;end
          else begin ei<=ei+5'd1;state<=POLYTEST;end
        end
      end
      if(busy && state==SCAN && (!draw_pixel || grant)) begin
        parity<=parity^crossings[x[7:3]][x[2:0]];
-       if(x==8'd255) begin
+       if(x==scan_right) begin
          if(y+8'd1==scan_max || y==8'd239) state<=FETCH;
          else begin y<=y+1'b1;ei<=0;for(i=0;i<32;i=i+1) crossings[i]<=8'd0;state<=POLYTEST;end
        end else x<=x+1'b1;
