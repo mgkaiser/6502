@@ -26,7 +26,14 @@ start:
 loop:
  tsx
  stx frame_sp
+ lda count
+ sta sample_count
+ lda cached
+ sta sample_mode
+ stz $bfe8
  jsr scene
+ ldx #0
+ jsr profile_stamp
  lda #<scene_list
  sta $bfc2
  lda #>scene_list
@@ -43,6 +50,8 @@ loop:
  sta $bfc1
  jsr $f018
  jcs exit
+ ldx #4
+ jsr profile_stamp
  stz $bf37
  stz $bf38
  stz $bf39
@@ -63,6 +72,8 @@ render_poll:
  and #1
  bne render_poll
 render_ready:
+ ldx #8
+ jsr profile_stamp
  lda quit
  jne exit
  lda page
@@ -71,6 +82,16 @@ render_ready:
 waitflip:
  lda $bfff
  bmi waitflip
+ ldx #12
+ jsr profile_stamp
+ ldx #17
+@save_profile:
+ lda profile_work,x
+ sta profile_last,x
+ dex
+ bpl @save_profile
+ lda #1
+ sta profile_valid
  jmp advance
 poll_key:
  lda $bff9
@@ -846,7 +867,8 @@ report:
  dex
  bpl @miss
  lda #13
- jmp $ffee
+ jsr $ffee
+ jmp profile_report
 hexbyte:
  pha
  lsr a
@@ -864,6 +886,81 @@ nibble:
  clc
  adc #'0'
  jmp $ffee
+ ; Capture elapsed system cycles since frame start; subtract prior
+ ; boundary in report to obtain each stage duration.
+profile_stamp:
+ lda #1
+ sta $bfe8
+ ldy #0
+@copy:
+ lda $bfe8,y
+ sta profile_work,x
+ inx
+ iny
+ cpy #4
+ bne @copy
+ rts
+profile_report:
+ lda profile_valid
+ beq @done
+ lda #'P'
+ jsr $ffee
+ lda profile_last+16
+ jsr hexbyte
+ lda profile_last+17
+ jsr hexbyte
+ lda #13
+ jsr $ffee
+ stz profile_index
+@stage:
+ ldx profile_index
+ lda profile_labels,x
+ jsr $ffee
+ lda profile_index
+ asl a
+ asl a
+ tax
+ ldy #0
+ sec
+@subtract:
+ lda profile_last,x
+ sbc profile_prev,y
+ sta profile_delta,y
+ lda profile_last,x
+ sta profile_prev,y
+ inx
+ iny
+ php
+ cpy #4
+ beq @last
+ plp
+ bra @subtract
+@last:
+ plp
+@print:
+ ldx #3
+@hex:
+ lda profile_delta,x
+ jsr hexbyte
+ dex
+ bpl @hex
+ lda #13
+ jsr $ffee
+ inc profile_index
+ lda profile_index
+ cmp #4
+ bne @stage
+@done:
+ rts
+profile_labels: .byte "GDRW"
+profile_index: .byte 0
+profile_prev: .res 4,0
+profile_delta: .res 4,0
+profile_valid: .byte 0
+profile_last: .res 18,0
+profile_work: .res 16,0
+sample_count: .byte 0
+sample_mode: .byte 0
 count: .byte 1
 object: .byte 0
 object_angle: .byte 0

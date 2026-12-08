@@ -464,3 +464,5 @@ Phase 4 depth sorting prototype: CUBEMAT sorts six face indices by signed 24-bit
 Phase 4 object transform prototype: CUBEMAT applies checked uniform Q8.8 scale before rotation and checked XYZ translation after rotation; position defaults (0,0,5), scale 1. A/D/W/S move X/Y within +/-2, Z/X scale 0.25..2, R resets position and scale. Full-page clear avoids trails. Previous depth-sort CI passed. New CI/runtime validation pending; reusable KERNAL API and independent camera transform still outstanding.
 
 Phase 4 GDC optimization: filled polygons track min/max X during vertex fetch and scan only that inclusive range on each scanline, preserving existing parity and half-open Y rules. User confirmed translation/scale demo works. RTL regression and measured performance pending; no claim of FPS improvement yet.
+
+Phase 4 profiling: MULTICUB reports last fully presented frame count/mode (P), and 32-bit hex system-cycle durations G geometry/list generation, D DMA setup/transfer, R GDC setup/render/poll, W presentation wait. Includes measurement overhead; cached pose differs from live. CI/runtime pending. User confirmed object transform demo works.
