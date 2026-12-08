@@ -73,7 +73,7 @@ waitflip:
 poll_key:
  lda $bff9
  and #1
- beq input_done
+ jeq input_done
  lda $bff8
  sta keycode
  cmp #27
@@ -82,7 +82,19 @@ poll_key:
  cmp #'Q'
  beq request_quit
  cmp #'R'
- beq reset_speed
+ jeq reset_speed
+ cmp #'A'
+ jeq move_left
+ cmp #'D'
+ jeq move_right
+ cmp #'W'
+ jeq move_up
+ cmp #'S'
+ jeq move_down
+ cmp #'Z'
+ jeq shrink
+ cmp #'X'
+ jeq grow
  ; Recover original punctuation key.
  bra key_other
 request_quit:
@@ -93,7 +105,15 @@ reset_speed:
  lda #2
  sta speed
  stz paused
- bra input_done
+ stz position
+ stz position+1
+ stz position+2
+ stz position+3
+ lda #0
+ sta scale
+ lda #1
+ sta scale+1
+ jmp input_done
 key_other:
  lda keycode
  cmp #'1'
@@ -131,6 +151,57 @@ slower:
  beq input_done
  dec speed
 input_done:
+ rts
+move_left:
+ lda position+1
+ cmp #$fe
+ beq input_done
+ dec position+1
+ rts
+move_right:
+ lda position+1
+ cmp #2
+ beq input_done
+ inc position+1
+ rts
+move_up:
+ lda position+3
+ cmp #$fe
+ beq input_done
+ dec position+3
+ rts
+move_down:
+ lda position+3
+ cmp #2
+ beq input_done
+ inc position+3
+ rts
+shrink:
+ lda scale+1
+ bne :+
+ lda scale
+ cmp #64
+ beq input_done
+:
+ lda scale
+ sec
+ sbc #64
+ sta scale
+ lda scale+1
+ sbc #0
+ sta scale+1
+ rts
+grow:
+ lda scale+1
+ cmp #2
+ beq input_done
+ lda scale
+ clc
+ adc #64
+ sta scale
+ lda scale+1
+ adc #0
+ sta scale+1
  rts
 advance:
  lda page
@@ -183,6 +254,71 @@ record: .res 128,0
 desc: .res 55,0
 vertex: .byte 0
 depthlo: .byte 0
+position: .word 0,0,$0500
+scale: .word $0100
+component: .byte 0
+; Uniform signed Q8.8 scale before rotation.
+scale_vertex:
+ stz component
+@next:
+ ldx component
+ lda desc,x
+ sta $bfb0
+ lda desc+1,x
+ sta $bfb1
+ lda scale
+ sta $bfb2
+ lda scale+1
+ sta $bfb3
+ lda #1
+ jsr $f02a
+ bcs @bad
+ lda $bfb6
+ bmi @negative
+ lda $bfb7
+ bne @bad
+ bra @store
+@negative:
+ lda $bfb7
+ cmp #255
+ bne @bad
+@store:
+ ldx component
+ lda $bfb5
+ sta desc,x
+ lda $bfb6
+ sta desc+1,x
+ inc component
+ inc component
+ lda component
+ cmp #6
+ bne @next
+ clc
+ rts
+@bad:
+ sec
+ rts
+; Signed Q8.8 translation after rotation, reject signed overflow.
+translate_vertex:
+ ldx #0
+@next:
+ clc
+ lda desc,x
+ adc position,x
+ sta desc,x
+ lda desc+1,x
+ adc position+1,x
+ bvs @bad
+ sta desc+1,x
+ inx
+ inx
+ cpx #6
+ bne @next
+ clc
+ rts
+@bad:
+ sec
+ rts
 geometry:
  lda angle
  sta desc+6
@@ -228,15 +364,14 @@ geometry:
  lda #$ff
 :
  sta desc+5
+ jsr scale_vertex
+ jcs math_fail
  ldx #<desc
  ldy #>desc
  jsr $f039
  jcs math_fail
- ; Store camera-space vertices, translating depth by five units.
- clc
- lda desc+5
- adc #5
- sta desc+5
+ jsr translate_vertex
+ jcs math_fail
  ldx vertex
  lda offsets,x
  tax
@@ -660,4 +795,4 @@ cursor: .byte 0
 pv: .byte 0
 nextv: .byte 0
 area: .res 3,0
-clear_record: .byte 2,70,62,186,178,0,0,0,0
+clear_record: .byte 2,0,0,255,239,0,0,0,0
