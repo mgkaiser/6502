@@ -35,7 +35,7 @@ loop:
  stz $bfc4
  stz $bfc5
  stz $bfc6
- lda #64
+ lda #128
  sta $bfc7
  stz $bfc8
  lda #$80
@@ -45,7 +45,7 @@ loop:
  stz $bf37
  stz $bf38
  stz $bf39
- lda #64
+ lda #128
  sta $bf3a
  stz $bf3b
  stz $bf3f
@@ -179,7 +179,7 @@ quit: .byte 0
 vx: .res 8,0
 vy: .res 8,0
 vz: .res 8,0
-record: .res 64,0
+record: .res 128,0
 desc: .res 55,0
 vertex: .byte 0
 depthlo: .byte 0
@@ -232,43 +232,26 @@ geometry:
  ldy #>desc
  jsr $f039
  jcs math_fail
- ; Depth for existing face culling: signed Q5 from Q8.8.
- lda desc+4
- sta depthlo
- lda desc+5
- ldy #3
-@shift:
- cmp #$80
- ror a
- ror depthlo
- dey
- bne @shift
- ldx vertex
- lda depthlo
- sta vz,x
+ ; Store camera-space vertices, translating depth by five units.
  clc
  lda desc+5
  adc #5
  sta desc+5
- ldx #<desc
- ldy #>desc
- jsr $f033
- jcs math_fail
  ldx vertex
- lda desc+10
- clc
- adc #128
- sta vx,x
- lda desc+12
- clc
- adc #120
- sta vy,x
+ lda offsets,x
+ tax
+ ldy #0
+@save:
+ lda desc,y
+ sta camera,x
+ inx
+ iny
+ cpy #6
+ bne @save
  inc vertex
  lda vertex
  cmp #8
- jeq @done
- jmp @vertex
-@done:
+ jne @vertex
  ldx #8
 @copy:
  lda clear_record,x
@@ -277,368 +260,298 @@ geometry:
  bpl @copy
  lda page
  sta record+8
- ldy #9
- ; Face 0: outward normal depth from opposite vertex difference.
- lda vz+0
- sec
- sbc vz+4
- cmp #$80
- bcc skip0
- cmp #244
- bcs skip0
- lda #5
- sta record,y
- iny
- lda #4
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #40
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda page
- sta record,y
- iny
- lda vx+0
- sta record,y
- iny
- lda vy+0
- sta record,y
- iny
- lda vx+2
- sta record,y
- iny
- lda vy+2
- sta record,y
- iny
- lda vx+3
- sta record,y
- iny
- lda vy+3
- sta record,y
- iny
- lda vx+1
- sta record,y
- iny
- lda vy+1
- sta record,y
- iny
-skip0:
- ; Face 1: outward normal depth from opposite vertex difference.
- lda vz+4
- sec
- sbc vz+0
- cmp #$80
- bcc skip1
- cmp #244
- bcs skip1
- lda #5
- sta record,y
- iny
- lda #4
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #70
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda page
- sta record,y
- iny
- lda vx+4
- sta record,y
- iny
- lda vy+4
- sta record,y
- iny
- lda vx+5
- sta record,y
- iny
- lda vy+5
- sta record,y
- iny
- lda vx+7
- sta record,y
- iny
- lda vy+7
- sta record,y
- iny
- lda vx+6
- sta record,y
- iny
- lda vy+6
- sta record,y
- iny
-skip1:
- ; Face 2: outward normal depth from opposite vertex difference.
- lda vz+0
- sec
- sbc vz+2
- cmp #$80
- bcc skip2
- cmp #244
- bcs skip2
- lda #5
- sta record,y
- iny
- lda #4
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #100
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda page
- sta record,y
- iny
- lda vx+0
- sta record,y
- iny
- lda vy+0
- sta record,y
- iny
- lda vx+1
- sta record,y
- iny
- lda vy+1
- sta record,y
- iny
- lda vx+5
- sta record,y
- iny
- lda vy+5
- sta record,y
- iny
- lda vx+4
- sta record,y
- iny
- lda vy+4
- sta record,y
- iny
-skip2:
- ; Face 3: outward normal depth from opposite vertex difference.
- lda vz+2
- sec
- sbc vz+0
- cmp #$80
- bcc skip3
- cmp #244
- bcs skip3
- lda #5
- sta record,y
- iny
- lda #4
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #130
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda page
- sta record,y
- iny
- lda vx+2
- sta record,y
- iny
- lda vy+2
- sta record,y
- iny
- lda vx+6
- sta record,y
- iny
- lda vy+6
- sta record,y
- iny
- lda vx+7
- sta record,y
- iny
- lda vy+7
- sta record,y
- iny
- lda vx+3
- sta record,y
- iny
- lda vy+3
- sta record,y
- iny
-skip3:
- ; Face 4: outward normal depth from opposite vertex difference.
- lda vz+0
- sec
- sbc vz+1
- cmp #$80
- bcc skip4
- cmp #244
- bcs skip4
- lda #5
- sta record,y
- iny
- lda #4
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #160
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda page
- sta record,y
- iny
- lda vx+0
- sta record,y
- iny
- lda vy+0
- sta record,y
- iny
- lda vx+4
- sta record,y
- iny
- lda vy+4
- sta record,y
- iny
- lda vx+6
- sta record,y
- iny
- lda vy+6
- sta record,y
- iny
- lda vx+2
- sta record,y
- iny
- lda vy+2
- sta record,y
- iny
-skip4:
- ; Face 5: outward normal depth from opposite vertex difference.
- lda vz+1
- sec
- sbc vz+0
- cmp #$80
- bcc skip5
- cmp #244
- bcs skip5
- lda #5
- sta record,y
- iny
- lda #4
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #190
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda #0
- sta record,y
- iny
- lda page
- sta record,y
- iny
- lda vx+1
- sta record,y
- iny
- lda vy+1
- sta record,y
- iny
- lda vx+3
- sta record,y
- iny
- lda vy+3
- sta record,y
- iny
- lda vx+7
- sta record,y
- iny
- lda vy+7
- sta record,y
- iny
- lda vx+5
- sta record,y
- iny
- lda vy+5
- sta record,y
- iny
-skip5:
+ lda #9
+ sta cursor
+ stz face
+@face:
+ jsr clip_face
+ jcs math_fail
+ lda clipped_count
+ cmp #3
+ bcc @next
+ jsr project_face
+ jcs math_fail
+ jsr winding
+ bcs @next
+ jsr emit_face
+@next:
+ inc face
+ lda face
+ cmp #6
+ bne @face
+ ldx cursor
  lda #255
- sta record,y
+ sta record,x
  rts
+; Convex quad Sutherland-Hodgman against z >= 1.0.
+clip_face:
+ stz clipped_count
+ stz edge
+ lda face
+ asl a
+ asl a
+ sta facebase
+@edge:
+ lda edge
+ clc
+ adc facebase
+ tax
+ lda faces,x
+ tax
+ lda offsets,x
+ tax
+ ldy #0
+@a:
+ lda camera,x
+ sta desc,y
+ inx
+ iny
+ cpy #6
+ bne @a
+ lda edge
+ inc a
+ and #3
+ clc
+ adc facebase
+ tax
+ lda faces,x
+ tax
+ lda offsets,x
+ tax
+ ldy #42
+@b:
+ lda camera,x
+ sta desc,y
+ inx
+ iny
+ cpy #48
+ bne @b
+ stz desc+48
+ lda #1
+ sta desc+49
+ ldx #<desc
+ ldy #>desc
+ jsr $f045
+ bcs @error
+ lda desc+50
+ cmp #1
+ beq @intersection
+ cmp #2
+ bne @endpoint
+@intersection:
+ ldy #14
+ jsr append_vertex
+@endpoint:
+ lda desc+50
+ and #2
+ beq @advance
+ ldy #42
+ jsr append_vertex
+@advance:
+ inc edge
+ lda edge
+ cmp #4
+ jne @edge
+ clc
+ rts
+@error:
+ sec
+ rts
+append_vertex:
+ ldx clipped_count
+ lda offsets,x
+ tax
+ lda #6
+ sta remaining
+@copy:
+ lda desc,y
+ sta clipped,x
+ inx
+ iny
+ dec remaining
+ bne @copy
+ inc clipped_count
+ rts
+; Project clipped vertices. Reject offscreen faces rather than wrap.
+project_face:
+ stz pv
+@vertex:
+ ldx pv
+ lda offsets,x
+ tax
+ ldy #0
+@copy:
+ lda clipped,x
+ sta desc,y
+ inx
+ iny
+ cpy #6
+ bne @copy
+ ldx #<desc
+ ldy #>desc
+ jsr $f033
+ bcs @bad
+ clc
+ lda desc+10
+ adc #128
+ pha
+ lda desc+11
+ adc #0
+ bne @off
+ pla
+ ldx pv
+ sta px,x
+ clc
+ lda desc+12
+ adc #120
+ pha
+ lda desc+13
+ adc #0
+ bne @off
+ pla
+ cmp #240
+ jcs @reject
+ sta py,x
+ inc pv
+ lda pv
+ cmp clipped_count
+ bne @vertex
+ clc
+ rts
+@off:
+ pla
+@reject:
+ stz clipped_count
+ clc
+ rts
+@bad:
+ sec
+ rts
+; Signed 24-bit shoelace area. Outward cube faces have negative
+; screen winding when visible (camera looks along positive Z).
+winding:
+ stz area
+ stz area+1
+ stz area+2
+ stz pv
+ lda clipped_count
+ cmp #3
+ jcc @reject
+@edge:
+ ldx pv
+ inx
+ cpx clipped_count
+ bcc :+
+ ldx #0
+:
+ stx nextv
+ ldy pv
+ lda px,y
+ sta $bfb0
+ lda py,x
+ sta $bfb2
+ stz $bfb1
+ stz $bfb3
+ lda #0
+ jsr $f02a
+ jcs @reject
+ clc
+ lda area
+ adc $bfb4
+ sta area
+ lda area+1
+ adc $bfb5
+ sta area+1
+ lda area+2
+ adc #0
+ sta area+2
+ ldx nextv
+ ldy pv
+ lda px,x
+ sta $bfb0
+ lda py,y
+ sta $bfb2
+ stz $bfb1
+ stz $bfb3
+ lda #0
+ jsr $f02a
+ jcs @reject
+ sec
+ lda area
+ sbc $bfb4
+ sta area
+ lda area+1
+ sbc $bfb5
+ sta area+1
+ lda area+2
+ sbc #0
+ sta area+2
+ inc pv
+ lda pv
+ cmp clipped_count
+ jne @edge
+ lda area+2
+ bmi @visible
+@reject:
+ sec
+ rts
+@visible:
+ clc
+ rts
+emit_face:
+ ldy cursor
+ lda #5
+ sta record,y
+ iny
+ lda clipped_count
+ sta record,y
+ iny
+ lda #0
+ sta record,y
+ iny
+ sta record,y
+ iny
+ sta record,y
+ iny
+ ldx face
+ lda colors,x
+ sta record,y
+ iny
+ lda #0
+ sta record,y
+ iny
+ sta record,y
+ iny
+ lda page
+ sta record,y
+ iny
+ ldx #0
+@vertex:
+ lda px,x
+ sta record,y
+ iny
+ lda py,x
+ sta record,y
+ iny
+ inx
+ cpx clipped_count
+ bne @vertex
+ sty cursor
+ rts
+offsets: .byte 0,6,12,18,24,30,36,42
+faces: .byte 0,2,3,1, 4,5,7,6, 0,1,5,4, 2,6,7,3, 0,4,6,2, 1,3,7,5
+colors: .byte 40,70,100,130,160,190
+camera: .res 48,0
+clipped: .res 48,0
+px: .res 8,0
+py: .res 8,0
+face: .byte 0
+facebase: .byte 0
+edge: .byte 0
+clipped_count: .byte 0
+remaining: .byte 0
+cursor: .byte 0
+pv: .byte 0
+nextv: .byte 0
+area: .res 3,0
 clear_record: .byte 2,70,62,186,178,0,0,0,0

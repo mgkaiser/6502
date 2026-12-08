@@ -456,3 +456,5 @@ Phase 4 arithmetic increment: cross products now subtract full signed 32-bit pro
 Phase 4 checked matrix/dot/cross results: reject signed Q8.8 overflow with carry; bulk stops at first failed vertex (earlier vertices remain transformed). Fix three projection branch-range failures from CI 227/292 using JMP or inverse branch plus JMP. Build/runtime validation pending; clipping and profiling outstanding.
 
 Phase 4 clipping increment: F045 generates near-plane intersection for crossing segments, retaining classification mask and using unsigned wide interpolation. Full polygon clipping/culling/sorting and dedicated tests remain pending. CI validation pending.
+
+Phase 4 polygon pipeline prototype in CUBEMAT: camera-space convex quad clipping against z=1 via F045, projected signed shoelace backface rejection, variable vertex GDC records. Offscreen polygons rejected (not viewport clipped); fixed cube distance means near-plane crossings require dedicated test. Existing MULTICUB unchanged. CI and visual validation pending; reusable KERNAL polygon API and depth sorting remain outstanding.
