@@ -454,3 +454,5 @@ MULTICUB.PRG initial stress test: 1–32 independently phase-offset cubes on fix
 Phase 4 arithmetic increment: cross products now subtract full signed 32-bit products in the existing 40-bit accumulator before truncation; projection rejects quotients outside signed 16-bit range. Cross output still wraps; checked matrix/dot/cross overflow, clipping and profiling remain pending. Firmware build and native regression pending.
 
 Phase 4 checked matrix/dot/cross results: reject signed Q8.8 overflow with carry; bulk stops at first failed vertex (earlier vertices remain transformed). Fix three projection branch-range failures from CI 227/292 using JMP or inverse branch plus JMP. Build/runtime validation pending; clipping and profiling outstanding.
+
+Phase 4 clipping increment: F045 generates near-plane intersection for crossing segments, retaining classification mask and using unsigned wide interpolation. Full polygon clipping/culling/sorting and dedicated tests remain pending. CI validation pending.

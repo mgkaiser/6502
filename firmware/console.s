@@ -1532,14 +1532,18 @@ gm_bulk:
  rts
 ; Near-plane classification for segment endpoints XYZ and second XYZ.
 ; near depth word at 48, result mask at 50: bit0 first inside, bit1 second.
-; No intersection generation in this entry.
+; For crossing segments, intersection XYZ at scratch 14..19.
 gm_clip:
  ldy #49
  lda ($06),y
- bmi @bad
+ bpl :+
+ jmp @bad
+:
  dey
  ora ($06),y
- beq @bad
+ bne :+
+ jmp @bad
+:
  lda #0
  ldy #50
  sta ($06),y
@@ -1558,6 +1562,82 @@ gm_clip:
  ora #2
  sta ($06),y
 :
+ ldy #50
+ lda ($06),y
+ cmp #1
+ beq @cross
+ cmp #2
+ beq @cross
+ clc
+ rts
+@cross:
+ ; Normalize endpoint order in scratch offsets 20/21: outside, inside.
+ ldx #0
+ ldy #42
+ cmp #2
+ beq :+
+ ldx #42
+ ldy #0
+:
+ txa
+ pha
+ tya
+ ldy #21
+ sta ($06),y
+ pla
+ dey
+ sta ($06),y
+ ; numerator = near - outside.z, denominator = inside.z - outside.z.
+ clc
+ adc #4
+ tay
+ lda ($06),y
+ sta $bfb0
+ iny
+ lda ($06),y
+ sta $bfb1
+ ldy #48
+ lda ($06),y
+ sec
+ sbc $bfb0
+ pha
+ iny
+ lda ($06),y
+ sbc $bfb1
+ ldy #23
+ sta ($06),y
+ pla
+ dey
+ sta ($06),y
+ ldy #21
+ lda ($06),y
+ clc
+ adc #4
+ tay
+ lda ($06),y
+ sec
+ sbc $bfb0
+ pha
+ iny
+ lda ($06),y
+ sbc $bfb1
+ pha
+ ; denominator stored at descriptor scratch 52/53.
+ pla
+ ldy #53
+ sta ($06),y
+ pla
+ dey
+ sta ($06),y
+ ldx #0
+ jsr gm_interpolate
+ bcs @bad
+ ldx #2
+ jsr gm_interpolate
+ bcs @bad
+ ldx #18
+ ldy #48
+ jsr geo_copyword
  clc
  rts
 @bad:
@@ -1581,4 +1661,121 @@ gm_inside:
  rts
 @out:
  clc
+ rts
+
+; X = component offset. Unsigned magnitude interpolation avoids signed
+; 16-bit delta overflow even for endpoints at opposite coordinate limits.
+gm_interpolate:
+ phx
+ txa
+ ldy #20
+ clc
+ adc ($06),y
+ tay
+ lda ($06),y
+ sta $bfb0
+ iny
+ lda ($06),y
+ sta $bfb1
+ txa
+ ldy #21
+ clc
+ adc ($06),y
+ tay
+ lda ($06),y
+ sec
+ sbc $bfb0
+ sta $bfb2
+ iny
+ lda ($06),y
+ sbc $bfb1
+ sta $bfb3
+ ; Signed comparison uses overflow-corrected subtraction sign.
+ bvc :+
+ eor #$80
+:
+ bmi @negative
+ lda #0
+ bra @sign
+@negative:
+ lda #0
+ sec
+ sbc $bfb2
+ sta $bfb2
+ lda #0
+ sbc $bfb3
+ sta $bfb3
+ lda #1
+@sign:
+ pha
+ ldy #22
+ lda ($06),y
+ sta $bfb0
+ iny
+ lda ($06),y
+ sta $bfb1
+ lda #0
+ jsr math_exec
+ bcs @error
+ lda $bfb4
+ sta $bfb0
+ lda $bfb5
+ sta $bfb1
+ lda $bfb6
+ sta $bfb8
+ lda $bfb7
+ sta $bfb9
+ ldy #52
+ lda ($06),y
+ sta $bfb2
+ iny
+ lda ($06),y
+ sta $bfb3
+ lda #6
+ jsr math_exec
+ bcs @error
+ pla
+ plx
+ pha
+ txa
+ ldy #20
+ clc
+ adc ($06),y
+ tay
+ lda ($06),y
+ sta $bfb0
+ iny
+ lda ($06),y
+ sta $bfb1
+ txa
+ clc
+ adc #14
+ tay
+ pla
+ bne @subtract
+ lda $bfb0
+ clc
+ adc $bfb4
+ sta ($06),y
+ iny
+ lda $bfb1
+ adc $bfb5
+ sta ($06),y
+ clc
+ rts
+@subtract:
+ lda $bfb0
+ sec
+ sbc $bfb4
+ sta ($06),y
+ iny
+ lda $bfb1
+ sbc $bfb5
+ sta ($06),y
+ clc
+ rts
+@error:
+ pla
+ plx
+ sec
  rts
