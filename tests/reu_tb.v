@@ -75,7 +75,10 @@ module reu_tb;
   dut.mem[18'h200]=0;dut.mem[18'h201]=1;dut.mem[18'h202]=0;dut.mem[18'h203]=2;dut.mem[18'h204]=0;dut.mem[18'h205]=3;
   wr(13,0);wr(14,1);wr(15,8'h80);
   wait(!busy);repeat(2)@(negedge clk);
-  if(dut.mem[18'h210]!==0||dut.mem[18'h211]!==1||dut.mem[18'h212]!==0||dut.mem[18'h213]!==2||dut.mem[18'h214]!==0||dut.mem[18'h215]!==3)$fatal(1,"REU geometry result");
+  if(dut.mem[18'h210]!==0||dut.mem[18'h211]!==1||dut.mem[18'h212]!==0||dut.mem[18'h213]!==2||dut.mem[18'h214]!==0||dut.mem[18'h215]!==3) begin
+   $display("geom bytes %h %h %h %h %h %h status=%h cfg=%d bulkbusy=%b bulkdone=%b bulkerr=%b completed=%d desc=%h matrix=%h",dut.mem[18'h210],dut.mem[18'h211],dut.mem[18'h212],dut.mem[18'h213],dut.mem[18'h214],dut.mem[18'h215],dout,dut.geom_cfg_state,dut.geom_bulk_busy,dut.geom_bulk_done,dut.geom_bulk_error,dut.geometry_bulk.completed,dut.geom_desc,dut.geom_desc[64+:144]);
+   $fatal(1,"REU geometry result");
+  end
   status(2);
   $display("REU PASS");$finish;
  end
