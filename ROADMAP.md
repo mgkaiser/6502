@@ -485,3 +485,5 @@ Phase 5 REU integration: descriptor command at $BFC D/E/F, 18-bit descriptor poi
 - Standalone regression added; bulk geometry pipeline and GDC-list integration still pending.
 
 Phase 5.2 integration: optional 40-byte REU descriptor (BFCF bit6 with bit7 start) chains MAC and iterative projection. Existing 32-byte transform-only ABI preserved. Screen X/Y changed to signed integer pixels to accommodate the full 256x240 viewport; Z remains Q8.8. Camera parameters latched, near-plane equality accepted. Bulk projection regression added; CI and end-to-end extended descriptor validation pending. Polygon clipping must precede projection for crossing faces.
+
+Projection regression fix: explicitly truncate negative coordinate magnitude to 16 bits before widening for multiplication; prevents expression-context widening of two's-complement negation. Added mixed-sign and minimum-coordinate tests. CI pending.

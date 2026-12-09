@@ -20,6 +20,9 @@ module geometry_project_tb;
   run(48'h0200_0080_0100,48'h0200_0091_00b2,0);
   // Negative X and Y remain signed around the screen center.
   run(48'h0200_ff00_fe00,48'h0200_0046_001c,0);
+  // Mixed signs and minimum signed coordinate exercise magnitude sizing.
+  run(48'h0200_0100_ff00,48'h0200_00aa_004e,0);
+  run(48'h0100_0000_8000,48'h0100_0078_ce80,0);
   // Near-plane and zero-depth rejection.
   run(48'h00ff_0000_0000,0,1);
   run(48'h0000_0000_0000,0,1);

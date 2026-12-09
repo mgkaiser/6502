@@ -33,9 +33,11 @@ module mgk_geometry_project(
   input [15:0] coordinate;
   input [15:0] focal_value;
   input [15:0] depth;
+  reg [15:0] magnitude;
   begin
+   magnitude=coordinate[15] ? (16'd0-coordinate) : coordinate;
    negative<=coordinate[15];
-   dividend<= (coordinate[15] ? (16'd0-coordinate) : coordinate) * focal_value;
+   dividend<= {16'b0,magnitude} * {16'b0,focal_value};
    divisor<=depth;
    quotient<=0;remainder<=0;steps<=32;
   end
