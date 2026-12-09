@@ -38,3 +38,6 @@ Standalone mgk_geometry_clip takes packed camera-space convex polygons (3–16 X
 
 ## Combined polygon pipeline
 mgk_geometry_polygon accepts 3–16 packed object-space Q8.8 XYZ vertices, column-major matrix, translation, focal pixels, positive Q8.8 near depth and signed integer screen center. It transforms each vertex, clips the complete convex polygon, then projects surviving vertices. Returns 0 or 3–17 vertices (integer screen XY, Q8.8 depth); output atomic on success, previous output retained on error. Degenerate clipped counts below three discarded. Standalone only; REU descriptor and culling pending.
+
+## REU polygon command
+Write $A0 plus descriptor high bits to BFCF (bit5 selects polygon mode, takes precedence over bit6). Same 40-byte descriptor as projection; count is 3–16 convex polygon vertices. Source is buffered before processing. Destination must have 103 bytes available, containing one count byte followed by count six-byte projected XYZ records; unused tail unchanged. Zero count means fully clipped. Source/destination may overlap because input and descriptor are captured before writing. Poll BFC0 busy/done/error as before. No CPU RAM bus request during processing. CI pending.

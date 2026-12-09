@@ -1,5 +1,6 @@
 `ifndef MGK_REU_H
 `include "geometry_bulk.v"
+`include "geometry_polygon.v"
 `define MGK_REU_H
 // Standalone DMA engine, synchronous memory bus. Grant must remain high
 // for the entire transaction; arbiter must isolate CPU writes while granted.
@@ -39,7 +40,17 @@ module mgk_reu #(parameter A=18)(
  wire [16:0] length = len_cfg==0 ? 17'd65536 : {1'b0,len_cfg};
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
- reg [2:0] geom_cfg_state;
+ reg [3:0] geom_cfg_state;
+ reg geom_polygon_mode,poly_start;
+ reg [6:0] poly_index;
+ reg [767:0] poly_vertices;
+ wire poly_busy,poly_done,poly_error;
+ wire [4:0] poly_count;
+ wire [815:0] poly_result;
+ wire [24:0] poly_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd6);
+ wire [24:0] poly_dst_end={1'b0,geom_desc[24+:24]}+25'd103;
+ wire [7:0] poly_write_byte=poly_index==0?{3'b0,poly_count}:poly_result[(poly_index-1)*8+:8];
+ mgk_geometry_polygon polygon(clk,reset,poly_start,geom_desc[48+:5],poly_vertices,geom_desc[64+:144],geom_desc[208+:48],geom_desc[256+:16],geom_desc[272+:16],geom_desc[288+:16],geom_desc[304+:16],poly_busy,poly_done,poly_error,poly_count,poly_result);
  reg [17:0] geom_desc_ptr;
  reg [5:0] geom_desc_index;
  reg [319:0] geom_desc;
@@ -108,6 +119,7 @@ module mgk_reu #(parameter A=18)(
     10:irq_enable<=din[0];11:fill_cfg<=din;
     default:;
    endcase
+   if(geom_cfg_state==9) mem[geom_desc[24+:24]+{17'b0,poly_index}]<=poly_write_byte;
    if(geom_mem_request && geom_mem_write && !geom_mem_fault) mem[geom_mem_addr[A-1:0]]<=geom_mem_wdata;
    if((operation<2 && grant) || operation==2 ||
       (operation==3 && (state==WRITE || vram_grant)) ||
@@ -128,21 +140,30 @@ module mgk_reu #(parameter A=18)(
   end
  end
 always @(posedge clk) begin
- if(reset) begin geom_cfg_state<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
+ if(reset) begin geom_cfg_state<=0;geom_polygon_mode<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
  else begin
-  geom_start<=0;
+  geom_start<=0;poly_start<=0;
   if(cs && we && !busy) case(addr)
    0:begin if(din[1])geom_done_latch<=0;if(din[2])geom_error_latch<=0;end
    1:if(din[7]) begin geom_done_latch<=0;geom_error_latch<=0;end
    13:geom_desc_ptr[7:0]<=din;
    14:geom_desc_ptr[15:8]<=din;
-   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_project_mode<=din[6];geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+ (din[6]?25'd40:25'd32))>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end
+   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_project_mode<=din[6]||din[5];geom_polygon_mode<=din[5];geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+ ((din[6]||din[5])?25'd40:25'd32))>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end
   endcase
   case(geom_cfg_state)
    1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==(geom_project_mode?6'd39:6'd31)) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end
-   2:begin geom_start<=1;geom_cfg_state<=3;end
+   2:if(geom_polygon_mode) begin
+    if(geom_desc[48+:16]<3||geom_desc[48+:16]>16||poly_src_end>(25'd1<<A)||poly_dst_end>(25'd1<<A)) begin geom_error_latch<=1;geom_cfg_state<=0;end
+    else begin poly_index<=0;poly_vertices<=0;geom_cfg_state<=5;end
+   end else begin geom_start<=1;geom_cfg_state<=3;end
    3:geom_cfg_state<=4;
    4:if(!geom_bulk_busy) begin geom_done_latch<=geom_bulk_done;geom_error_latch<=geom_bulk_error;geom_cfg_state<=0;end
+   5:begin poly_vertices[poly_index*8+:8]<=mem[geom_desc[0+:24]+{17'b0,poly_index}];
+    if({9'b0,poly_index}+16'd1==geom_desc[48+:16]*16'd6) geom_cfg_state<=6;else poly_index<=poly_index+1'b1;end
+   6:begin poly_start<=1;geom_cfg_state<=7;end
+   7:geom_cfg_state<=8;
+   8:if(!poly_busy)begin if(poly_error||!poly_done)begin geom_error_latch<=1;geom_cfg_state<=0;end else begin poly_index<=0;geom_cfg_state<=9;end end
+   9:if({1'b0,poly_index}==({3'b0,poly_count}*8'd6))begin geom_done_latch<=1;geom_cfg_state<=0;end else poly_index<=poly_index+1'b1;
    default:;
   endcase
  end

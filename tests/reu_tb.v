@@ -105,6 +105,18 @@ module reu_tb;
   // Extended descriptor must not wrap past physical REU capacity.
   wr(13,8'he0);wr(14,8'hff);wr(15,8'hc3);status(4);
   wr(0,4);status(0);
+  // Polygon command: reuse extended descriptor, three vertices, clipped output.
+  dut.mem[18'h306]=3;dut.mem[18'h303]=32;
+  dut.mem[18'h400]=0;dut.mem[18'h401]=0;dut.mem[18'h402]=0;dut.mem[18'h403]=0;dut.mem[18'h404]=0;dut.mem[18'h405]=0;
+  dut.mem[18'h406]=0;dut.mem[18'h407]=2;dut.mem[18'h408]=0;dut.mem[18'h409]=0;dut.mem[18'h40a]=0;dut.mem[18'h40b]=2;
+  dut.mem[18'h40c]=0;dut.mem[18'h40d]=0;dut.mem[18'h40e]=0;dut.mem[18'h40f]=2;dut.mem[18'h410]=0;dut.mem[18'h411]=2;
+  wr(13,0);wr(14,3);wr(15,8'ha0);status(1);
+  while(busy)begin if(ram_request||ram_we||vr_req)$fatal(1,"polygon claims CPU bus");@(negedge clk);end
+  status(2);
+  if(dut.mem[18'h420]!==8'd4||{dut.mem[18'h426],dut.mem[18'h425],dut.mem[18'h424],dut.mem[18'h423],dut.mem[18'h422],dut.mem[18'h421]}!==48'h0100_00dc_0080)$fatal(1,"REU polygon output");
+  wr(0,2);status(0);
+  dut.mem[18'h306]=2;wr(15,8'ha0);wait(!busy);status(4);wr(0,4);status(0);
+  $display("REU POLYGON PASS");
   $display("REU PROJECTED DMA PASS");
   $display("REU PASS");$finish;
  end
