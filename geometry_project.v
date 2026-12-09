@@ -24,10 +24,10 @@ module mgk_geometry_project(
  wire take_bit=trial>={1'b0,divisor};
  wire [16:0] next_remainder=take_bit?trial-{1'b0,divisor}:trial;
  wire [31:0] next_quotient={quotient[30:0],take_bit};
- wire [15:0] signed_q=negative?(16'd0-quotient[15:0]):quotient[15:0];
+ wire [31:0] final_quotient=next_quotient;\n wire [15:0] signed_q=negative?(16'd0-final_quotient[15:0]):final_quotient[15:0];
  wire signed [16:0] sum_x=$signed(signed_q)+$signed(cx);
  wire signed [16:0] sum_y=$signed(signed_q)+$signed(cy);
- wire quotient_overflow=|quotient[31:16] || (!negative && quotient[15]) || (negative && quotient[15:0]>16'h8000);
+ wire quotient_overflow=|final_quotient[31:16] || (!negative && final_quotient[15]) || (negative && final_quotient[15:0]>16'h8000);
  task begin_division;
   input [15:0] coordinate;
   input [15:0] focal_value;
