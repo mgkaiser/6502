@@ -73,6 +73,7 @@ module reu_tb;
   dut.mem[18'h109]=1;dut.mem[18'h111]=1;dut.mem[18'h119]=1;
   for(i=0;i<6;i=i+1)dut.mem[18'h11a+i]=0;
   dut.mem[18'h200]=0;dut.mem[18'h201]=1;dut.mem[18'h202]=0;dut.mem[18'h203]=2;dut.mem[18'h204]=0;dut.mem[18'h205]=3;
+  wr(0,4); // clear the earlier deliberate REU range error
   wr(13,0);wr(14,1);wr(15,8'h80);
   wait(!busy);repeat(2)@(negedge clk);
   if(dut.mem[18'h210]!==0||dut.mem[18'h211]!==1||dut.mem[18'h212]!==0||dut.mem[18'h213]!==2||dut.mem[18'h214]!==0||dut.mem[18'h215]!==3) begin
