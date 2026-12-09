@@ -70,7 +70,7 @@ module reu_tb;
   dut.mem[18'h103]=16;dut.mem[18'h104]=2;dut.mem[18'h105]=0;
   dut.mem[18'h106]=1;dut.mem[18'h107]=0;
   for(i=0;i<9;i=i+1)begin dut.mem[18'h108+i*2]=0;dut.mem[18'h109+i*2]=0;end
-  dut.mem[18'h109]=1;dut.mem[18'h113]=1;dut.mem[18'h117]=1;
+  dut.mem[18'h109]=1;dut.mem[18'h111]=1;dut.mem[18'h119]=1;
   for(i=0;i<6;i=i+1)dut.mem[18'h11a+i]=0;
   dut.mem[18'h200]=0;dut.mem[18'h201]=1;dut.mem[18'h202]=0;dut.mem[18'h203]=2;dut.mem[18'h204]=0;dut.mem[18'h205]=3;
   wr(13,0);wr(14,1);wr(15,8'h80);
