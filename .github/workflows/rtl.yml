@@ -51,6 +51,10 @@ jobs:
         run: |
           iverilog -g2012 -I. -s geometry_project_tb -o /tmp/geometry_project tests/geometry_project_tb.v
           vvp /tmp/geometry_project
+      - name: Near-plane polygon clipping regression
+        run: |
+          iverilog -g2012 -I. -s geometry_clip_tb -o /tmp/geometry_clip tests/geometry_clip_tb.v
+          vvp /tmp/geometry_clip
       - name: Geometry bulk regression
         run: |
           iverilog -g2012 -I. -s geometry_bulk_tb -o /tmp/geometry_bulk tests/geometry_bulk_tb.v

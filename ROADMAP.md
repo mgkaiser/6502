@@ -489,3 +489,5 @@ Phase 5.2 integration: optional 40-byte REU descriptor (BFCF bit6 with bit7 star
 Projection regression fix: explicitly truncate negative coordinate magnitude to 16 bits before widening for multiplication; prevents expression-context widening of two's-complement negation. Added mixed-sign and minimum-coordinate tests. CI pending.
 
 Phase 5.2 follow-up: prior projection and bulk regressions passed RTL CI on b6c2d07. Added extended descriptor end-to-end RAM DMA/MMIO regression with two signed vertices, status acknowledgement, descriptor bounds and CPU/VRAM bus isolation checks. Fixed REU RAM request to depend on ordinary DMA state rather than combined geometry busy; clear stale geometry/DMA completion flags on new commands and W1C. New CI pending.
+
+Phase 5.3 initial slice: standalone convex near-plane polygon clipper (3–16 input vertices, up to 17 output), signed Q8.8 intersections via iterative division, inclusive near plane, zero output for fully outside. Prior REU projected DMA CI passed f38cb4b. Clipper regression added; CI pending. Polygon descriptor, REU integration and projection chaining remain open.
