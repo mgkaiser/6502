@@ -35,3 +35,6 @@ REU status bits 1/2 are write-one-to-clear for both DMA and geometry; starting e
 
 ## Phase 5.3 near-plane clipper
 Standalone mgk_geometry_clip takes packed camera-space convex polygons (3–16 XYZ Q8.8 vertices, first vertex in low bits) and positive Q8.8 near depth. Outputs up to 17 vertices, preserves winding, includes on-plane vertices without duplicating intersections at endpoints. Fully outside returns count zero successfully; fewer than three output vertices are degenerate and must be discarded downstream. Intersection arithmetic uses iterative division, truncating interpolation delta toward zero from the lower-depth endpoint. Nonconvex inputs unsupported. Result and count valid on done. Not yet connected to REU or projector. CI pending.
+
+## Combined polygon pipeline
+mgk_geometry_polygon accepts 3–16 packed object-space Q8.8 XYZ vertices, column-major matrix, translation, focal pixels, positive Q8.8 near depth and signed integer screen center. It transforms each vertex, clips the complete convex polygon, then projects surviving vertices. Returns 0 or 3–17 vertices (integer screen XY, Q8.8 depth); output atomic on success, previous output retained on error. Degenerate clipped counts below three discarded. Standalone only; REU descriptor and culling pending.
