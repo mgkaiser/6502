@@ -9,3 +9,7 @@ Matrix is column-major signed Q8.8, low 16 bits row 0 column 0. Vertex and trans
 ## Bulk controller
 
 Packed little-endian XYZ records (6 bytes each), 16-bit vertex count, 24-bit source/destination, capacity parameter A. Zero count succeeds. Identical source/destination supports in-place processing; partial overlap rejected. Request held until ready/fault. Completed count excludes partially written vertex on bus fault. Matrix and translation latched at start. Integration with physical REU pending.
+
+## REU port integration
+
+Bulk controller byte request/address/write/data interface connects to a dedicated REU memory port. REU accepts one byte request when its DMA engine is idle, returns registered read data or write acknowledgement, and rejects out-of-range addresses. Bulk engine deasserts request for one cycle between bytes. Engine is instantiated in simulator and FPGA tops but held inactive until CPU register interface is added.

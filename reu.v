@@ -8,19 +8,35 @@ module mgk_reu #(parameter A=18)(
  input grant,output [15:0] ram_addr,output [7:0] ram_din,
  input [7:0] ram_dout,output ram_we,output ram_request,
  output vram_request, vram_we, output [17:0] vram_addr,
- output [7:0] vram_din,input [7:0] vram_dout,input vram_grant,input list_request,input [23:0] list_addr,output [7:0] list_data,output list_valid,list_error);
+ output [7:0] vram_din,input [7:0] vram_dout,input vram_grant,
+ input geo_request,geo_write,input [23:0] geo_addr,input [7:0] geo_wdata,output reg [7:0] geo_rdata,output reg geo_ready,output reg geo_fault,
+ input list_request,input [23:0] list_addr,output [7:0] list_data,output list_valid,list_error);
  reg [7:0] mem [0:(1<<A)-1];
  assign list_error=list_request && ({1'b0,list_addr}>=(25'd1<<A));
  reg list_ready;
  reg [7:0] list_byte;
+ reg geo_wait;
  assign list_valid=list_ready && list_request && !list_error;
  assign list_data=list_byte;
  always @(posedge clk) begin
-   if(reset) begin list_ready<=0;list_byte<=0;end
-   else if(list_ready) list_ready<=0;
-   else if(list_request && !busy && !list_error) begin
-     list_byte<=mem[list_addr[A-1:0]];
-     list_ready<=1;
+   if(reset) begin list_ready<=0;list_byte<=0;geo_wait<=0;geo_ready<=0;geo_fault<=0;geo_rdata<=0;end
+   else begin
+     geo_ready<=0;geo_fault<=0;
+     if(!geo_request) geo_wait<=0;
+     else if(!geo_wait && !busy) begin
+       geo_wait<=1;
+       if(({1'b0,geo_addr}>=(25'd1<<A))) geo_fault<=1;
+       else begin
+         if(geo_write) mem[geo_addr[A-1:0]]<=geo_wdata;
+         else geo_rdata<=mem[geo_addr[A-1:0]];
+         geo_ready<=1;
+       end
+     end
+     if(list_ready) list_ready<=0;
+     else if(list_request && !busy && !list_error) begin
+       list_byte<=mem[list_addr[A-1:0]];
+       list_ready<=1;
+     end
    end
  end
  reg [15:0] host_cfg,host;

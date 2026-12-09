@@ -10,11 +10,12 @@ module mgk_geometry_bulk #(parameter A=18)(
  output request,write,output [23:0] address,output [7:0] wdata,
  input [7:0] rdata,input ready,fault
 );
- localparam READ=0,LAUNCH=1,WAIT_MAC=2,WRITE=3;
- reg [1:0] state;
+ localparam READ=0,READ_GAP=1,LAUNCH=2,WAIT_MAC=3,WRITE=4,WRITE_GAP=5;
+ reg [2:0] state;
  reg [23:0] src,dst;
  reg [15:0] remaining;
  reg [2:0] byte_index;
+ reg read_last,write_last;
  reg [47:0] vertex,t;
  reg [143:0] m;
  wire mac_busy,mac_done,mac_error;
@@ -28,7 +29,7 @@ module mgk_geometry_bulk #(parameter A=18)(
  assign address=(write?dst:src)+{21'b0,byte_index};
  assign wdata=result[byte_index*8+:8];
  always @(posedge clk) begin
-  if(reset) begin busy<=0;done<=0;error<=0;completed<=0;state<=READ;src<=0;dst<=0;remaining<=0;byte_index<=0;vertex<=0;t<=0;m<=0;end
+  if(reset) begin busy<=0;done<=0;error<=0;completed<=0;state<=READ;src<=0;dst<=0;remaining<=0;byte_index<=0;read_last<=0;write_last<=0;vertex<=0;t<=0;m<=0;end
   else if(!busy && start) begin
    done<=0;error<=0;completed<=0;
    if(count==0) done<=1;
@@ -39,20 +40,23 @@ module mgk_geometry_bulk #(parameter A=18)(
    if(request && fault) begin busy<=0;error<=1;end
    else case(state)
     READ:if(ready) begin
-     vertex[byte_index*8+:8]<=rdata;
-     if(byte_index==5) begin byte_index<=0;state<=LAUNCH;end
-     else byte_index<=byte_index+1'b1;
+     vertex[byte_index*8+:8]<=rdata;state<=READ_GAP;
+     if(byte_index==5) begin byte_index<=0;read_last<=1;end
+     else begin byte_index<=byte_index+1'b1;read_last<=0;end
     end
+    READ_GAP:begin if(read_last) begin read_last<=0;state<=LAUNCH;end else state<=READ;end
     LAUNCH:state<=WAIT_MAC;
     WAIT_MAC:if(mac_error) begin busy<=0;error<=1;end
      else if(mac_done) state<=WRITE;
     WRITE:if(ready) begin
+     state<=WRITE_GAP;
      if(byte_index==5) begin
-      completed<=completed+1'b1;byte_index<=0;
+      write_last<=1;completed<=completed+1'b1;byte_index<=0;
       if(remaining==1) begin busy<=0;done<=1;end
-      else begin remaining<=remaining-1'b1;src<=src+24'd6;dst<=dst+24'd6;state<=READ;end
-     end else byte_index<=byte_index+1'b1;
+      else begin remaining<=remaining-1'b1;src<=src+24'd6;dst<=dst+24'd6;end
+     end else begin byte_index<=byte_index+1'b1;write_last<=0;end
     end
+    WRITE_GAP:begin if(write_last) begin write_last<=0;state<=READ;end else state<=WRITE;end
    endcase
   end
  end
