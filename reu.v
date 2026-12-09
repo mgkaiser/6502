@@ -42,7 +42,8 @@ module mgk_reu #(parameter A=18)(
  reg [2:0] geom_cfg_state;
  reg [17:0] geom_desc_ptr;
  reg [5:0] geom_desc_index;
- reg [255:0] geom_desc;
+ reg [319:0] geom_desc;
+ reg geom_project_mode;
  reg geom_start,geom_done_latch,geom_error_latch;
  wire geom_bulk_busy,geom_bulk_done,geom_bulk_error;
  wire geom_mem_request,geom_mem_write;
@@ -56,7 +57,7 @@ module mgk_reu #(parameter A=18)(
   .matrix(geom_desc[64+:144]),.translation(geom_desc[208+:48]),
   .busy(geom_bulk_busy),.done(geom_bulk_done),.error(geom_bulk_error),.completed(),
   .request(geom_mem_request),.write(geom_mem_write),.address(geom_mem_addr),.wdata(geom_mem_wdata),
-  .rdata(geom_mem_rdata),.ready(geom_mem_request),.fault(geom_mem_fault));
+  .rdata(geom_mem_rdata),.ready(geom_mem_request),.fault(geom_mem_fault),.project_enable(geom_project_mode),.focal(geom_desc[256+:16]),.near_z(geom_desc[272+:16]),.center_x(geom_desc[288+:16]),.center_y(geom_desc[304+:16]));
  assign ram_request=busy && operation<2;
  assign ram_addr=host;
  assign vram_addr=video_addr;
@@ -126,16 +127,16 @@ module mgk_reu #(parameter A=18)(
   end
  end
 always @(posedge clk) begin
- if(reset) begin geom_cfg_state<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
+ if(reset) begin geom_cfg_state<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
  else begin
   geom_start<=0;
   if(cs && we && !busy) case(addr)
    13:geom_desc_ptr[7:0]<=din;
    14:geom_desc_ptr[15:8]<=din;
-   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+25'd32)>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end
+   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_project_mode<=din[6];geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+ (din[6]?25'd40:25'd32))>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end
   endcase
   case(geom_cfg_state)
-   1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==31) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end
+   1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==(geom_project_mode?6'd39:6'd31)) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end
    2:begin geom_start<=1;geom_cfg_state<=3;end
    3:geom_cfg_state<=4;
    4:if(!geom_bulk_busy) begin geom_done_latch<=geom_bulk_done;geom_error_latch<=geom_bulk_error;geom_cfg_state<=0;end

@@ -483,3 +483,5 @@ Phase 5 REU integration: descriptor command at $BFC D/E/F, 18-bit descriptor poi
 - Added standalone iterative perspective projector for camera-space Q8.8 XYZ.
 - Computes screen-center + (X or Y × focal length) / Z, preserves depth, rejects near-plane and overflow cases.
 - Standalone regression added; bulk geometry pipeline and GDC-list integration still pending.
+
+Phase 5.2 integration: optional 40-byte REU descriptor (BFCF bit6 with bit7 start) chains MAC and iterative projection. Existing 32-byte transform-only ABI preserved. Screen X/Y changed to signed integer pixels to accommodate the full 256x240 viewport; Z remains Q8.8. Camera parameters latched, near-plane equality accepted. Bulk projection regression added; CI and end-to-end extended descriptor validation pending. Polygon clipping must precede projection for crossing faces.

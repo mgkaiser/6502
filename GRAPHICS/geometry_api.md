@@ -27,3 +27,6 @@ Registers $BFC D/E/F hold an 18-bit descriptor pointer (low byte, middle byte, h
 ## Phase 5.2 perspective projector
 
 Standalone `mgk_geometry_project` accepts camera-space signed Q8.8 XYZ, positive Q8.8 focal length and near plane, and signed Q8.8 screen-center offsets. It computes screenX = centerX + X*focal/Z and screenY = centerY + Y*focal/Z, preserving Z in the output. X and Y are returned as signed Q8.8 screen coordinates. Vertices at or behind the near plane, zero focal length, and quotient/output overflow set error. Division is iterative and independent of the CPU. The projector is currently a standalone tested block; bulk-pipeline and GDC-list integration remain subsequent work.
+
+## Phase 5.2 bulk projection extension
+Write $C0 plus descriptor high address bits to $BFCF for a 40-byte transform-and-project descriptor. Existing $80 command retains the 32-byte transform-only ABI. Append four little-endian words: focal length in integer pixels, near depth Q8.8, signed integer center X and Y. Output records retain six bytes: signed integer screen X/Y and Q8.8 Z. Near-plane equality is accepted; zero/negative depth and overflow abort the operation. This is not polygon clipping; use transform-only mode for geometry requiring clipping before projection. Inputs latched. CI pending.
