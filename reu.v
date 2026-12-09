@@ -58,7 +58,7 @@ module mgk_reu #(parameter A=18)(
   .busy(geom_bulk_busy),.done(geom_bulk_done),.error(geom_bulk_error),.completed(),
   .request(geom_mem_request),.write(geom_mem_write),.address(geom_mem_addr),.wdata(geom_mem_wdata),
   .rdata(geom_mem_rdata),.ready(geom_mem_request),.fault(geom_mem_fault),.project_enable(geom_project_mode),.focal(geom_desc[256+:16]),.near_z(geom_desc[272+:16]),.center_x(geom_desc[288+:16]),.center_y(geom_desc[304+:16]));
- assign ram_request=busy && operation<2;
+ assign ram_request=(state!=IDLE) && operation<2;
  assign ram_addr=host;
  assign vram_addr=video_addr;
  assign vram_din=reu_read;
@@ -100,6 +100,7 @@ module mgk_reu #(parameter A=18)(
       operation<=din[2:0];video_addr<={vram_hi,host_cfg};fill_byte<=fill_cfg;state<=READ;
      end
     end
+    15:if(din[7]) begin done<=0;error<=0;end
     2:host_cfg[7:0]<=din;3:host_cfg[15:8]<=din;
     4:reu_cfg[7:0]<=din;5:reu_cfg[15:8]<=din;6:reu_cfg[23:16]<=din;
     7:len_cfg[7:0]<=din;8:len_cfg[15:8]<=din;
@@ -131,6 +132,8 @@ always @(posedge clk) begin
  else begin
   geom_start<=0;
   if(cs && we && !busy) case(addr)
+   0:begin if(din[1])geom_done_latch<=0;if(din[2])geom_error_latch<=0;end
+   1:if(din[7]) begin geom_done_latch<=0;geom_error_latch<=0;end
    13:geom_desc_ptr[7:0]<=din;
    14:geom_desc_ptr[15:8]<=din;
    15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_project_mode<=din[6];geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+ (din[6]?25'd40:25'd32))>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end

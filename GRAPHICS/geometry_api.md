@@ -30,3 +30,5 @@ Standalone `mgk_geometry_project` accepts camera-space signed Q8.8 XYZ, positive
 
 ## Phase 5.2 bulk projection extension
 Write $C0 plus descriptor high address bits to $BFCF for a 40-byte transform-and-project descriptor. Existing $80 command retains the 32-byte transform-only ABI. Append four little-endian words: focal length in integer pixels, near depth Q8.8, signed integer center X and Y. Output records retain six bytes: signed integer screen X/Y and Q8.8 Z. Near-plane equality is accepted; zero/negative depth and overflow abort the operation. This is not polygon clipping; use transform-only mode for geometry requiring clipping before projection. Inputs latched. CI pending.
+
+REU status bits 1/2 are write-one-to-clear for both DMA and geometry; starting either command clears previous completion/error. Geometry does not request the CPU RAM bus. Extended descriptor DMA round-trip regression added; CI pending.

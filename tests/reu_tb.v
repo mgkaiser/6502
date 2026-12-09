@@ -81,6 +81,31 @@ module reu_tb;
    $fatal(1,"REU geometry result");
   end
   status(2);
+  // Extended descriptor via ordinary RAM DMA, not hierarchical memory writes.
+  for(i=0;i<40;i=i+1)ram[16'h3000+i]=0;
+  ram[16'h3001]=4; // source $0400
+  ram[16'h3003]=16;ram[16'h3004]=4; // destination $0410
+  ram[16'h3006]=2;
+  ram[16'h3009]=1;ram[16'h3011]=1;ram[16'h3019]=1;
+  ram[16'h3020]=100;ram[16'h3023]=1;ram[16'h3024]=128;ram[16'h3026]=120;
+  ram[16'h3100]=0;ram[16'h3101]=1;ram[16'h3102]=128;ram[16'h3103]=0;ram[16'h3104]=0;ram[16'h3105]=2;
+  ram[16'h3106]=0;ram[16'h3107]=254;ram[16'h3108]=0;ram[16'h3109]=255;ram[16'h310a]=0;ram[16'h310b]=2;
+  wr(2,0);wr(3,8'h30);wr(4,0);wr(5,3);wr(6,0);wr(7,40);wr(8,0);wr(1,8'h80);finish_dma;
+  wr(3,8'h31);wr(5,4);wr(7,12);wr(1,8'h80);finish_dma;
+  wr(13,0);wr(14,3);wr(15,8'hc0);status(1);
+  while(busy)begin
+   if(ram_request||ram_we||vr_req)$fatal(1,"geometry claims CPU or VRAM bus");
+   @(negedge clk);
+  end
+  status(2);wr(0,2);status(0);
+  wr(3,8'h32);wr(4,16);wr(1,8'h81);finish_dma;
+  if({ram[16'h3205],ram[16'h3204],ram[16'h3203],ram[16'h3202],ram[16'h3201],ram[16'h3200]}!==48'h0200_0091_00b2 ||
+     {ram[16'h320b],ram[16'h320a],ram[16'h3209],ram[16'h3208],ram[16'h3207],ram[16'h3206]}!==48'h0200_0046_001c)
+   $fatal(1,"REU projected DMA round trip");
+  // Extended descriptor must not wrap past physical REU capacity.
+  wr(13,8'he0);wr(14,8'hff);wr(15,8'hc3);status(4);
+  wr(0,4);status(0);
+  $display("REU PROJECTED DMA PASS");
   $display("REU PASS");$finish;
  end
  initial begin #100000;$fatal(1,"timeout");end
