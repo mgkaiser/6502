@@ -47,6 +47,10 @@ jobs:
         run: |
           iverilog -g2012 -I. -s geometry_tb -o /tmp/geometry tests/geometry_tb.v
           vvp /tmp/geometry
+      - name: Perspective projection regression
+        run: |
+          iverilog -g2012 -I. -s geometry_project_tb -o /tmp/geometry_project tests/geometry_project_tb.v
+          vvp /tmp/geometry_project
       - name: Geometry bulk regression
         run: |
           iverilog -g2012 -I. -s geometry_bulk_tb -o /tmp/geometry_bulk tests/geometry_bulk_tb.v

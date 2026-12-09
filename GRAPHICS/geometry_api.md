@@ -23,3 +23,7 @@ Registers $BFC D, $BFC E and $BFC F hold an 18-bit descriptor pointer (low byte,
 ## REU geometry command
 
 Registers $BFC D/E/F hold an 18-bit descriptor pointer (low byte, middle byte, high two bits). Write bit 7 to $BFC F to start. Descriptor is 32 bytes: source address (3), destination address (3), vertex count (2), column-major signed Q8.8 3x3 matrix (18), translation XYZ (6). Status at $BFC0: bit 0 busy, bit 1 done, bit 2 error. Vertex records are little-endian XYZ words (6 bytes each). Descriptor is copied before bulk execution.
+
+## Phase 5.2 perspective projector
+
+Standalone `mgk_geometry_project` accepts camera-space signed Q8.8 XYZ, positive Q8.8 focal length and near plane, and signed Q8.8 screen-center offsets. It computes screenX = centerX + X*focal/Z and screenY = centerY + Y*focal/Z, preserving Z in the output. X and Y are returned as signed Q8.8 screen coordinates. Vertices at or behind the near plane, zero focal length, and quotient/output overflow set error. Division is iterative and independent of the CPU. The projector is currently a standalone tested block; bulk-pipeline and GDC-list integration remain subsequent work.

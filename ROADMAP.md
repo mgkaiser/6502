@@ -478,3 +478,8 @@ Phase 5 integration work: standalone geometry regression exposed unsigned shifte
 Phase 5 REU integration: geometry descriptor command registers $BFC D/E/F, 18-bit descriptor pointer, write bit7 of F starts a 32-byte descriptor fetch from REU memory. Descriptor fields: source24,destination24,count16,matrix144,translation48. Bulk engine arbitrates REU internal memory while ordinary DMA idle. Status register 0 includes geometry busy/done/error. REU regression now exercises one identity vertex end-to-end. CI pending.
 
 Phase 5 REU integration: descriptor command at $BFC D/E/F, 18-bit descriptor pointer; bit7 of F starts a 32-byte descriptor fetch. Fields: source24,destination24,count16,matrix144,translation48. Bulk engine uses REU internal memory byte port while ordinary DMA idle. Status at register 0 includes geometry busy/done/error. REU end-to-end regression added. Standalone MAC signed-range check fixed. CI pending.
+
+### Phase 5.2 perspective projection
+- Added standalone iterative perspective projector for camera-space Q8.8 XYZ.
+- Computes screen-center + (X or Y × focal length) / Z, preserves depth, rejects near-plane and overflow cases.
+- Standalone regression added; bulk geometry pipeline and GDC-list integration still pending.
