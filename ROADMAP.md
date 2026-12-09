@@ -472,3 +472,5 @@ Phase 4 profiling confirmed by user: 4 live cubes G=0x2BC61 D=0x203 R=0xF876 W=0
 Phase 5.1 bulk controller added: geometry_bulk.v streams packed six-byte XYZ records over a byte request/ready/fault bus, supports disjoint or identical source/destination, validates ranges and overlap, reports completed vertices and stops on error. Standalone controller only; REU arbitration/MMIO wiring and regression still required. Phase 4 reusable API remains open.
 
 Phase 5.1 REU memory-port integration: geometry bulk engine has a dedicated byte-wide REU memory port with ready/fault handshake. REU grants geometry accesses only while its DMA engine is idle. Bulk controller inserts request-low gaps between byte transactions. Both simulator and FPGA top instantiate engine, currently start tied inactive pending CPU register map. Dedicated end-to-end REU/bulk regression and CI build pending.
+
+Phase 5 integration work: standalone geometry regression exposed unsigned shifted-result comparison; result now declared signed. Bulk controller regression added for disjoint buffers, in-place operation and overlap rejection. REU descriptor-command integration is the next step. CI pending.

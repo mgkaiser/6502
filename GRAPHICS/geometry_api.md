@@ -13,3 +13,5 @@ Packed little-endian XYZ records (6 bytes each), 16-bit vertex count, 24-bit sou
 ## REU port integration
 
 Bulk controller byte request/address/write/data interface connects to a dedicated REU memory port. REU accepts one byte request when its DMA engine is idle, returns registered read data or write acknowledgement, and rejects out-of-range addresses. Bulk engine deasserts request for one cycle between bytes. Engine is instantiated in simulator and FPGA tops but held inactive until CPU register interface is added.
+
+Bulk controller test covers two-vertex disjoint output, in-place transform and partial-overlap rejection. REU command/register integration is pending.
