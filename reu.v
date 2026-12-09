@@ -1,4 +1,5 @@
 `ifndef MGK_REU_H
+`include "geometry_bulk.v"
 `define MGK_REU_H
 // Standalone DMA engine, synchronous memory bus. Grant must remain high
 // for the entire transaction; arbiter must isolate CPU writes while granted.
@@ -54,7 +55,7 @@ module mgk_reu #(parameter A=18)(
  wire [16:0] length = len_cfg==0 ? 17'd65536 : {1'b0,len_cfg};
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
- assign busy=state!=IDLE;
+ reg [2:0] geom_cfg_state;\n reg [17:0] geom_desc_ptr;\n reg [5:0] geom_desc_index;\n reg [255:0] geom_desc;\n reg geom_start,geom_done_latch,geom_error_latch;\n wire geom_bulk_busy,geom_bulk_done,geom_bulk_error;\n wire geom_mem_request,geom_mem_write;\n wire [23:0] geom_mem_addr;\n wire [7:0] geom_mem_wdata;\n wire [7:0] geom_mem_rdata=mem[geom_mem_addr[A-1:0]];\n wire geom_mem_fault=geom_mem_addr >= (24'd1<<A);\n assign busy=(state!=IDLE)||(geom_cfg_state!=0)||geom_bulk_busy;\n mgk_geometry_bulk #(.A(A)) geometry_bulk(.clk(clk),.reset(reset),.start(geom_start),\n  .source(geom_desc[0+:24]),.destination(geom_desc[24+:24]),.count(geom_desc[48+:16]),\n  .matrix(geom_desc[64+:144]),.translation(geom_desc[208+:48]),\n  .busy(geom_bulk_busy),.done(geom_bulk_done),.error(geom_bulk_error),.completed(),\n  .request(geom_mem_request),.write(geom_mem_write),.address(geom_mem_addr),.wdata(geom_mem_wdata),\n  .rdata(geom_mem_rdata),.ready(geom_mem_request),.fault(geom_mem_fault));
  assign ram_request=busy && operation<2;
  assign ram_addr=host;
  assign vram_addr=video_addr;
@@ -66,7 +67,7 @@ module mgk_reu #(parameter A=18)(
  assign ram_we=!reset && grant && state==WRITE && operation==1;
  always @* begin
   case(addr)
-   0:dout={5'b0,error,done,busy};
+   0:dout={5'b0,(error|geom_error_latch),(done|geom_done_latch),busy};
    1:dout=0;
    2:dout=host_cfg[7:0];3:dout=host_cfg[15:8];
    4:dout=reu_cfg[7:0];5:dout=reu_cfg[15:8];6:dout=reu_cfg[23:16];
@@ -104,7 +105,7 @@ module mgk_reu #(parameter A=18)(
     10:irq_enable<=din[0];11:fill_cfg<=din;
     default:;
    endcase
-   if((operation<2 && grant) || operation==2 ||
+   if(geom_mem_request && geom_mem_write && !geom_mem_fault) mem[geom_mem_addr[A-1:0]]<=geom_mem_wdata;\n   if((operation<2 && grant) || operation==2 ||
       (operation==3 && (state==WRITE || vram_grant)) ||
       (operation==4 && (state==READ || vram_grant))) case(state)
     READ:begin
@@ -122,5 +123,5 @@ module mgk_reu #(parameter A=18)(
    endcase
   end
  end
-endmodule
+always @(posedge clk) begin\n if(reset) begin geom_cfg_state<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end\n else begin\n  geom_start<=0;\n  if(cs && we && !busy) case(addr)\n   13:geom_desc_ptr[7:0]<=din;\n   14:geom_desc_ptr[15:8]<=din;\n   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+25'd32)>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end\n  endcase\n  case(geom_cfg_state)\n   1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==31) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end\n   2:begin geom_start<=1;geom_cfg_state<=3;end\n   3:geom_cfg_state<=4;\n   4:if(!geom_bulk_busy) begin geom_done_latch<=geom_bulk_done;geom_error_latch<=geom_bulk_error;geom_cfg_state<=0;end\n   default:;\n  endcase\n end\nend\nendmodule
 `endif

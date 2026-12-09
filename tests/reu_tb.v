@@ -65,6 +65,18 @@ module reu_tb;
   wait(!busy);status(2);
   for(i=0;i<16;i=i+1)if(video_mem[18'h30000+i] !== (8'hc3 ^ i[7:0]))$fatal(1,"VRAM round trip %d",i);
   wr(2,8'hff);wr(3,8'hff);wr(1,8'h84);status(4);
+  // Descriptor $0100: source $0200, destination $0210, one identity vertex.
+  dut.mem[18'h100]=0;dut.mem[18'h101]=2;dut.mem[18'h102]=0;
+  dut.mem[18'h103]=16;dut.mem[18'h104]=2;dut.mem[18'h105]=0;
+  dut.mem[18'h106]=1;dut.mem[18'h107]=0;
+  for(i=0;i<9;i=i+1)begin dut.mem[18'h108+i*2]=0;dut.mem[18'h109+i*2]=0;end
+  dut.mem[18'h109]=1;dut.mem[18'h113]=1;dut.mem[18'h117]=1;
+  for(i=0;i<6;i=i+1)dut.mem[18'h11a+i]=0;
+  dut.mem[18'h200]=0;dut.mem[18'h201]=1;dut.mem[18'h202]=0;dut.mem[18'h203]=2;dut.mem[18'h204]=0;dut.mem[18'h205]=3;
+  wr(13,0);wr(14,1);wr(15,8'h80);
+  wait(!busy);repeat(2)@(negedge clk);
+  if(dut.mem[18'h210]!==0||dut.mem[18'h211]!==1||dut.mem[18'h212]!==0||dut.mem[18'h213]!==2||dut.mem[18'h214]!==0||dut.mem[18'h215]!==3)$fatal(1,"REU geometry result");
+  status(2);
   $display("REU PASS");$finish;
  end
  initial begin #100000;$fatal(1,"timeout");end

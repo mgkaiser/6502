@@ -15,3 +15,7 @@ Packed little-endian XYZ records (6 bytes each), 16-bit vertex count, 24-bit sou
 Bulk controller byte request/address/write/data interface connects to a dedicated REU memory port. REU accepts one byte request when its DMA engine is idle, returns registered read data or write acknowledgement, and rejects out-of-range addresses. Bulk engine deasserts request for one cycle between bytes. Engine is instantiated in simulator and FPGA tops but held inactive until CPU register interface is added.
 
 Bulk controller test covers two-vertex disjoint output, in-place transform and partial-overlap rejection. REU command/register integration is pending.
+
+## REU geometry command
+
+Registers $BFC D, $BFC E and $BFC F hold an 18-bit descriptor pointer (low byte, middle byte, high two bits). Write bit 7 to $BFC F to start. Descriptor is 32 bytes: source address (3), destination address (3), vertex count (2), column-major 3x3 signed Q8.8 matrix (18), translation XYZ (6). Status at $BFC0: bit 0 busy, bit 1 done, bit 2 error. Vertex records are little-endian XYZ words (6 bytes each). The descriptor is copied before bulk execution.
