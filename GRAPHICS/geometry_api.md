@@ -19,3 +19,7 @@ Bulk controller test covers two-vertex disjoint output, in-place transform and p
 ## REU geometry command
 
 Registers $BFC D, $BFC E and $BFC F hold an 18-bit descriptor pointer (low byte, middle byte, high two bits). Write bit 7 to $BFC F to start. Descriptor is 32 bytes: source address (3), destination address (3), vertex count (2), column-major 3x3 signed Q8.8 matrix (18), translation XYZ (6). Status at $BFC0: bit 0 busy, bit 1 done, bit 2 error. Vertex records are little-endian XYZ words (6 bytes each). The descriptor is copied before bulk execution.
+
+## REU geometry command
+
+Registers $BFC D/E/F hold an 18-bit descriptor pointer (low byte, middle byte, high two bits). Write bit 7 to $BFC F to start. Descriptor is 32 bytes: source address (3), destination address (3), vertex count (2), column-major signed Q8.8 3x3 matrix (18), translation XYZ (6). Status at $BFC0: bit 0 busy, bit 1 done, bit 2 error. Vertex records are little-endian XYZ words (6 bytes each). Descriptor is copied before bulk execution.
