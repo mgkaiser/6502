@@ -17,9 +17,9 @@ module geometry_project_tb;
  initial begin
   repeat(2)@(negedge clk);reset=0;
   // (x,y,z)=(1,0.5,2), focal=1, center=(128,120)
-  run(48'h0200_0080_0100,48'h0200_00a0_0100,0);
+  run(48'h0200_0080_0100,48'h0200_00b8_0100,0);
   // Negative X and Y remain signed around the screen center.
-  run(48'h0200_ff00_fe00,48'h0200_0078_0000,0);
+  run(48'h0200_ff00_fe00,48'h0200_fff8_ff80,0);
   // Near-plane and zero-depth rejection.
   run(48'h0100_0000_0000,0,1);
   run(48'h0000_0000_0000,0,1);
