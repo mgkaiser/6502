@@ -13,8 +13,10 @@ module geometry_tb;
   @(negedge clk);matrix=m;vertex=v;translation=t;start=1;
   @(negedge clk);start=0;n=0;
   while(busy && n<20) begin @(negedge clk);n=n+1;end
-  if(busy || error!==fail || done!==!fail || (!fail && result!==expected))
+  if(busy || error!==fail || done!==!fail || (!fail && result!==expected)) begin
+   $display("MAC row=%d col=%d idx=%d a=%h b=%h product=%h total=%h shifted=%h m=%h v=%h t=%h",dut.row,dut.col,dut.idx,dut.a,dut.b,dut.product,dut.total,dut.shifted,dut.m,dut.v,dut.t);
    $fatal(1,"geometry result=%h expected=%h error=%b",result,expected,error);
+  end
  end
  endtask
  localparam [143:0] ID={16'h0100,16'h0000,16'h0000,16'h0000,16'h0100,16'h0000,16'h0000,16'h0000,16'h0100};
