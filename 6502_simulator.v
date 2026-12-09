@@ -1,7 +1,6 @@
 `include "bus_arbiter.v"
 `include "cpu_speed.v"
 `include "reu.v"
-`include "geometry_bulk.v"
 `include "timers.v"
 `include "math_accel.v"
 `include "irq_controller.v"
@@ -47,7 +46,6 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire ready, dma_grant, dma_busy, dma_event, dma_we, dma_request;
   wire [15:0] dma_addr;
   wire [7:0] dma_data, reu_data;
-  wire geo_req,geo_wr,geo_ready,geo_fault; wire [23:0] geo_addr; wire [7:0] geo_wdata,geo_rdata; wire geo_busy,geo_done,geo_error; wire [15:0] geo_completed;
   wire reu_select = addr_bus[15:4]==12'hBFC;
   wire cpu_tick;
   wire [7:0] cpu_mhz;
@@ -62,9 +60,8 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .event_irq(dma_event),.grant(dma_grant),.ram_addr(dma_addr),.ram_din(dma_data),
     .ram_dout(ram_data),.ram_we(dma_we),.ram_request(dma_request),
     .vram_request(video_dma_request),.vram_we(video_dma_we),.vram_addr(video_dma_addr),
-    .vram_din(video_dma_din),.vram_dout(video_dma_dout),.vram_grant(video_dma_grant),.geo_request(geo_req),.geo_write(geo_wr),.geo_addr(geo_addr),.geo_wdata(geo_wdata),.geo_rdata(geo_rdata),.geo_ready(geo_ready),.geo_fault(geo_fault),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error));
+    .vram_din(video_dma_din),.vram_dout(video_dma_dout),.vram_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error));
 
-  mgk_geometry_bulk geometry_bulk(.clk(clk),.reset(reset),.start(1'b0),.source(24'd0),.destination(24'd0),.count(16'd0),.matrix({9{16'h0100}}),.translation(48'd0),.busy(geo_busy),.done(geo_done),.error(geo_error),.completed(geo_completed),.request(geo_req),.write(geo_wr),.address(geo_addr),.wdata(geo_wdata),.rdata(geo_rdata),.ready(geo_ready),.fault(geo_fault));
   wire [7:0] ram_data;
   wire [7:0] rom_data;
   reg [7:0] rom_bank;
