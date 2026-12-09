@@ -20,7 +20,8 @@ module mgk_geometry_accel(
  wire signed [31:0] product=a*b;
  wire signed [39:0] total=acc+{{8{product[31]}},product};
  wire signed [15:0] offset=t[row*16+:16];
- wire signed [39:0] shifted=(total >>> 8)+{{24{offset[15]}},offset};
+ wire signed [39:0] scaled={{8{total[39]}},total[39:8]};
+ wire signed [39:0] shifted=scaled+{{24{offset[15]}},offset};
  always @(posedge clk) begin
   if(reset) begin busy<=0;done<=0;error<=0;result<=0;row<=0;col<=0;acc<=0;pending<=0;m<=0;v<=0;t<=0;end
   else if(!busy && start) begin
