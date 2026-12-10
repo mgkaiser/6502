@@ -5,11 +5,15 @@
 `include "gdc.v"
 
 // CPU-facing video peripheral; register addresses are local offsets.
-module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant,gdc_event,list_request,list_addr,list_data,list_valid,list_error);
+module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant,gdc_event,list_request,list_addr,list_data,list_valid,list_error,auto_start,auto_addr,auto_length,auto_ready,auto_done,auto_error);
   output gdc_event,list_request;
   output [23:0] list_addr;
   input [7:0] list_data;
   input list_valid,list_error;
+  input auto_start;
+  input [23:0] auto_addr;
+  input [15:0] auto_length;
+  output auto_ready,auto_done,auto_error;
   input dma_request,dma_we;
   input [17:0] dma_addr;
   input [7:0] dma_din;
@@ -195,7 +199,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
   wire [17:0] gdc_addr;
   wire [7:0] gdc_data,gdc_dout;
   assign gdc_grant = !reset && gdc_request && !dma_grant && !vram_cpu_write && !vram_cpu_read && !blit_busy;
-  mgk_gdc gdc(.clk(clk),.reset(reset),.cs(cs && reg_addr>=8'h36 && reg_addr<=8'h3f),.we(we),.reg_addr(reg_addr[3:0]),.din(din),.dout(gdc_dout),.request(gdc_request),.grant(gdc_grant),.addr(gdc_addr),.data(gdc_data),.event_irq(gdc_event),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error));
+  mgk_gdc gdc(.clk(clk),.reset(reset),.cs(cs && reg_addr>=8'h36 && reg_addr<=8'h3f),.we(we),.reg_addr(reg_addr[3:0]),.din(din),.dout(gdc_dout),.request(gdc_request),.grant(gdc_grant),.addr(gdc_addr),.data(gdc_data),.event_irq(gdc_event),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error));
   hvsync_generator #(.PIXEL_DIV(PIXEL_DIV)) hvsync_gen (
     .clk(clk),
     .reset(reset),

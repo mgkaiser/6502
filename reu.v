@@ -11,7 +11,7 @@ module mgk_reu #(parameter A=18)(
  input grant,output [15:0] ram_addr,output [7:0] ram_din,
  input [7:0] ram_dout,output ram_we,output ram_request,
  output vram_request, vram_we, output [17:0] vram_addr,
- output [7:0] vram_din,input [7:0] vram_dout,input vram_grant,input list_request,input [23:0] list_addr,output [7:0] list_data,output list_valid,list_error);
+ output [7:0] vram_din,input [7:0] vram_dout,input vram_grant,input list_request,input [23:0] list_addr,output [7:0] list_data,output list_valid,list_error,output auto_start,output [23:0] auto_addr,output [15:0] auto_length,input auto_ready,input auto_done,input auto_error);
  reg [7:0] mem [0:(1<<A)-1];
  assign list_error=list_request && ({1'b0,list_addr}>=(25'd1<<A));
  reg list_ready;
@@ -21,7 +21,7 @@ module mgk_reu #(parameter A=18)(
  always @(posedge clk) begin
    if(reset) begin list_ready<=0;list_byte<=0;end
    else if(list_ready) list_ready<=0;
-   else if(list_request && !busy && !list_error) begin
+   else if(list_request && (!busy||geom_cfg_state==29) && !list_error) begin
      list_byte<=mem[list_addr[A-1:0]];
      list_ready<=1;
    end
@@ -60,8 +60,12 @@ module mgk_reu #(parameter A=18)(
  reg [4:0] scene_n;
  reg [7:0] scene_color;
  wire scene_light=scene_mode&&geom_desc[351];
+ assign auto_start=geom_cfg_state==28;
+ assign auto_addr=geom_desc[24+:24];
+ assign auto_length=scene_dst-geom_desc[24+:24]+24'd1;
+ wire scene_auto=scene_mode&&geom_desc[349];
  wire scene_objects=scene_mode&&geom_desc[350];
- wire [23:0] surface_base={2'b0,geom_desc[349:344],geom_desc[343:328]};
+ wire [23:0] surface_base={3'b0,geom_desc[348:344],geom_desc[343:328]};
  wire [23:0] face_stride=scene_objects?24'd122:24'd98;
  reg [191:0] object_transform;
  reg [4:0] object_byte,object_vertex;
@@ -264,7 +268,9 @@ always @(posedge clk) begin
     if(sort_scan+9'd1==geom_desc[48+:16])geom_cfg_state<=23;else sort_scan<=sort_scan+1'b1;
    end
    23:begin sort_used[sort_best]<=1;scene_src<=geom_desc[0+:24]+({16'b0,sort_best}*face_stride);geom_cfg_state<=15;end
-   19:begin geom_done_latch<=1;geom_cfg_state<=0;end
+   19:begin if(scene_auto)geom_cfg_state<=28;else begin geom_done_latch<=1;geom_cfg_state<=0;end end
+   28:if(auto_ready)geom_cfg_state<=29;
+   29:if(auto_done||auto_error)begin geom_done_latch<=auto_done&&!auto_error;geom_error_latch<=auto_error;geom_cfg_state<=0;end
    9:if({1'b0,poly_index}==({3'b0,final_count}*8'd6))begin geom_done_latch<=1;geom_cfg_state<=0;end else poly_index<=poly_index+1'b1;
    default:;
   endcase

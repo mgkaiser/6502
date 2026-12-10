@@ -2,9 +2,13 @@
 `define MGK_GDC_H
 // Asynchronous inclusive Bresenham line, 256x240 indexed bitmap.
 module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
- output reg [7:0] dout,output request,input grant,output [17:0] addr,output [7:0] data,output reg event_irq,output list_request,output [23:0] list_addr,input [7:0] list_data,input list_valid,list_error);
+ output reg [7:0] dout,output request,input grant,output [17:0] addr,output [7:0] data,output reg event_irq,output list_request,output [23:0] list_addr,input [7:0] list_data,input list_valid,list_error,input auto_start,input [23:0] auto_addr,input [15:0] auto_length,output auto_ready,output auto_done,output auto_error);
  reg [7:0] cfg[0:7];
  reg busy,done,error,irq_enable,active_irq;
+ reg auto_owned;
+ assign auto_ready=!busy;
+ assign auto_done=auto_owned&&!busy&&done;
+ assign auto_error=auto_owned&&!busy&&error;
  reg [2:0] op,state;
  reg [7:0] left_x,right_x,top_y,bottom_y;
  reg [23:0] pc;
@@ -71,13 +75,16 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  end
  always @(posedge clk) begin
    if(reset) begin
-     busy<=0;done<=0;error<=0;irq_enable<=0;active_irq<=0;event_irq<=0;state<=DRAW;list_mode<=0;op<=0;pc<=0;remaining<=0;field<=0;
+     auto_owned<=0;busy<=0;done<=0;error<=0;irq_enable<=0;active_irq<=0;event_irq<=0;state<=DRAW;list_mode<=0;op<=0;pc<=0;remaining<=0;field<=0;
      for(i=0;i<8;i=i+1) cfg[i]<=0;
    end else begin
      event_irq<=0;
+     if(auto_owned&&!busy)auto_owned<=0;
      if(cs && we && reg_addr==4'd15) irq_enable<=din[0];
      if(cs && we && reg_addr>=4'd7 && reg_addr<=4'd14) cfg[reg_addr-4'd7]<=din;
-     if(cs && we && reg_addr==4'd6) begin
+     if(auto_start && auto_ready)begin
+       auto_owned<=1;busy<=1;done<=0;error<=0;active_irq<=irq_enable;list_mode<=1;op<=3;pc<=auto_addr;remaining<=auto_length;field<=0;state<=FETCH;
+     end else if(cs && we && reg_addr==4'd6 && !auto_owned) begin
        if(din[1]) done<=0;
        if(din[2]) error<=0;
        if(din[0]) begin
