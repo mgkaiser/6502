@@ -52,3 +52,6 @@ REU polygon bit3 enables viewport clipping ($A8/$B8). Destination reserve 127 by
 
 ## GDC list output
 $AC (double-sided) or $BC (culled) extends descriptor to 44 bytes: byte 40 color, bytes 41–43 little-endian VRAM surface base. Bit2 forces viewport clipping. Reserve 127 destination bytes. Output is opcode 5 polygon record(s) and FF terminator; zero vertices produces FF only. For 17–21 vertices, first record contains vertices 0–15, second contains 0,15..N-1. No clear command or automatic GDC start. CI pending; split and rasterizer integration not yet verified.
+
+## Flat scene list generation
+$EC double-sided or $FC culled: same 44-byte descriptor, source points to N fixed 98-byte records (byte0 vertex count 3..16, byte1 color, bytes2..97 packed XYZ), count field N=1..256, destination reserve 64*N+10 bytes. Source and destination ranges must not overlap. Descriptor color is background; matrix, translation and projection are shared camera parameters. Emits clear, faces in input order, FF. Invalid face may leave partial list; do not execute on error. Mesh data persists between submissions. No sorting, lighting or automatic rasterizer start yet. CI pending.

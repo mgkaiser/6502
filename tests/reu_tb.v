@@ -136,10 +136,17 @@ module reu_tb;
   wr(15,8'hbc);wait(!busy);status(2);
   if(dut.mem[18'h420]!==8'hff)$fatal(1,"culled GDC list");
   wr(0,2);status(0);
+  // Scene: two identical double-sided faces, distinct colors, one clear.
+  dut.mem[18'h300]=0;dut.mem[18'h301]=5;dut.mem[18'h303]=0;dut.mem[18'h304]=6;dut.mem[18'h306]=2;
+  dut.mem[18'h500]=3;dut.mem[18'h501]=9;dut.mem[18'h562]=3;dut.mem[18'h563]=10;
+  for(i=0;i<18;i=i+1)begin dut.mem[18'h502+i]=dut.mem[18'h400+i];dut.mem[18'h564+i]=dut.mem[18'h400+i];end
+  wr(15,8'hec);wait(!busy);status(2);
+  if(dut.mem[18'h600]!==2||dut.mem[18'h609]!==5||dut.mem[18'h60e]!==9||dut.mem[18'h61a]!==5||dut.mem[18'h61f]!==10||dut.mem[18'h62b]!==8'hff)$fatal(1,"scene list");
+  wr(0,2);status(0);
   dut.mem[18'h306]=2;wr(15,8'ha0);wait(!busy);status(4);wr(0,4);status(0);
   $display("REU POLYGON PASS");
   $display("REU PROJECTED DMA PASS");
   $display("REU PASS");$finish;
  end
- initial begin #100000;$fatal(1,"timeout");end
+ initial begin #300000;$fatal(1,"timeout");end
 endmodule

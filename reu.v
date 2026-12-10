@@ -41,7 +41,16 @@ module mgk_reu #(parameter A=18)(
  wire [16:0] length = len_cfg==0 ? 17'd65536 : {1'b0,len_cfg};
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
- reg [3:0] geom_cfg_state;
+ reg [4:0] geom_cfg_state;
+ reg scene_mode;
+ reg [15:0] scene_left;
+ reg [23:0] scene_src,scene_dst;
+ reg [4:0] scene_n;
+ reg [7:0] scene_color;
+ wire [4:0] input_count=scene_mode?scene_n:geom_desc[48+:5];
+ wire [24:0] scene_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd98);
+ wire [24:0] scene_dst_end={1'b0,geom_desc[24+:24]}+({9'b0,geom_desc[48+:16]}*25'd64)+25'd10;
+ wire [7:0] clear_byte=gdc_index==0?8'd2:gdc_index==3?8'd255:gdc_index==4?8'd239:gdc_index==5?geom_desc[320+:8]:gdc_index==6?geom_desc[328+:8]:gdc_index==7?geom_desc[336+:8]:gdc_index==8?geom_desc[344+:8]:8'd0;
  reg geom_polygon_mode,poly_start,poly_cull,poly_view,view_start,poly_gdc;
  reg [7:0] gdc_index;
  wire split=final_count>16;
@@ -59,7 +68,7 @@ module mgk_reu #(parameter A=18)(
  else case(field)
  0:gdc_byte=5;
  1:gdc_byte=second?{3'b0,final_count}-8'd14:split?8'd16:{3'b0,final_count};
- 5:gdc_byte=geom_desc[320+:8];
+ 5:gdc_byte=scene_mode?scene_color:geom_desc[320+:8];
  6:gdc_byte=geom_desc[328+:8];
  7:gdc_byte=geom_desc[336+:8];
  8:gdc_byte=geom_desc[344+:8];
@@ -80,7 +89,7 @@ module mgk_reu #(parameter A=18)(
  wire [24:0] poly_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd6);
  wire [24:0] poly_dst_end={1'b0,geom_desc[24+:24]}+(poly_gdc?25'd127:poly_view?25'd127:25'd103);
  wire [7:0] poly_write_byte=poly_index==0?{3'b0,final_count}:final_result[(poly_index-1)*8+:8];
- mgk_geometry_polygon polygon(clk,reset,poly_start,geom_desc[48+:5],poly_vertices,geom_desc[64+:144],geom_desc[208+:48],geom_desc[256+:16],geom_desc[272+:16],geom_desc[288+:16],geom_desc[304+:16],poly_cull,poly_busy,poly_done,poly_error,poly_count,poly_result);
+ mgk_geometry_polygon polygon(clk,reset,poly_start,input_count,poly_vertices,geom_desc[64+:144],geom_desc[208+:48],geom_desc[256+:16],geom_desc[272+:16],geom_desc[288+:16],geom_desc[304+:16],poly_cull,poly_busy,poly_done,poly_error,poly_count,poly_result);
  reg [17:0] geom_desc_ptr;
  reg [5:0] geom_desc_index;
  reg [351:0] geom_desc;
@@ -149,7 +158,9 @@ module mgk_reu #(parameter A=18)(
     10:irq_enable<=din[0];11:fill_cfg<=din;
     default:;
    endcase
-   if(geom_cfg_state==13) mem[geom_desc[24+:24]+{16'b0,gdc_index}]<=gdc_byte;
+   if(geom_cfg_state==13) mem[(scene_mode?scene_dst:geom_desc[24+:24])+{16'b0,gdc_index}]<=gdc_byte;
+   if(geom_cfg_state==14)mem[scene_dst+{16'b0,gdc_index}]<=clear_byte;
+   if(geom_cfg_state==19)mem[scene_dst]<=8'hff;
    if(geom_cfg_state==9) mem[geom_desc[24+:24]+{17'b0,poly_index}]<=poly_write_byte;
    if(geom_mem_request && geom_mem_write && !geom_mem_fault) mem[geom_mem_addr[A-1:0]]<=geom_mem_wdata;
    if((operation<2 && grant) || operation==2 ||
@@ -171,7 +182,7 @@ module mgk_reu #(parameter A=18)(
   end
  end
 always @(posedge clk) begin
- if(reset) begin geom_cfg_state<=0;geom_polygon_mode<=0;poly_cull<=0;poly_view<=0;poly_gdc<=0;gdc_index<=0;view_start<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
+ if(reset) begin geom_cfg_state<=0;scene_mode<=0;scene_left<=0;scene_src<=0;scene_dst<=0;scene_n<=0;scene_color<=0;geom_polygon_mode<=0;poly_cull<=0;poly_view<=0;poly_gdc<=0;gdc_index<=0;view_start<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
  else begin
   geom_start<=0;poly_start<=0;view_start<=0;
   if(cs && we && !busy) case(addr)
@@ -179,25 +190,35 @@ always @(posedge clk) begin
    1:if(din[7]) begin geom_done_latch<=0;geom_error_latch<=0;end
    13:geom_desc_ptr[7:0]<=din;
    14:geom_desc_ptr[15:8]<=din;
-   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_project_mode<=din[6]||din[5];geom_polygon_mode<=din[5];poly_cull<=din[4];poly_view<=din[3]||(din[5]&&din[2]);poly_gdc<=din[5]&&din[2];geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+ ((din[5]&&din[2])?25'd44:(din[6]||din[5])?25'd40:25'd32))>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end
+   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin scene_mode<=din[6]&&din[5]&&din[2];geom_project_mode<=din[6]||din[5];geom_polygon_mode<=din[5];poly_cull<=din[4];poly_view<=din[3]||(din[5]&&din[2]);poly_gdc<=din[5]&&din[2];geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+ ((din[5]&&din[2])?25'd44:(din[6]||din[5])?25'd40:25'd32))>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end
   endcase
   case(geom_cfg_state)
    1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==(poly_gdc?6'd43:geom_project_mode?6'd39:6'd31)) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end
-   2:if(geom_polygon_mode) begin
+   2:if(scene_mode)begin
+    if(geom_desc[48+:16]==0||geom_desc[48+:16]>256||scene_src_end>(25'd1<<A)||scene_dst_end>(25'd1<<A)||({1'b0,geom_desc[328+:24]}+25'd61440>25'd262144)||(({1'b0,geom_desc[0+:24]}<scene_dst_end)&&({1'b0,geom_desc[24+:24]}<scene_src_end)))begin geom_error_latch<=1;geom_cfg_state<=0;end
+    else begin scene_left<=geom_desc[48+:16];scene_src<=geom_desc[0+:24];scene_dst<=geom_desc[24+:24];gdc_index<=0;geom_cfg_state<=14;end
+   end else if(geom_polygon_mode) begin
     if(geom_desc[48+:16]<3||geom_desc[48+:16]>16||poly_src_end>(25'd1<<A)||poly_dst_end>(25'd1<<A)||(poly_gdc&&({1'b0,geom_desc[328+:24]}+25'd61440>25'd262144))) begin geom_error_latch<=1;geom_cfg_state<=0;end
     else begin poly_index<=0;poly_vertices<=0;geom_cfg_state<=5;end
    end else begin geom_start<=1;geom_cfg_state<=3;end
    3:geom_cfg_state<=4;
    4:if(!geom_bulk_busy) begin geom_done_latch<=geom_bulk_done;geom_error_latch<=geom_bulk_error;geom_cfg_state<=0;end
-   5:begin poly_vertices[poly_index*8+:8]<=mem[geom_desc[0+:24]+{17'b0,poly_index}];
-    if({9'b0,poly_index}+16'd1==geom_desc[48+:16]*16'd6) geom_cfg_state<=6;else poly_index<=poly_index+1'b1;end
+   5:begin poly_vertices[poly_index*8+:8]<=mem[(scene_mode?scene_src+24'd2:geom_desc[0+:24])+{17'b0,poly_index}];
+    if({9'b0,poly_index}+16'd1=={11'b0,input_count}*16'd6) geom_cfg_state<=6;else poly_index<=poly_index+1'b1;end
    6:begin poly_start<=1;geom_cfg_state<=7;end
    7:geom_cfg_state<=8;
    8:if(!poly_busy)begin if(poly_error||!poly_done)begin geom_error_latch<=1;geom_cfg_state<=0;end else if(poly_view)geom_cfg_state<=10;else begin poly_index<=0;geom_cfg_state<=9;end end
    10:begin view_start<=1;geom_cfg_state<=11;end
    11:geom_cfg_state<=12;
    12:if(!view_busy)begin if(view_error||!view_done)begin geom_error_latch<=1;geom_cfg_state<=0;end else begin poly_index<=0;gdc_index<=0;geom_cfg_state<=poly_gdc?13:9;end end
-   13:if(gdc_index==list_len)begin geom_done_latch<=1;geom_cfg_state<=0;end else gdc_index<=gdc_index+1'b1;
+   13:if(gdc_index==list_len)begin
+    if(scene_mode)begin scene_dst<=scene_dst+{16'b0,list_len};scene_src<=scene_src+24'd98;scene_left<=scene_left-1'b1;geom_cfg_state<=scene_left==1?19:15;end
+    else begin geom_done_latch<=1;geom_cfg_state<=0;end
+   end else gdc_index<=gdc_index+1'b1;
+   14:if(gdc_index==8)begin scene_dst<=scene_dst+24'd9;geom_cfg_state<=15;end else gdc_index<=gdc_index+1'b1;
+   15:begin if(mem[scene_src]<3||mem[scene_src]>16)begin geom_error_latch<=1;geom_cfg_state<=0;end else begin scene_n<=mem[scene_src];geom_cfg_state<=16;end end
+   16:begin scene_color<=mem[scene_src+24'd1];poly_index<=0;poly_vertices<=0;geom_cfg_state<=5;end
+   19:begin geom_done_latch<=1;geom_cfg_state<=0;end
    9:if({1'b0,poly_index}==({3'b0,final_count}*8'd6))begin geom_done_latch<=1;geom_cfg_state<=0;end else poly_index<=poly_index+1'b1;
    default:;
   endcase
