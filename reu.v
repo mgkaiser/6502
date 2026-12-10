@@ -42,7 +42,30 @@ module mgk_reu #(parameter A=18)(
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
  reg [3:0] geom_cfg_state;
- reg geom_polygon_mode,poly_start,poly_cull,poly_view,view_start;
+ reg geom_polygon_mode,poly_start,poly_cull,poly_view,view_start,poly_gdc;
+ reg [7:0] gdc_index;
+ wire split=final_count>16;
+ wire [7:0] first_len=split?8'd41:8'd9+{2'b0,final_count,1'b0};
+ wire [7:0] second_len=8'd9+(({3'b0,final_count}-8'd14)<<1);
+ wire [7:0] list_len=final_count<3?0:first_len+(split?second_len:0);
+ wire second=split&&gdc_index>=first_len;
+ wire [7:0] field=second?gdc_index-first_len:gdc_index;
+ wire [7:0] vertex_num=(field-8'd9)>>1;
+ wire [7:0] vertex_idx=second&&vertex_num!=0?vertex_num+8'd14:vertex_num;
+ reg [7:0] gdc_byte;
+ always @* begin
+ gdc_byte=0;
+ if(gdc_index==list_len)gdc_byte=8'hff;
+ else case(field)
+ 0:gdc_byte=5;
+ 1:gdc_byte=second?{3'b0,final_count}-8'd14:split?8'd16:{3'b0,final_count};
+ 5:gdc_byte=geom_desc[320+:8];
+ 6:gdc_byte=geom_desc[328+:8];
+ 7:gdc_byte=geom_desc[336+:8];
+ 8:gdc_byte=geom_desc[344+:8];
+ default:if(field>=9)gdc_byte=final_result[vertex_idx*48+(field[0]?0:16)+:8];
+ endcase
+ end
  reg [6:0] poly_index;
  reg [767:0] poly_vertices;
  wire poly_busy,poly_done,poly_error;
@@ -55,12 +78,12 @@ module mgk_reu #(parameter A=18)(
  wire [1007:0] final_result=poly_view?view_result:{192'b0,poly_result};
  mgk_viewport_clip viewport(clk,reset,view_start,poly_count,poly_result,view_busy,view_done,view_error,view_count,view_result);
  wire [24:0] poly_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd6);
- wire [24:0] poly_dst_end={1'b0,geom_desc[24+:24]}+(poly_view?25'd127:25'd103);
+ wire [24:0] poly_dst_end={1'b0,geom_desc[24+:24]}+(poly_gdc?25'd127:poly_view?25'd127:25'd103);
  wire [7:0] poly_write_byte=poly_index==0?{3'b0,final_count}:final_result[(poly_index-1)*8+:8];
  mgk_geometry_polygon polygon(clk,reset,poly_start,geom_desc[48+:5],poly_vertices,geom_desc[64+:144],geom_desc[208+:48],geom_desc[256+:16],geom_desc[272+:16],geom_desc[288+:16],geom_desc[304+:16],poly_cull,poly_busy,poly_done,poly_error,poly_count,poly_result);
  reg [17:0] geom_desc_ptr;
  reg [5:0] geom_desc_index;
- reg [319:0] geom_desc;
+ reg [351:0] geom_desc;
  reg geom_project_mode;
  reg geom_start,geom_done_latch,geom_error_latch;
  wire geom_bulk_busy,geom_bulk_done,geom_bulk_error;
@@ -126,6 +149,7 @@ module mgk_reu #(parameter A=18)(
     10:irq_enable<=din[0];11:fill_cfg<=din;
     default:;
    endcase
+   if(geom_cfg_state==13) mem[geom_desc[24+:24]+{16'b0,gdc_index}]<=gdc_byte;
    if(geom_cfg_state==9) mem[geom_desc[24+:24]+{17'b0,poly_index}]<=poly_write_byte;
    if(geom_mem_request && geom_mem_write && !geom_mem_fault) mem[geom_mem_addr[A-1:0]]<=geom_mem_wdata;
    if((operation<2 && grant) || operation==2 ||
@@ -147,7 +171,7 @@ module mgk_reu #(parameter A=18)(
   end
  end
 always @(posedge clk) begin
- if(reset) begin geom_cfg_state<=0;geom_polygon_mode<=0;poly_cull<=0;poly_view<=0;view_start<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
+ if(reset) begin geom_cfg_state<=0;geom_polygon_mode<=0;poly_cull<=0;poly_view<=0;poly_gdc<=0;gdc_index<=0;view_start<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
  else begin
   geom_start<=0;poly_start<=0;view_start<=0;
   if(cs && we && !busy) case(addr)
@@ -155,12 +179,12 @@ always @(posedge clk) begin
    1:if(din[7]) begin geom_done_latch<=0;geom_error_latch<=0;end
    13:geom_desc_ptr[7:0]<=din;
    14:geom_desc_ptr[15:8]<=din;
-   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_project_mode<=din[6]||din[5];geom_polygon_mode<=din[5];poly_cull<=din[4];poly_view<=din[3];geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+ ((din[6]||din[5])?25'd40:25'd32))>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end
+   15:begin geom_desc_ptr[17:16]<=din[1:0]; if(din[7]) begin geom_project_mode<=din[6]||din[5];geom_polygon_mode<=din[5];poly_cull<=din[4];poly_view<=din[3]||(din[5]&&din[2]);poly_gdc<=din[5]&&din[2];geom_done_latch<=0;geom_error_latch<=0;geom_desc_index<=0; if(({1'b0,din[1:0],geom_desc_ptr[15:0]}+ ((din[5]&&din[2])?25'd44:(din[6]||din[5])?25'd40:25'd32))>(25'd1<<A)) geom_error_latch<=1; else geom_cfg_state<=1; end end
   endcase
   case(geom_cfg_state)
-   1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==(geom_project_mode?6'd39:6'd31)) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end
+   1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==(poly_gdc?6'd43:geom_project_mode?6'd39:6'd31)) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end
    2:if(geom_polygon_mode) begin
-    if(geom_desc[48+:16]<3||geom_desc[48+:16]>16||poly_src_end>(25'd1<<A)||poly_dst_end>(25'd1<<A)) begin geom_error_latch<=1;geom_cfg_state<=0;end
+    if(geom_desc[48+:16]<3||geom_desc[48+:16]>16||poly_src_end>(25'd1<<A)||poly_dst_end>(25'd1<<A)||(poly_gdc&&({1'b0,geom_desc[328+:24]}+25'd61440>25'd262144))) begin geom_error_latch<=1;geom_cfg_state<=0;end
     else begin poly_index<=0;poly_vertices<=0;geom_cfg_state<=5;end
    end else begin geom_start<=1;geom_cfg_state<=3;end
    3:geom_cfg_state<=4;
@@ -172,7 +196,8 @@ always @(posedge clk) begin
    8:if(!poly_busy)begin if(poly_error||!poly_done)begin geom_error_latch<=1;geom_cfg_state<=0;end else if(poly_view)geom_cfg_state<=10;else begin poly_index<=0;geom_cfg_state<=9;end end
    10:begin view_start<=1;geom_cfg_state<=11;end
    11:geom_cfg_state<=12;
-   12:if(!view_busy)begin if(view_error||!view_done)begin geom_error_latch<=1;geom_cfg_state<=0;end else begin poly_index<=0;geom_cfg_state<=9;end end
+   12:if(!view_busy)begin if(view_error||!view_done)begin geom_error_latch<=1;geom_cfg_state<=0;end else begin poly_index<=0;gdc_index<=0;geom_cfg_state<=poly_gdc?13:9;end end
+   13:if(gdc_index==list_len)begin geom_done_latch<=1;geom_cfg_state<=0;end else gdc_index<=gdc_index+1'b1;
    9:if({1'b0,poly_index}==({3'b0,final_count}*8'd6))begin geom_done_latch<=1;geom_cfg_state<=0;end else poly_index<=poly_index+1'b1;
    default:;
   endcase

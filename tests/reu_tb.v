@@ -127,6 +127,15 @@ module reu_tb;
    if(dut.mem[18'h422+i*6]!==0||dut.mem[18'h424+i*6]!==0||dut.mem[18'h423+i*6]>239)$fatal(1,"viewport polygon bounds");
   end
   wr(0,2);status(0);
+  // Emit a directly executable GDC list with color 7, page 1.
+  dut.mem[18'h328]=7;dut.mem[18'h329]=0;dut.mem[18'h32a]=0;dut.mem[18'h32b]=1;
+  wr(15,8'hac);wait(!busy);status(2);
+  if(dut.mem[18'h420]!==5||dut.mem[18'h421]!==4||dut.mem[18'h425]!==7||dut.mem[18'h428]!==1||dut.mem[18'h431]!==8'hff)$fatal(1,"GDC list header");
+  for(i=0;i<4;i=i+1)if(dut.mem[18'h42a+i*2]>239)$fatal(1,"GDC list Y");
+  wr(0,2);status(0);
+  wr(15,8'hbc);wait(!busy);status(2);
+  if(dut.mem[18'h420]!==8'hff)$fatal(1,"culled GDC list");
+  wr(0,2);status(0);
   dut.mem[18'h306]=2;wr(15,8'ha0);wait(!busy);status(4);wr(0,4);status(0);
   $display("REU POLYGON PASS");
   $display("REU PROJECTED DMA PASS");

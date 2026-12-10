@@ -49,3 +49,6 @@ Polygon command $B0 enables culling (bit4); $A0 remains double-sided. After proj
 mgk_viewport_clip accepts up to 17 projected vertices and clips convex polygons against four inclusive screen boundaries (X 0..255, Y 0..239). Up to 21 output vertices; fewer than three discarded. Integer screen XY and linearly interpolated Q8.8 depth (not perspective-correct depth). Iterative edge division; atomic output. Not yet integrated with REU. GDC polygons are limited to 16 vertices, so larger results require splitting. CI pending.
 
 REU polygon bit3 enables viewport clipping ($A8/$B8). Destination reserve 127 bytes, count followed by up to 21 six-byte records. Existing commands unchanged. CI pending.
+
+## GDC list output
+$AC (double-sided) or $BC (culled) extends descriptor to 44 bytes: byte 40 color, bytes 41–43 little-endian VRAM surface base. Bit2 forces viewport clipping. Reserve 127 destination bytes. Output is opcode 5 polygon record(s) and FF terminator; zero vertices produces FF only. For 17–21 vertices, first record contains vertices 0–15, second contains 0,15..N-1. No clear command or automatic GDC start. CI pending; split and rasterizer integration not yet verified.
