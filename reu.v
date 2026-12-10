@@ -60,7 +60,14 @@ module mgk_reu #(parameter A=18)(
  reg [4:0] scene_n;
  reg [7:0] scene_color;
  wire scene_light=scene_mode&&geom_desc[351];
- wire [23:0] surface_base={1'b0,geom_desc[350:344],geom_desc[343:328]};
+ wire scene_objects=scene_mode&&geom_desc[350];
+ wire [23:0] surface_base={2'b0,geom_desc[349:344],geom_desc[343:328]};
+ wire [23:0] face_stride=scene_objects?24'd122:24'd98;
+ reg [191:0] object_transform;
+ reg [4:0] object_byte,object_vertex;
+ wire object_busy,object_done,object_error;
+ wire [47:0] object_result;
+ mgk_geometry_accel object_mac(clk,reset,geom_cfg_state==25,object_transform[143:0],poly_vertices[object_vertex*48+:48],object_transform[191:144],object_busy,object_done,object_error,object_result);
  wire signed [16:0] ux=$signed(poly_vertices[48+:16])-$signed(poly_vertices[0+:16]);
  wire signed [16:0] uy=$signed(poly_vertices[64+:16])-$signed(poly_vertices[16+:16]);
  wire signed [16:0] uz=$signed(poly_vertices[80+:16])-$signed(poly_vertices[32+:16]);
@@ -74,7 +81,7 @@ module mgk_reu #(parameter A=18)(
  wire [38:0] norm3={2'b0,norm}+({2'b0,norm}<<1);
  wire [1:0] shade=(!nz[34]||norm==0)?2'd0:light4>=norm3?2'd3:light4>=({2'b0,norm}<<1)?2'd2:light4>={2'b0,norm}?2'd1:2'd0;
  wire [4:0] input_count=scene_mode?scene_n:geom_desc[48+:5];
- wire [24:0] scene_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd98);
+ wire [24:0] scene_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*{1'b0,face_stride});
  wire [24:0] scene_dst_end={1'b0,geom_desc[24+:24]}+({9'b0,geom_desc[48+:16]}*25'd64)+25'd10;
  wire [7:0] clear_byte=gdc_index==0?8'd2:gdc_index==3?8'd255:gdc_index==4?8'd239:gdc_index==5?geom_desc[320+:8]:gdc_index==6?geom_desc[328+:8]:gdc_index==7?geom_desc[336+:8]:gdc_index==8?surface_base[23:16]:8'd0;
  reg geom_polygon_mode,poly_start,poly_cull,poly_view,view_start,poly_gdc;
@@ -208,7 +215,7 @@ module mgk_reu #(parameter A=18)(
   end
  end
 always @(posedge clk) begin
- if(reset) begin geom_cfg_state<=0;scene_mode<=0;scene_sort<=0;sort_pass<=0;sort_face<=0;sort_scan<=0;sort_best<=0;sort_found<=0;sort_best_depth<=0;sort_max<=0;sort_used<=0;sort_vertex<=0;scene_left<=0;scene_src<=0;scene_dst<=0;scene_n<=0;scene_color<=0;geom_polygon_mode<=0;poly_cull<=0;poly_view<=0;poly_gdc<=0;gdc_index<=0;view_start<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
+ if(reset) begin geom_cfg_state<=0;scene_mode<=0;object_transform<=0;object_byte<=0;object_vertex<=0;scene_sort<=0;sort_pass<=0;sort_face<=0;sort_scan<=0;sort_best<=0;sort_found<=0;sort_best_depth<=0;sort_max<=0;sort_used<=0;sort_vertex<=0;scene_left<=0;scene_src<=0;scene_dst<=0;scene_n<=0;scene_color<=0;geom_polygon_mode<=0;poly_cull<=0;poly_view<=0;poly_gdc<=0;gdc_index<=0;view_start<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
  else begin
   geom_start<=0;poly_start<=0;view_start<=0;
   if(cs && we && !busy) case(addr)
@@ -230,7 +237,7 @@ always @(posedge clk) begin
    3:geom_cfg_state<=4;
    4:if(!geom_bulk_busy) begin geom_done_latch<=geom_bulk_done;geom_error_latch<=geom_bulk_error;geom_cfg_state<=0;end
    5:begin poly_vertices[poly_index*8+:8]<=mem[(scene_mode?scene_src+24'd2:geom_desc[0+:24])+{17'b0,poly_index}];
-    if({9'b0,poly_index}+16'd1=={11'b0,input_count}*16'd6) geom_cfg_state<=sort_pass&&scene_mode?20:6;else poly_index<=poly_index+1'b1;end
+    if({9'b0,poly_index}+16'd1=={11'b0,input_count}*16'd6) begin object_byte<=0;object_vertex<=0;geom_cfg_state<=scene_objects?24:sort_pass&&scene_mode?20:6;end else poly_index<=poly_index+1'b1;end
    6:begin poly_start<=1;geom_cfg_state<=7;end
    7:geom_cfg_state<=8;
    8:if(!poly_busy)begin if(poly_error||!poly_done)begin geom_error_latch<=1;geom_cfg_state<=0;end else if(poly_view)geom_cfg_state<=10;else begin poly_index<=0;geom_cfg_state<=9;end end
@@ -238,19 +245,25 @@ always @(posedge clk) begin
    11:geom_cfg_state<=12;
    12:if(!view_busy)begin if(view_error||!view_done)begin geom_error_latch<=1;geom_cfg_state<=0;end else begin poly_index<=0;gdc_index<=0;geom_cfg_state<=poly_gdc?13:9;end end
    13:if(gdc_index==list_len)begin
-    if(scene_mode)begin scene_dst<=scene_dst+{16'b0,list_len};scene_src<=scene_src+24'd98;scene_left<=scene_left-1'b1;sort_scan<=0;sort_found<=0;geom_cfg_state<=scene_left==1?19:scene_sort?22:15;end
+    if(scene_mode)begin scene_dst<=scene_dst+{16'b0,list_len};scene_src<=scene_src+face_stride;scene_left<=scene_left-1'b1;sort_scan<=0;sort_found<=0;geom_cfg_state<=scene_left==1?19:scene_sort?22:15;end
     else begin geom_done_latch<=1;geom_cfg_state<=0;end
    end else gdc_index<=gdc_index+1'b1;
    14:if(gdc_index==8)begin scene_dst<=scene_dst+24'd9;sort_scan<=0;sort_found<=0;geom_cfg_state<=scene_sort?22:15;end else gdc_index<=gdc_index+1'b1;
    15:begin if(mem[scene_src]<3||mem[scene_src]>16)begin geom_error_latch<=1;geom_cfg_state<=0;end else begin scene_n<=mem[scene_src];geom_cfg_state<=16;end end
    16:begin scene_color<=mem[scene_src+24'd1];poly_index<=0;poly_vertices<=0;sort_vertex<=0;geom_cfg_state<=5;end
+   24:begin object_transform[object_byte*8+:8]<=mem[scene_src+24'd98+{19'b0,object_byte}];if(object_byte==23)geom_cfg_state<=25;else object_byte<=object_byte+1'b1;end
+   25:geom_cfg_state<=26;
+   26:if(!object_busy)begin
+    if(object_error||!object_done)begin geom_error_latch<=1;geom_cfg_state<=0;end
+    else begin poly_vertices[object_vertex*48+:48]<=object_result;if(object_vertex==scene_n-1)geom_cfg_state<=sort_pass?20:6;else begin object_vertex<=object_vertex+1'b1;geom_cfg_state<=25;end end
+   end
    20:begin sort_max<=sort_next;if(sort_vertex==scene_n-1)begin sort_depth[sort_face[7:0]]<=sort_next;geom_cfg_state<=21;end else sort_vertex<=sort_vertex+1'b1;end
    21:if(sort_face+9'd1==geom_desc[48+:16])begin sort_pass<=0;gdc_index<=0;geom_cfg_state<=14;end else begin sort_face<=sort_face+1'b1;scene_src<=scene_src+24'd98;geom_cfg_state<=15;end
    22:begin
     if(!sort_used[sort_scan[7:0]]&&(!sort_found||sort_depth[sort_scan[7:0]]>sort_best_depth))begin sort_found<=1;sort_best<=sort_scan[7:0];sort_best_depth<=sort_depth[sort_scan[7:0]];end
     if(sort_scan+9'd1==geom_desc[48+:16])geom_cfg_state<=23;else sort_scan<=sort_scan+1'b1;
    end
-   23:begin sort_used[sort_best]<=1;scene_src<=geom_desc[0+:24]+({16'b0,sort_best}*24'd98);geom_cfg_state<=15;end
+   23:begin sort_used[sort_best]<=1;scene_src<=geom_desc[0+:24]+({16'b0,sort_best}*face_stride);geom_cfg_state<=15;end
    19:begin geom_done_latch<=1;geom_cfg_state<=0;end
    9:if({1'b0,poly_index}==({3'b0,final_count}*8'd6))begin geom_done_latch<=1;geom_cfg_state<=0;end else poly_index<=poly_index+1'b1;
    default:;
