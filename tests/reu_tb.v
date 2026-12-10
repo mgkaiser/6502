@@ -143,6 +143,14 @@ module reu_tb;
   wr(15,8'hec);wait(!busy);status(2);
   if(dut.mem[18'h600]!==2||dut.mem[18'h609]!==5||dut.mem[18'h60e]!==9||dut.mem[18'h61a]!==5||dut.mem[18'h61f]!==10||dut.mem[18'h62b]!==8'hff)$fatal(1,"scene list");
   wr(0,2);status(0);
+  // Move second face farther away; sorted list must emit its color first.
+  dut.mem[18'h569]=3;dut.mem[18'h56f]=3;dut.mem[18'h575]=3;
+  wr(15,8'hec);wait(!busy);status(2);
+  if(dut.mem[18'h60e]!==10)$fatal(1,"depth order");
+  wr(0,2);status(0);
+  wr(15,8'he4);wait(!busy);status(2);
+  if(dut.mem[18'h60e]!==9)$fatal(1,"submission order");
+  wr(0,2);status(0);
   dut.mem[18'h306]=2;wr(15,8'ha0);wait(!busy);status(4);wr(0,4);status(0);
   $display("REU POLYGON PASS");
   $display("REU PROJECTED DMA PASS");
