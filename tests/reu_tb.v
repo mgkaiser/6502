@@ -115,6 +115,10 @@ module reu_tb;
   status(2);
   if(dut.mem[18'h420]!==8'd4||{dut.mem[18'h426],dut.mem[18'h425],dut.mem[18'h424],dut.mem[18'h423],dut.mem[18'h422],dut.mem[18'h421]}!==48'h0100_00dc_0080)$fatal(1,"REU polygon output");
   wr(0,2);status(0);
+  // Same positive-winding polygon is discarded when culling is enabled.
+  wr(15,8'hb0);wait(!busy);status(2);
+  if(dut.mem[18'h420]!==0)$fatal(1,"REU backface culling");
+  wr(0,2);status(0);
   dut.mem[18'h306]=2;wr(15,8'ha0);wait(!busy);status(4);wr(0,4);status(0);
   $display("REU POLYGON PASS");
   $display("REU PROJECTED DMA PASS");

@@ -41,3 +41,6 @@ mgk_geometry_polygon accepts 3–16 packed object-space Q8.8 XYZ vertices, colum
 
 ## REU polygon command
 Write $A0 plus descriptor high bits to BFCF (bit5 selects polygon mode, takes precedence over bit6). Same 40-byte descriptor as projection; count is 3–16 convex polygon vertices. Source is buffered before processing. Destination must have 103 bytes available, containing one count byte followed by count six-byte projected XYZ records; unused tail unchanged. Zero count means fully clipped. Source/destination may overlap because input and descriptor are captured before writing. Poll BFC0 busy/done/error as before. No CPU RAM bus request during processing. CI pending.
+
+## Optional backface culling
+Polygon command $B0 enables culling (bit4); $A0 remains double-sided. After projection, a signed 40-bit shoelace sum is accumulated over all edges, including closing edge. Negative signed screen-space winding is visible (matches CUBEMAT); positive and zero area return count zero successfully. Uses quantized integer screen coordinates, so subpixel polygons may be discarded. No change to descriptor layout. CI pending.
