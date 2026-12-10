@@ -7,7 +7,7 @@ wire [7:0] q,data;wire req,irq,lr;
 wire [17:0] addr;wire [23:0] la;
 reg [7:0] mem[0:63];reg [7:0] pixels[0:65535];
 always #5 clk=~clk;
-mgk_gdc dut(clk,reset,cs,we,r,d,q,req,1'b1,addr,data,irq,lr,la,mem[la[5:0]],lr,1'b0);
+mgk_gdc dut(clk,reset,cs,we,r,d,q,req,1'b1,addr,data,irq,lr,la,mem[la[5:0]],lr,1'b0,1'b0,24'b0,16'b0,,,);
 always @(posedge clk) if(req) pixels[addr[15:0]]<=data;
 task wr(input [3:0] a,input [7:0] b);
 begin @(negedge clk);cs=1;we=1;r=a;d=b;@(negedge clk);cs=0;we=0;end

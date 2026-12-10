@@ -7,7 +7,7 @@ wire [7:0] q;
 wire h,v,nmi,irq;
 wire [31:0] rgb;
 always #5 clk=~clk;
-video_chip #(.PIXEL_DIV(4)) dut(.clk(clk),.reset(reset),.cs(cs),.reg_addr(a),.we(we),.din(d),.dout(q),.hsync(h),.vsync(v),.rgb(rgb),.nmi(nmi),.irq(irq),.irq_ack(1'b0),.dma_request(1'b0),.dma_we(1'b0),.dma_addr(18'b0),.dma_din(8'b0),.list_data(8'b0),.list_valid(1'b0),.list_error(1'b0));
+video_chip #(.PIXEL_DIV(4)) dut(.clk(clk),.reset(reset),.cs(cs),.reg_addr(a),.we(we),.din(d),.dout(q),.hsync(h),.vsync(v),.rgb(rgb),.nmi(nmi),.irq(irq),.irq_ack(1'b0),.dma_request(1'b0),.dma_we(1'b0),.dma_addr(18'b0),.dma_din(8'b0),.list_data(8'b0),.list_valid(1'b0),.list_error(1'b0),.auto_start(1'b0),.auto_addr(24'b0),.auto_length(16'b0),.auto_present(1'b0),.auto_page(2'b0));
 task wr(input [7:0] r,input [7:0] b);
 begin @(negedge clk);cs=1;we=1;a=r;d=b;@(posedge clk);#1;cs=0;we=0;end
 endtask

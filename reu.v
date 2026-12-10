@@ -11,7 +11,7 @@ module mgk_reu #(parameter A=18)(
  input grant,output [15:0] ram_addr,output [7:0] ram_din,
  input [7:0] ram_dout,output ram_we,output ram_request,
  output vram_request, vram_we, output [17:0] vram_addr,
- output [7:0] vram_din,input [7:0] vram_dout,input vram_grant,input list_request,input [23:0] list_addr,output [7:0] list_data,output list_valid,list_error,output auto_start,output [23:0] auto_addr,output [15:0] auto_length,input auto_ready,input auto_done,input auto_error);
+ output [7:0] vram_din,input [7:0] vram_dout,input vram_grant,input list_request,input [23:0] list_addr,output [7:0] list_data,output list_valid,list_error,output auto_start,output [23:0] auto_addr,output [15:0] auto_length,input auto_ready,input auto_done,input auto_error,output auto_present,output [1:0] auto_page);
  reg [7:0] mem [0:(1<<A)-1];
  assign list_error=list_request && ({1'b0,list_addr}>=(25'd1<<A));
  reg list_ready;
@@ -63,9 +63,11 @@ module mgk_reu #(parameter A=18)(
  assign auto_start=geom_cfg_state==28;
  assign auto_addr=geom_desc[24+:24];
  assign auto_length=scene_dst-geom_desc[24+:24]+24'd1;
+ assign auto_present=scene_mode&&geom_desc[348];
+ assign auto_page=surface_base[17:16];
  wire scene_auto=scene_mode&&geom_desc[349];
  wire scene_objects=scene_mode&&geom_desc[350];
- wire [23:0] surface_base={3'b0,geom_desc[348:344],geom_desc[343:328]};
+ wire [23:0] surface_base={4'b0,geom_desc[347:344],geom_desc[343:328]};
  wire [23:0] face_stride=scene_objects?24'd122:24'd98;
  reg [191:0] object_transform;
  reg [4:0] object_byte,object_vertex;
@@ -232,7 +234,7 @@ always @(posedge clk) begin
   case(geom_cfg_state)
    1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==(poly_gdc?6'd43:geom_project_mode?6'd39:6'd31)) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end
    2:if(scene_mode)begin
-    if(geom_desc[48+:16]==0||geom_desc[48+:16]>256||scene_src_end>(25'd1<<A)||scene_dst_end>(25'd1<<A)||({1'b0,surface_base}+25'd61440>25'd262144)||(({1'b0,geom_desc[0+:24]}<scene_dst_end)&&({1'b0,geom_desc[24+:24]}<scene_src_end)))begin geom_error_latch<=1;geom_cfg_state<=0;end
+    if((auto_present&&(!scene_auto||surface_base[15:0]!=0||surface_base[23:16]>2))||geom_desc[48+:16]==0||geom_desc[48+:16]>256||scene_src_end>(25'd1<<A)||scene_dst_end>(25'd1<<A)||({1'b0,surface_base}+25'd61440>25'd262144)||(({1'b0,geom_desc[0+:24]}<scene_dst_end)&&({1'b0,geom_desc[24+:24]}<scene_src_end)))begin geom_error_latch<=1;geom_cfg_state<=0;end
     else begin scene_left<=geom_desc[48+:16];scene_src<=geom_desc[0+:24];scene_dst<=geom_desc[24+:24];gdc_index<=0;sort_pass<=scene_sort;sort_face<=0;sort_used<=0;geom_cfg_state<=scene_sort?15:14;end
    end else if(geom_polygon_mode) begin
     if(geom_desc[48+:16]<3||geom_desc[48+:16]>16||poly_src_end>(25'd1<<A)||poly_dst_end>(25'd1<<A)||(poly_gdc&&({1'b0,geom_desc[328+:24]}+25'd61440>25'd262144))) begin geom_error_latch<=1;geom_cfg_state<=0;end

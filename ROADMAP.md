@@ -515,3 +515,5 @@ Object-local transform initial slice: scene descriptor byte43 bit6 selects 122-b
 Object-local regression correction: reset projection center X to 128 before testing +1 world X translation; previous viewport test left center at 220, placing the entire translated triangle outside the viewport. RTL CI failed object list assertion; firmware passed. Revalidation pending before autonomous GDC integration.
 
 Autonomous rasterization initial integration: scene descriptor byte43 bit5 requests automatic GDC execution. REU holds busy through GDC completion, supplies exact list length and allows GDC fetch during owned rasterization. Both tops wired. Prior object regression CI passed d58694d. New integration CI pending; dedicated end-to-end handshake regression and presentation still outstanding.
+
+Automatic scheduled presentation: descriptor byte43 bit4 requests page flip after automatic GDC success (bit5 required). Aligned pages 0..2 only; active page rejected. REU busy extends through scheduled flip. Updated positional testbench ports after prior RTL elaboration failure; firmware passed. New CI and dedicated handshake/presentation tests pending.

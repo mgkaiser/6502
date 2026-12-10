@@ -8,7 +8,7 @@ wire [7:0] q,data;
 wire req,irq;
 wire [17:0] addr;
 always #5 clk=~clk;
-mgk_gdc dut(clk,reset,cs,we,r,d,q,req,grant,addr,data,irq,,,8'b0,1'b0,1'b0);
+mgk_gdc dut(clk,reset,cs,we,r,d,q,req,grant,addr,data,irq,,,8'b0,1'b0,1'b0,1'b0,24'b0,16'b0,,,);
 task wr(input [3:0] a,input [7:0] b);
 begin @(negedge clk);cs=1;we=1;r=a;d=b;@(negedge clk);cs=0;we=0;end
 endtask

@@ -38,7 +38,8 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire ram_select = addr_bus < 16'hBF00;
   wire rom_select = addr_bus >= 16'hC000;
   wire list_request,list_valid,list_error;
-  wire auto_start,auto_ready,auto_done,auto_error;
+  wire auto_start,auto_ready,auto_done,auto_error,auto_present;
+  wire [1:0] auto_page;
   wire [23:0] auto_addr;
   wire [15:0] auto_length;
   wire [23:0] list_addr;
@@ -63,7 +64,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .event_irq(dma_event),.grant(dma_grant),.ram_addr(dma_addr),.ram_din(dma_data),
     .ram_dout(ram_data),.ram_we(dma_we),.ram_request(dma_request),
     .vram_request(video_dma_request),.vram_we(video_dma_we),.vram_addr(video_dma_addr),
-    .vram_din(video_dma_din),.vram_dout(video_dma_dout),.vram_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error));
+    .vram_din(video_dma_din),.vram_dout(video_dma_dout),.vram_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error),.auto_present(auto_present),.auto_page(auto_page));
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
@@ -181,7 +182,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .irq_ack(irq_ack),
     .vblank_event(vblank_event),.raster_event(raster_event),.collision_event(collision_event),.gdc_event(gdc_event),
     .dma_request(video_dma_request),.dma_we(video_dma_we),.dma_addr(video_dma_addr),
-    .dma_din(video_dma_din),.dma_dout(video_dma_dout),.dma_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error)
+    .dma_din(video_dma_din),.dma_dout(video_dma_dout),.dma_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error),.auto_present(auto_present),.auto_page(auto_page)
   );
 
 endmodule

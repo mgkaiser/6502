@@ -5,7 +5,7 @@
 `include "gdc.v"
 
 // CPU-facing video peripheral; register addresses are local offsets.
-module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant,gdc_event,list_request,list_addr,list_data,list_valid,list_error,auto_start,auto_addr,auto_length,auto_ready,auto_done,auto_error);
+module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant,gdc_event,list_request,list_addr,list_data,list_valid,list_error,auto_start,auto_addr,auto_length,auto_ready,auto_done,auto_error,auto_present,auto_page);
   output gdc_event,list_request;
   output [23:0] list_addr;
   input [7:0] list_data;
@@ -14,6 +14,21 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   input [23:0] auto_addr;
   input [15:0] auto_length;
   output auto_ready,auto_done,auto_error;
+  input auto_present;
+  input [1:0] auto_page;
+  wire raster_ready,raster_done,raster_error;
+  reg auto_active,auto_wait_flip,auto_bad;
+  reg [1:0] auto_target;
+  wire auto_reject=auto_present&&(auto_page==active_page||auto_page==3);
+  assign auto_ready=raster_ready&&!flip_pending&&!auto_active;
+  assign auto_done=auto_active&&(auto_wait_flip?(!flip_pending&&flip_done):(!auto_present&&raster_done));
+  assign auto_error=auto_active&&(raster_error||auto_bad);
+  always @(posedge clk)begin
+    if(reset)begin auto_active<=0;auto_wait_flip<=0;auto_target<=0;auto_bad<=0;end
+    else if(auto_start&&auto_ready)begin auto_active<=1;auto_wait_flip<=0;auto_target<=auto_page;auto_bad<=auto_reject;end
+    else if(auto_done||auto_error)begin auto_active<=0;auto_wait_flip<=0;end
+    else if(auto_active&&auto_present&&raster_done)auto_wait_flip<=1;
+  end
   input dma_request,dma_we;
   input [17:0] dma_addr;
   input [7:0] dma_din;
@@ -65,7 +80,8 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
       end
       if(cs && we && reg_addr==8'h41) begin frame_snapshot<=frame_count;missed_snapshot<=missed_count;end
       if(vblank_event && present_boundary && flip_pending) begin active_page<=flip_page;flip_pending<=0;flip_done<=1;flip_override<=1;end
-      if(cs && we && reg_addr==8'hFF && !flip_pending) begin
+      if(auto_active&&auto_present&&raster_done&&!auto_wait_flip&&!auto_bad)begin flip_page<=auto_target;flip_pending<=1;flip_done<=0;end
+      else if(cs && we && reg_addr==8'hFF && !flip_pending && !auto_active) begin
         if(din[7] && din[1:0]!=3) begin flip_page<=din[1:0];flip_pending<=1;flip_done<=0;end
         else if(din[6]) begin flip_override<=0;flip_done<=0;end
       end
@@ -162,7 +178,7 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   wire [17:0] gdc_addr;
   wire [7:0] gdc_data,gdc_dout;
   assign gdc_grant = !reset && gdc_request && !dma_grant && !vram_cpu_write && !vram_cpu_read;
-  mgk_gdc gdc(.clk(clk),.reset(reset),.cs(cs && reg_addr>=8'h36 && reg_addr<=8'h3f),.we(we),.reg_addr(reg_addr[3:0]),.din(din),.dout(gdc_dout),.request(gdc_request),.grant(gdc_grant),.addr(gdc_addr),.data(gdc_data),.event_irq(gdc_event),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error));
+  mgk_gdc gdc(.clk(clk),.reset(reset),.cs(cs && reg_addr>=8'h36 && reg_addr<=8'h3f),.we(we),.reg_addr(reg_addr[3:0]),.din(din),.dout(gdc_dout),.request(gdc_request),.grant(gdc_grant),.addr(gdc_addr),.data(gdc_data),.event_irq(gdc_event),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start&&auto_ready&&!auto_reject),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(raster_ready),.auto_done(raster_done),.auto_error(raster_error));
   hvsync_generator #(.PIXEL_DIV(PIXEL_DIV)) hvsync_gen (
     .clk(clk),
     .reset(reset),

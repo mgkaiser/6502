@@ -63,3 +63,5 @@ Scene lighting: set descriptor byte43 bit7 (scene commands only); remaining seve
 Object-local scene mode: byte43 bit6 enables 122-byte records, bytes98..115 column-major Q8.8 matrix, bytes116..121 XYZ Q8.8 translation. Object MAC transforms to world coordinates before sorting, lighting and camera pipeline. Bit7 lighting remains independent. Transform overflow fails scene. This is per-face placement, not indexed reusable mesh instances. CI pending.
 
 Automatic rasterization: scene descriptor byte43 bit5 requests GDC start after successful list generation. REU busy remains asserted until rasterizer completes; status done/error reflects rasterizer outcome. CPU must not submit competing GDC jobs or DMA while scene runs. Automatic page flip not yet implemented. CI pending.
+
+Automatic presentation: scene byte43 bit4 with bit5 enables scheduled flip to aligned surface page 0..2. Active page rejected; REU completion waits for actual VBlank flip. CPU must alternate back pages and avoid competing video jobs. CI pending.
