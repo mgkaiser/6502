@@ -161,7 +161,7 @@ module reu_tb;
   if(dut.mem[18'h60e]!==9)$fatal(1,"angled shade");
   wr(0,2);status(0);dut.mem[18'h32b]=1;
   // One object-local face, identity matrix and +1 X translation.
-  dut.mem[18'h306]=1;dut.mem[18'h32b]=8'h41;
+  dut.mem[18'h306]=1;dut.mem[18'h32b]=8'h41;dut.mem[18'h324]=128;
   for(i=0;i<24;i=i+1)dut.mem[18'h562+i]=0;
   dut.mem[18'h563]=1;dut.mem[18'h56b]=1;dut.mem[18'h573]=1;
   dut.mem[18'h575]=1;
