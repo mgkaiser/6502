@@ -44,3 +44,6 @@ Write $A0 plus descriptor high bits to BFCF (bit5 selects polygon mode, takes pr
 
 ## Optional backface culling
 Polygon command $B0 enables culling (bit4); $A0 remains double-sided. After projection, a signed 40-bit shoelace sum is accumulated over all edges, including closing edge. Negative signed screen-space winding is visible (matches CUBEMAT); positive and zero area return count zero successfully. Uses quantized integer screen coordinates, so subpixel polygons may be discarded. No change to descriptor layout. CI pending.
+
+## Viewport clipping (standalone)
+mgk_viewport_clip accepts up to 17 projected vertices and clips convex polygons against four inclusive screen boundaries (X 0..255, Y 0..239). Up to 21 output vertices; fewer than three discarded. Integer screen XY and linearly interpolated Q8.8 depth (not perspective-correct depth). Iterative edge division; atomic output. Not yet integrated with REU. GDC polygons are limited to 16 vertices, so larger results require splitting. CI pending.
