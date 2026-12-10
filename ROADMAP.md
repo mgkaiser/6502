@@ -527,3 +527,5 @@ Browser compiler compatibility: viewport_clip wide buffer zero assignments expli
 8-bit Workshop still reported viewport_clip line30 extends width 1024 !=32 after wide slice fix. Replace all procedural wide buffer assignments in viewport_clip with individual 48-bit vertex assignments, preserving packed interface. Browser validation pending.
 
 Viewport browser compatibility: replace wide procedural storage in viewport_clip with generated independent 16-bit XYZ and result registers. Packed ports remain for ABI compatibility; viewport_edge and upstream packed storage may still require conversion if browser rejects them. CI and browser validation pending.
+
+Browser viewport_edge line34 width64!=32: interpolation final addition reduced to 16-bit modular arithmetic in viewport_edge and geometry_clip. Only low16 bits were consumed; valid intersection lies between signed16 endpoints, so this is equivalent. CI/browser validation pending.

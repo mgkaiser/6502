@@ -28,11 +28,11 @@ module mgk_viewport_edge(
  wire [16:0] trial={rem[15:0],dividend[31]};
  wire take=trial>={1'b0,den};
  wire [31:0] nq={q[30:0],take};
- wire signed [32:0] delta=neg?-$signed({1'b0,nq}):$signed({1'b0,nq});
+ wire [15:0] delta=neg?(16'b0-nq[15:0]):nq[15:0];
  wire [47:0] low_hold=($signed(a[47:32])<$signed(b[47:32]))?a:b;
  wire [47:0] high_hold=($signed(a[47:32])<$signed(b[47:32]))?b:a;
- wire signed [32:0] sx=$signed(low_hold[15:0])+delta;
- wire signed [32:0] sy=$signed(low_hold[31:16])+delta;
+ wire [15:0] sx=low_hold[15:0]+delta;
+ wire [15:0] sy=low_hold[31:16]+delta;
  task divide_axis;
  input [15:0] low_coord,high_coord,num,divisor;
  reg signed [16:0] diff;
