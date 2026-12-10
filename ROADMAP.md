@@ -521,3 +521,5 @@ Automatic scheduled presentation: descriptor byte43 bit4 requests page flip afte
 CAMERA.PRG initial demo: six stationary cube faces uploaded once, camera yaw/elevation matrix updated per frame, distance adjustable, autonomous sorted/cull rasterization and scheduled flip on pages 1/2 at interval2. Keys +/- speed, 0 pause, W/S elevation, Z/X distance, R reset, Q/Esc exit. Fixed colors for visibility. Corrected prior REU positional testbench port count. Build and visual/runtime validation pending; 30 FPS target not measured.
 
 CAMERA.PRG CI 269/334 failed ca65 relative branch range checks; converted named conditional branches to longbranch macros. Rebuild pending.
+
+Browser compiler compatibility: viewport_clip wide buffer zero assignments explicitly sized and initial vertex copy split into slices after 8-bit Workshop reported extends width 1024 != 32. Browser verification pending.

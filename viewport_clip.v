@@ -22,16 +22,16 @@ module mgk_viewport_clip(
  end endgenerate
  mgk_viewport_edge edge_clip(clk,reset,busy&&state==1,n,permuted,plane,side[0],,ed,ee,cn,clipped);
  always @(posedge clk)begin
- if(reset)begin busy<=0;done<=0;error<=0;out_count<=0;result<=0;side<=0;state<=0;n<=0;work<=0;end
+ if(reset)begin busy<=0;done<=0;error<=0;out_count<=0;result<=1008'b0;side<=0;state<=0;n<=0;work<=1008'b0;end
  else if(!busy&&start)begin
  done<=0;error<=0;
  if(count>17)error<=1;
- else if(count<3)begin done<=1;out_count<=0;result<=0;end
- else begin busy<=1;side<=0;state<=1;n<=count;work<={192'b0,vertices};end
+ else if(count<3)begin done<=1;out_count<=0;result<=1008'b0;end
+ else begin busy<=1;side<=0;state<=1;n<=count;work[815:0]<=vertices;work[1007:816]<=192'b0;end
  end else if(busy)case(state)
  1:state<=2;
  2:if(ee)begin busy<=0;error<=1;end else if(ed)begin
- if(cn<3)begin busy<=0;done<=1;out_count<=0;result<=0;end
+ if(cn<3)begin busy<=0;done<=1;out_count<=0;result<=1008'b0;end
  else if(side==3)begin busy<=0;done<=1;out_count<=cn;result<=restored;end
  else begin side<=side+1'b1;n<=cn;work<=restored;state<=1;end
  end
