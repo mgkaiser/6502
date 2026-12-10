@@ -499,3 +499,5 @@ Phase 5.3 REU polygon integration: BFCF bit5 selects single convex polygon using
 Phase 5.4: optional hardware backface culling integrated into polygon pipeline and REU command (BFCF bit4 with polygon bit5). Signed 40-bit shoelace accumulation, one edge per clock, negative screen winding visible, zero/positive discarded. Default A0 remains double-sided; B0 enables culling. Standalone and REU tests added. Prior REU polygon CI passed e67a194; new CI pending. Viewport clipping next.
 
 Phase 5.5 initial slice: standalone four-plane viewport clipper, reuses iterative edge interpolation with signed screen XY and Q8.8 depth. Supports up to 17 input and 21 output vertices, clips to inclusive 0..255 and 0..239. Prior culling CI passed 33ef8ae. New regression pending; integration and GDC 16-vertex limit handling remain open.
+
+Phase 5.5 REU viewport integration: BFCF bit3 enables four-plane clipping after polygon processing; A8 double-sided, B8 culled. Destination reserve 127 bytes for up to 21 vertices. Existing A0/B0 retain 103-byte capacity. Standalone viewport CI passed b8bf9e9; new integration regression pending.

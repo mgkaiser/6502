@@ -119,6 +119,14 @@ module reu_tb;
   wr(15,8'hb0);wait(!busy);status(2);
   if(dut.mem[18'h420]!==0)$fatal(1,"REU backface culling");
   wr(0,2);status(0);
+  // Viewport command: shift center X so the triangle crosses the right edge.
+  dut.mem[18'h324]=220;
+  wr(15,8'ha8);wait(!busy);status(2);
+  if(dut.mem[18'h420]!==4)$fatal(1,"viewport polygon count");
+  for(i=0;i<4;i=i+1)begin
+   if(dut.mem[18'h422+i*6]!==0||dut.mem[18'h424+i*6]!==0||dut.mem[18'h423+i*6]>239)$fatal(1,"viewport polygon bounds");
+  end
+  wr(0,2);status(0);
   dut.mem[18'h306]=2;wr(15,8'ha0);wait(!busy);status(4);wr(0,4);status(0);
   $display("REU POLYGON PASS");
   $display("REU PROJECTED DMA PASS");
