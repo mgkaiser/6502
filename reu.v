@@ -59,10 +59,24 @@ module mgk_reu #(parameter A=18)(
  reg [23:0] scene_src,scene_dst;
  reg [4:0] scene_n;
  reg [7:0] scene_color;
+ wire scene_light=scene_mode&&geom_desc[351];
+ wire [23:0] surface_base={1'b0,geom_desc[350:344],geom_desc[343:328]};
+ wire signed [16:0] ux=$signed(poly_vertices[48+:16])-$signed(poly_vertices[0+:16]);
+ wire signed [16:0] uy=$signed(poly_vertices[64+:16])-$signed(poly_vertices[16+:16]);
+ wire signed [16:0] uz=$signed(poly_vertices[80+:16])-$signed(poly_vertices[32+:16]);
+ wire signed [16:0] vx=$signed(poly_vertices[96+:16])-$signed(poly_vertices[0+:16]);
+ wire signed [16:0] vy=$signed(poly_vertices[112+:16])-$signed(poly_vertices[16+:16]);
+ wire signed [16:0] vz=$signed(poly_vertices[128+:16])-$signed(poly_vertices[32+:16]);
+ wire signed [34:0] nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+ wire [34:0] ax=nx[34]?-nx:nx,ay=ny[34]?-ny:ny,az=nz[34]?-nz:nz;
+ wire [36:0] norm={2'b0,ax}+{2'b0,ay}+{2'b0,az};
+ wire [38:0] light4={2'b0,az,2'b0};
+ wire [38:0] norm3={2'b0,norm}+({2'b0,norm}<<1);
+ wire [1:0] shade=(!nz[34]||norm==0)?2'd0:light4>=norm3?2'd3:light4>=({2'b0,norm}<<1)?2'd2:light4>={2'b0,norm}?2'd1:2'd0;
  wire [4:0] input_count=scene_mode?scene_n:geom_desc[48+:5];
  wire [24:0] scene_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd98);
  wire [24:0] scene_dst_end={1'b0,geom_desc[24+:24]}+({9'b0,geom_desc[48+:16]}*25'd64)+25'd10;
- wire [7:0] clear_byte=gdc_index==0?8'd2:gdc_index==3?8'd255:gdc_index==4?8'd239:gdc_index==5?geom_desc[320+:8]:gdc_index==6?geom_desc[328+:8]:gdc_index==7?geom_desc[336+:8]:gdc_index==8?geom_desc[344+:8]:8'd0;
+ wire [7:0] clear_byte=gdc_index==0?8'd2:gdc_index==3?8'd255:gdc_index==4?8'd239:gdc_index==5?geom_desc[320+:8]:gdc_index==6?geom_desc[328+:8]:gdc_index==7?geom_desc[336+:8]:gdc_index==8?surface_base[23:16]:8'd0;
  reg geom_polygon_mode,poly_start,poly_cull,poly_view,view_start,poly_gdc;
  reg [7:0] gdc_index;
  wire split=final_count>16;
@@ -80,10 +94,10 @@ module mgk_reu #(parameter A=18)(
  else case(field)
  0:gdc_byte=5;
  1:gdc_byte=second?{3'b0,final_count}-8'd14:split?8'd16:{3'b0,final_count};
- 5:gdc_byte=scene_mode?scene_color:geom_desc[320+:8];
+ 5:gdc_byte=scene_mode?(scene_light?{scene_color[7:2],shade}:scene_color):geom_desc[320+:8];
  6:gdc_byte=geom_desc[328+:8];
  7:gdc_byte=geom_desc[336+:8];
- 8:gdc_byte=geom_desc[344+:8];
+ 8:gdc_byte=scene_mode?surface_base[23:16]:geom_desc[344+:8];
  default:if(field>=9)gdc_byte=final_result[vertex_idx*48+(field[0]?0:16)+:8];
  endcase
  end
@@ -207,7 +221,7 @@ always @(posedge clk) begin
   case(geom_cfg_state)
    1:begin geom_desc[geom_desc_index*8+:8]<=mem[(geom_desc_ptr+geom_desc_index)]; if(geom_desc_index==(poly_gdc?6'd43:geom_project_mode?6'd39:6'd31)) geom_cfg_state<=2; else geom_desc_index<=geom_desc_index+1'b1; end
    2:if(scene_mode)begin
-    if(geom_desc[48+:16]==0||geom_desc[48+:16]>256||scene_src_end>(25'd1<<A)||scene_dst_end>(25'd1<<A)||({1'b0,geom_desc[328+:24]}+25'd61440>25'd262144)||(({1'b0,geom_desc[0+:24]}<scene_dst_end)&&({1'b0,geom_desc[24+:24]}<scene_src_end)))begin geom_error_latch<=1;geom_cfg_state<=0;end
+    if(geom_desc[48+:16]==0||geom_desc[48+:16]>256||scene_src_end>(25'd1<<A)||scene_dst_end>(25'd1<<A)||({1'b0,surface_base}+25'd61440>25'd262144)||(({1'b0,geom_desc[0+:24]}<scene_dst_end)&&({1'b0,geom_desc[24+:24]}<scene_src_end)))begin geom_error_latch<=1;geom_cfg_state<=0;end
     else begin scene_left<=geom_desc[48+:16];scene_src<=geom_desc[0+:24];scene_dst<=geom_desc[24+:24];gdc_index<=0;sort_pass<=scene_sort;sort_face<=0;sort_used<=0;geom_cfg_state<=scene_sort?15:14;end
    end else if(geom_polygon_mode) begin
     if(geom_desc[48+:16]<3||geom_desc[48+:16]>16||poly_src_end>(25'd1<<A)||poly_dst_end>(25'd1<<A)||(poly_gdc&&({1'b0,geom_desc[328+:24]}+25'd61440>25'd262144))) begin geom_error_latch<=1;geom_cfg_state<=0;end

@@ -151,6 +151,15 @@ module reu_tb;
   wr(15,8'he4);wait(!busy);status(2);
   if(dut.mem[18'h60e]!==9)$fatal(1,"submission order");
   wr(0,2);status(0);
+  // Optional lighting: positive Z normal is dark; reverse winding is bright.
+  dut.mem[18'h32b]=8'h81;
+  wr(15,8'he4);wait(!busy);status(2);
+  if(dut.mem[18'h60e]!==8||dut.mem[18'h608]!==1)$fatal(1,"dark shade or surface");
+  wr(0,2);status(0);
+  for(i=0;i<6;i=i+1)begin dut.mem[18'h508+i]=dut.mem[18'h40c+i];dut.mem[18'h50e+i]=dut.mem[18'h406+i];end
+  wr(15,8'he4);wait(!busy);status(2);
+  if(dut.mem[18'h60e]!==11)$fatal(1,"bright shade");
+  wr(0,2);status(0);dut.mem[18'h32b]=1;
   dut.mem[18'h306]=2;wr(15,8'ha0);wait(!busy);status(4);wr(0,4);status(0);
   $display("REU POLYGON PASS");
   $display("REU PROJECTED DMA PASS");
