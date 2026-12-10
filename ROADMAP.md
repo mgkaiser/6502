@@ -525,3 +525,5 @@ CAMERA.PRG CI 269/334 failed ca65 relative branch range checks; converted named 
 Browser compiler compatibility: viewport_clip wide buffer zero assignments explicitly sized and initial vertex copy split into slices after 8-bit Workshop reported extends width 1024 != 32. Browser verification pending.
 
 8-bit Workshop still reported viewport_clip line30 extends width 1024 !=32 after wide slice fix. Replace all procedural wide buffer assignments in viewport_clip with individual 48-bit vertex assignments, preserving packed interface. Browser validation pending.
+
+Viewport browser compatibility: replace wide procedural storage in viewport_clip with generated independent 16-bit XYZ and result registers. Packed ports remain for ABI compatibility; viewport_edge and upstream packed storage may still require conversion if browser rejects them. CI and browser validation pending.
