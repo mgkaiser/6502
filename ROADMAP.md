@@ -519,3 +519,5 @@ Autonomous rasterization initial integration: scene descriptor byte43 bit5 reque
 Automatic scheduled presentation: descriptor byte43 bit4 requests page flip after automatic GDC success (bit5 required). Aligned pages 0..2 only; active page rejected. REU busy extends through scheduled flip. Updated positional testbench ports after prior RTL elaboration failure; firmware passed. New CI and dedicated handshake/presentation tests pending.
 
 CAMERA.PRG initial demo: six stationary cube faces uploaded once, camera yaw/elevation matrix updated per frame, distance adjustable, autonomous sorted/cull rasterization and scheduled flip on pages 1/2 at interval2. Keys +/- speed, 0 pause, W/S elevation, Z/X distance, R reset, Q/Esc exit. Fixed colors for visibility. Corrected prior REU positional testbench port count. Build and visual/runtime validation pending; 30 FPS target not measured.
+
+CAMERA.PRG CI 269/334 failed ca65 relative branch range checks; converted named conditional branches to longbranch macros. Rebuild pending.

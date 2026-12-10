@@ -48,7 +48,7 @@ copy_matrix:
  lda matrix_desc+24,x
  sta descriptor+8,x
  dex
- bpl copy_matrix
+ jpl copy_matrix
  lda distance
  sta descriptor+31
  lda page
@@ -77,17 +77,17 @@ poll:
  jsr keys
  lda $bfc0
  and #1
- bne poll
+ jne poll
  lda $bfc0
  and #4
- bne fail
+ jne fail
  lda quit
- bne exit
+ jne exit
  lda page
  eor #3
  sta page
  lda paused
- bne frame
+ jne frame
  clc
  lda angle
  adc speed
@@ -96,31 +96,31 @@ poll:
 keys:
  lda $bff9
  and #1
- beq key_end
+ jeq key_end
  lda $bff8
  cmp #27
- beq key_quit
+ jeq key_quit
  cmp #'0'
- beq key_pause
+ jeq key_pause
  cmp #'+'
- beq key_faster
+ jeq key_faster
  cmp #'='
- beq key_faster
+ jeq key_faster
  cmp #'-'
- beq key_slower
+ jeq key_slower
  and #$df
  cmp #'Q'
- beq key_quit
+ jeq key_quit
  cmp #'W'
- beq key_up
+ jeq key_up
  cmp #'S'
- beq key_down
+ jeq key_down
  cmp #'Z'
- beq key_near
+ jeq key_near
  cmp #'X'
- beq key_far
+ jeq key_far
  cmp #'R'
- bne key_end
+ jne key_end
  stz angle
  stz paused
  lda #16
@@ -141,13 +141,13 @@ key_pause:
 key_faster:
  lda speed
  cmp #16
- bcs key_end
+ jcs key_end
  inc speed
  rts
 key_slower:
  lda speed
  cmp #1
- beq key_end
+ jeq key_end
  dec speed
  rts
 key_up:
@@ -159,13 +159,13 @@ key_down:
 key_near:
  lda distance
  cmp #3
- beq key_end
+ jeq key_end
  dec distance
  rts
 key_far:
  lda distance
  cmp #12
- beq key_end
+ jeq key_end
  inc distance
 key_end:
  rts
