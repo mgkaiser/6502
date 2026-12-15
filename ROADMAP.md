@@ -1,5 +1,18 @@
 # Development roadmap
 
+## Next milestone (approved 2026-12-15): Native Verilator + SDL simulation
+
+**Priority: next, before further GDC/geometry optimization or simulator-driven bus redesign.** Existing 8-bit Studio/Workshop wide-vector compatibility issues motivate an independent simulation backend, not changes to the hardware architecture.
+
+- Preserve the current working checkpoint, existing simulator and firmware/RTL interfaces. Compile the actual shared Verilog with Verilator into a native macOS ARM64 executable; do not hand-emulate CPU/GDC logic.
+- Add a separate C++/SDL host harness for clock/reset, display output, keyboard and SD storage integration; reuse existing ROM/SD images and build scripts. Document reproducible build/run steps.
+- Boot BASIC, verify display modes, sprites, keyboard, storage, interrupts and DMA; run the existing regression suite and graphics demos including CAMERA.PRG.
+- Benchmark identical configurations in both simulators: simulated cycles per second, emulated frame cadence, host FPS and GDC workload; profile wide buses before proposing RTL changes. Keep the 30 FPS presentation target.
+- Retain 8-bit Studio as a compatibility/reference target. Document simulator-specific differences (including initialization and timing semantics); Verilator is not FPGA timing validation.
+- Defer further GDC optimization until the native backend is validated and bottlenecks measured. Bitplane architecture remains a parked suggestion only. FPGA synthesis/timing remains a separate future validation step; no board purchase required for this milestone.
+
+Status: approved scope only; implementation, build and runtime validation pending.
+
 ## Current checkpoint (2026-12-01)
 
 Authoritative status: update this section with every implementation commit; distinguish source implementation, generated build and runtime validation. Historical proposals below are retained for context.
