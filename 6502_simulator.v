@@ -186,4 +186,8 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .dma_din(video_dma_din),.dma_dout(video_dma_dout),.dma_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error),.auto_present(auto_present),.auto_page(auto_page)
   );
 
+`ifdef VERILATOR
+  wire [8:0] native_x /* verilator public_flat_rd */ = video.hpos;
+  wire [8:0] native_y /* verilator public_flat_rd */ = video.vpos;
+`endif
 endmodule
