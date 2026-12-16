@@ -10,3 +10,18 @@ verilate(mgk1 SOURCES "${RTL}/6502_simulator.v"
 enable_testing()
 add_test(NAME native_smoke COMMAND mgk1 --cycles 1000000)
 set_tests_properties(native_smoke PROPERTIES WORKING_DIRECTORY "${RTL}")
+
+find_package(SDL2 QUIET)
+if(SDL2_FOUND)
+  add_executable(mgk1-sdl sdl.cpp)
+  target_compile_features(mgk1-sdl PRIVATE cxx_std_17)
+  if(TARGET SDL2::SDL2)
+    target_link_libraries(mgk1-sdl PRIVATE SDL2::SDL2)
+  else()
+    target_include_directories(mgk1-sdl PRIVATE ${SDL2_INCLUDE_DIRS})
+    target_link_libraries(mgk1-sdl PRIVATE ${SDL2_LIBRARIES})
+  endif()
+  verilate(mgk1-sdl SOURCES "${RTL}/6502_simulator.v"
+    TOP_MODULE top PREFIX Vtop INCLUDE_DIRS "${RTL}"
+    VERILATOR_ARGS -Wno-fatal)
+endif()
