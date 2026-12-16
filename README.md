@@ -1,12 +1,59 @@
 # MGK-1 Personal Computer
 
-The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independent 256 KiB video memory, tile and bitmap graphics, sprites, Microsoft-derived BASIC, FAT16 storage and a KERNAL interface. The browser simulator is the primary runtime target; the FPGA backend is experimental, not a finished physical computer.
+The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independent 256 KiB video memory, tile and bitmap graphics, sprites, Microsoft-derived BASIC, FAT16 storage and a KERNAL interface. Verilator is the supported simulator target on this development branch; 8-bit Studio compatibility has been retired. The FPGA backend remains experimental, not a finished physical computer.
 
 [Roadmap and development history](ROADMAP.md) · [BASIC reference](BASIC.md) · [KERNAL API](firmware/KERNAL.md) · [Interrupt controller](firmware/INTERRUPTS.md) · [Regression procedure](tests/REGRESSION.md) · [ROM allocation](ROM_MAP.md)
 
 ## Getting started
 
-Import or pull main in 8bitworkshop/8bit Studio and select 6502_simulator.v. The published ROM boots MGK BASIC. The splash identifies the firmware build. Enter numbered BASIC lines, RUN, LIST, NEW, PRINT, FOR/NEXT, GOSUB/RETURN, INPUT and GET$.
+## New machine setup (Ubuntu 24.04 / WSL2)
+
+Install build dependencies:
+
+```sh
+sudo apt update
+sudo apt install -y git build-essential cmake ninja-build libsdl2-dev pkg-config cc65 python3 autoconf flex bison help2man libfl-dev zlib1g-dev valgrind
+mkdir -p ~/src
+cd ~/src
+git clone -b feature/native-verilator-current https://github.com/mgkaiser/6502.git
+```
+
+Build the benchmark reference version of Verilator (5.054-62-ge4c94116f):
+
+```sh
+cd ~/src
+git clone https://github.com/verilator/verilator.git
+cd verilator
+git checkout e4c94116f
+autoconf
+./configure --prefix=/opt/verilator
+make -j "$(nproc)"
+sudo make install
+```
+
+Add these lines to ~/.bashrc (once), then open a new shell or source it:
+
+```sh
+export PATH=/opt/verilator/bin:$PATH
+export VERILATOR_ROOT=/opt/verilator/share/verilator
+```
+
+```sh
+source ~/.bashrc
+verilator --version
+cd ~/src/6502
+cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release -DMGK1_THREADS=1
+cmake --build build/native -j "$(nproc)"
+ctest --test-dir build/native --output-on-failure
+./build/native/mgk1 --headless --benchmark --cycles 10000000
+./build/native/mgk1-sdl
+```
+
+Run executables from the repository root so relative ROM and SD preload paths resolve. SDL requires a graphical session (WSLg on WSL2). The smoke test checks bounded execution, not functional correctness. The SD image remains volatile; persistence is planned. All diagnostic subsystem switches default to ON.
+
+For subsystem benchmarks, run `bash native/benchmark-isolation.sh` or `bash native/benchmark-geometry.sh`. Record the Verilator version and machine alongside results.
+
+The published ROM boots MGK BASIC. The splash identifies the firmware build. See [native runtime notes](native/README.md) for details.
 
 The simulator includes a volatile FAT16 SD card with preloaded TESTS and GRAPHICS directories. Try:
 
