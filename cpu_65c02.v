@@ -84,7 +84,7 @@ end
  * internal signals
  */
 
-reg  [15:0] PC;         // Program Counter
+reg  [15:0] PC /* verilator public_flat_rd */;         // Program Counter
 reg  [7:0] ABL;         // Address Bus Register LSB
 reg  [7:0] ABH;         // Address Bus Register MSB
 wire [7:0] ADD;         // Adder Hold Register (registered in ALU)
