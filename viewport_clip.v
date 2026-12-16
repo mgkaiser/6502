@@ -45,7 +45,11 @@ module mgk_viewport_clip(
  end
  end
  end endgenerate
+`ifdef MGK1_NO_VIEWPORT_EDGE
+ assign ed=0; assign ee=1; assign cn=0; assign clipped=0;
+`else
  mgk_viewport_edge edge_clip(clk,reset,busy&&state==1,n,permuted,plane,side[0],,ed,ee,cn,clipped);
+`endif
  always @(posedge clk)begin
  if(reset)begin busy<=0;done<=0;error<=0;out_count<=0;side<=0;state<=0;n<=0;end
  else if(!busy&&start)begin
