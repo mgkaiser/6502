@@ -1,4 +1,5 @@
 #include "Vtop.h"
+#include "Vtop___024root.h"
 #include "verilated.h"
 #include <chrono>
 #include <cstdint>
@@ -8,9 +9,11 @@
 
 int main(int argc, char** argv) {
     std::uint64_t cycles = 1000000;
+    bool diagnose = false;
     try {
         for (int i = 1; i < argc; ++i) {
             std::string arg = argv[i];
+            if (arg == "--diagnose") { diagnose = true; continue; }
             if (arg == "--headless" || arg == "--benchmark") continue;
             if (arg == "--cycles" && i+1 < argc) {
                 std::string value = argv[++i];
@@ -46,10 +49,19 @@ int main(int argc, char** argv) {
     std::uint64_t frames = 0, lines = 0, completed = 0;
     auto vs = machine.vsync;
     auto hs = machine.hsync;
+    std::uint64_t lit=0, ready_cycles=0, cpu_ticks=0;
     const auto start = std::chrono::steady_clock::now();
     while (completed < cycles && !context.gotFinish()) {
         tick();
         ++completed;
+        if (diagnose) {
+            auto* root = machine.rootp;
+            lit += (machine.rgb & 0xffffffu) != 0;
+            ready_cycles += root->top__DOT__ready != 0;
+            cpu_ticks += root->top__DOT__cpu_tick != 0;
+            if (completed <= 32 || completed % 100000 == 0)
+                std::cout << "cycle " << completed << " PC=$" << std::hex << root->top__DOT__cpu__DOT__PC << " bus=$" << root->top__DOT__addr_bus << " bank=" << unsigned(root->top__DOT__rom_bank) << std::dec << " ready=" << unsigned(root->top__DOT__ready) << " tick=" << unsigned(root->top__DOT__cpu_tick) << "\n";
+        }
         if (vs && !machine.vsync) ++frames;
         if (hs && !machine.hsync) ++lines;
         vs = machine.vsync;
@@ -57,6 +69,7 @@ int main(int argc, char** argv) {
     }
     const double seconds = std::chrono::duration<double>(
         std::chrono::steady_clock::now() - start).count();
+    if (diagnose) std::cout << "Nonblack samples: " << lit << "\\nReady cycles: " << ready_cycles << "\\nCPU ticks: " << cpu_ticks << "\n";
     machine.final();
     std::cout << "Master cycles: " << completed << "\n"
               << "Seconds: " << seconds << "\n"
