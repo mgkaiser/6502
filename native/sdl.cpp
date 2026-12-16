@@ -59,6 +59,10 @@ int main(int argc, char** argv) {
                     case SDLK_RETURN: case SDLK_KP_ENTER: code=13; break;
                     case SDLK_BACKSPACE: code=8; break;
                     case SDLK_ESCAPE: code=27; break;
+                    case SDLK_UP: code=0x0b; break;
+                    case SDLK_DOWN: code=0x0a; break;
+                    case SDLK_LEFT: code=0x1d; break;
+                    case SDLK_RIGHT: code=0x1e; break;
                     case SDLK_c: if(e.key.keysym.mod & KMOD_CTRL) code=3; break;
                     default: break;
                 }
