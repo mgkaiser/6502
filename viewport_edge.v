@@ -12,7 +12,13 @@ module mgk_viewport_edge(
  reg [4:0] n,index,used;
  reg [15:0] plane,ix;
  reg [47:0] a,b;
- reg [1007:0] work;
+ reg [47:0] work [0:20];
+ wire [1007:0] work_packed;
+ genvar lane;
+ generate for(lane=0;lane<21;lane=lane+1)begin: pack_work
+ assign work_packed[lane*48+:48]=work[lane];
+ end endgenerate
+ integer j;
  reg [31:0] dividend,q;
  reg [16:0] rem;
  reg [15:0] den;
@@ -51,11 +57,11 @@ module mgk_viewport_edge(
  end else begin index<=index+1'b1;state<=EDGE;end
  end endtask
  always @(posedge clk) begin
- if(reset)begin busy<=0;done<=0;error<=0;out_count<=0;result<=0;state<=EDGE;saved<=0;n<=0;index<=0;used<=0;plane<=0;ix<=0;a<=0;b<=0;work<=0;dividend<=0;q<=0;rem<=0;den<=0;steps<=0;neg<=0;less<=0;end
+ if(reset)begin busy<=0;done<=0;error<=0;out_count<=0;result<=0;state<=EDGE;saved<=0;n<=0;index<=0;used<=0;plane<=0;ix<=0;a<=0;b<=0;for(j=0;j<21;j=j+1)work[j]<=0;dividend<=0;q<=0;rem<=0;den<=0;steps<=0;neg<=0;less<=0;end
  else if(!busy && start)begin
  done<=0;error<=0;
  if(count<3||count>21)error<=1;
- else begin busy<=1;saved<=vertices;n<=count;index<=0;used<=0;plane<=near_z;less<=keep_less;a<=vertices[(count-1)*48+:48];work<=0;state<=EDGE;end
+ else begin busy<=1;saved<=vertices;n<=count;index<=0;used<=0;plane<=near_z;less<=keep_less;a<=vertices[(count-1)*48+:48];for(j=0;j<21;j=j+1)work[j]<=0;state<=EDGE;end
  end else if(busy)case(state)
  EDGE:begin
  // Endpoints exactly on plane are emitted only once.
@@ -64,12 +70,12 @@ module mgk_viewport_edge(
  end else if(bin)begin
  if(used==21)begin busy<=0;error<=1;end
  else begin
- work[used*48+:48]<=next_vertex;used<=used+1'b1;
- if(index==n-1)begin result<=work;result[used*48+:48]<=next_vertex;out_count<=used+1'b1;end
+ work[used]<=next_vertex;used<=used+1'b1;
+ if(index==n-1)begin result<=work_packed;result[used*48+:48]<=next_vertex;out_count<=used+1'b1;end
  advance;
  end
  end else begin
- if(index==n-1)begin result<=work;out_count<=used;end
+ if(index==n-1)begin result<=work_packed;out_count<=used;end
  advance;
  end
  end
@@ -78,14 +84,14 @@ module mgk_viewport_edge(
  if(steps==1)begin
  if(state==DIV_X)begin ix<=sx[15:0];divide_axis(low_hold[31:16],high_hold[31:16],plane-low_hold[47:32],high_hold[47:32]-low_hold[47:32]);state<=DIV_Y;end
  else if(used==21)begin busy<=0;error<=1;end
- else begin work[used*48+:48]<={plane,sy[15:0],ix};used<=used+1'b1;state<=EMIT;end
+ else begin work[used]<={plane,sy[15:0],ix};used<=used+1'b1;state<=EMIT;end
  end
  end
  EMIT:begin
  if(bin && used==21)begin busy<=0;error<=1;end
  else begin
- if(bin)begin work[used*48+:48]<=b;used<=used+1'b1;end
- if(index==n-1)begin result<=work;if(bin)result[used*48+:48]<=b;out_count<=used+{4'b0,bin};end
+ if(bin)begin work[used]<=b;used<=used+1'b1;end
+ if(index==n-1)begin result<=work_packed;if(bin)result[used*48+:48]<=b;out_count<=used+{4'b0,bin};end
  advance;
  end
  end
