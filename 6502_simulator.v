@@ -189,5 +189,11 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
 `ifdef VERILATOR
   wire [8:0] native_x /* verilator public_flat_rd */ = video.hpos;
   wire [8:0] native_y /* verilator public_flat_rd */ = video.vpos;
+  wire [1:0] native_mode /* verilator public_flat_rd */ = video.display_mode;
+  wire [17:0] native_base /* verilator public_flat_rd */ = video.vram.bitmap_base;
+  wire [17:0] native_pixel_addr /* verilator public_flat_rd */ = video.vram.pixel_addr;
+  wire [7:0] native_index /* verilator public_flat_rd */ = video.vram.pixel_index;
+  wire [7:0] native_first /* verilator public_flat_rd */ = video.vram.mem[65536];
+  wire [23:0] native_palette1 /* verilator public_flat_rd */ = {video.vram.mem[18'h3fd03],video.vram.mem[18'h3fd04],video.vram.mem[18'h3fd05]};
 `endif
 endmodule
