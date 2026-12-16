@@ -87,7 +87,11 @@ module mgk_reu #(parameter A=18)(
  reg [4:0] object_byte,object_vertex;
  wire object_busy,object_done,object_error;
  wire [47:0] object_result;
+`ifdef MGK1_NO_OBJECT
+ assign object_busy=0; assign object_done=0; assign object_error=1; assign object_result=0;
+`else
  mgk_geometry_accel object_mac(clk,reset,geom_cfg_state==25,object_transform[143:0],poly_vertices[object_vertex*48+:48],object_transform[191:144],object_busy,object_done,object_error,object_result);
+`endif
  wire signed [16:0] ux=$signed(poly_vertices[48+:16])-$signed(poly_vertices[0+:16]);
  wire signed [16:0] uy=$signed(poly_vertices[64+:16])-$signed(poly_vertices[16+:16]);
  wire signed [16:0] uz=$signed(poly_vertices[80+:16])-$signed(poly_vertices[32+:16]);
@@ -138,11 +142,19 @@ module mgk_reu #(parameter A=18)(
  wire [1007:0] view_result;
  wire [4:0] final_count=poly_view?view_count:poly_count;
  wire [1007:0] final_result=poly_view?view_result:{192'b0,poly_result};
+`ifdef MGK1_NO_VIEWPORT
+ assign view_busy=0; assign view_done=0; assign view_error=1; assign view_count=0; assign view_result=0;
+`else
  mgk_viewport_clip viewport(clk,reset,view_start,poly_count,poly_result,view_busy,view_done,view_error,view_count,view_result);
+`endif
  wire [24:0] poly_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd6);
  wire [24:0] poly_dst_end={1'b0,geom_desc[24+:24]}+(poly_gdc?25'd127:poly_view?25'd127:25'd103);
  wire [7:0] poly_write_byte=poly_index==0?{3'b0,final_count}:final_result[(poly_index-1)*8+:8];
+`ifdef MGK1_NO_POLYGON
+ assign poly_busy=0; assign poly_done=0; assign poly_error=1; assign poly_count=0; assign poly_result=0;
+`else
  mgk_geometry_polygon polygon(clk,reset,poly_start,input_count,poly_vertices,geom_desc[64+:144],geom_desc[208+:48],geom_desc[256+:16],geom_desc[272+:16],geom_desc[288+:16],geom_desc[304+:16],poly_cull,poly_busy,poly_done,poly_error,poly_count,poly_result);
+`endif
  reg [17:0] geom_desc_ptr;
  reg [5:0] geom_desc_index;
  reg [351:0] geom_desc;
@@ -155,12 +167,16 @@ module mgk_reu #(parameter A=18)(
  wire [7:0] geom_mem_rdata=mem[geom_mem_addr[A-1:0]];
  wire geom_mem_fault=geom_mem_addr >= (24'd1<<A);
  assign busy=(state!=IDLE)||(geom_cfg_state!=0)||geom_bulk_busy;
+`ifdef MGK1_NO_BULK
+ assign geom_bulk_busy=0; assign geom_bulk_done=0; assign geom_bulk_error=1; assign geom_mem_request=0; assign geom_mem_write=0; assign geom_mem_addr=0; assign geom_mem_wdata=0;
+`else
  mgk_geometry_bulk #(.A(A)) geometry_bulk(.clk(clk),.reset(reset),.start(geom_start),
   .source(geom_desc[0+:24]),.destination(geom_desc[24+:24]),.count(geom_desc[48+:16]),
   .matrix(geom_desc[64+:144]),.translation(geom_desc[208+:48]),
   .busy(geom_bulk_busy),.done(geom_bulk_done),.error(geom_bulk_error),.completed(),
   .request(geom_mem_request),.write(geom_mem_write),.address(geom_mem_addr),.wdata(geom_mem_wdata),
   .rdata(geom_mem_rdata),.ready(geom_mem_request),.fault(geom_mem_fault),.project_enable(geom_project_mode),.focal(geom_desc[256+:16]),.near_z(geom_desc[272+:16]),.center_x(geom_desc[288+:16]),.center_y(geom_desc[304+:16]));
+`endif
 `endif
  assign ram_request=(state!=IDLE) && operation<2;
  assign ram_addr=host;
