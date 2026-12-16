@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "Vtop.h"
+#include "Vtop___024root.h"
 #include "verilated.h"
 #include <array>
 #include <deque>
@@ -40,11 +41,9 @@ int main(int argc, char** argv) {
     std::array<std::uint32_t, 256*240> pixels{};
     std::deque<unsigned char> keys;
     bool running = true, active = false, release = false;
-    // Sync outputs are active high and registered one cycle behind beam counters.
-    // HSYNC falls at beam x=287; VSYNC falls on line 257 at x=1.
-    int x = 0, y = 0;
-    bool locked = false;
-    bool hs = machine.hsync, vs = machine.vsync;
+    SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
+    int previous_y = -1;
+    unsigned frame_count = 0;
     while (running && !context.gotFinish()) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -76,19 +75,22 @@ int main(int argc, char** argv) {
             if (active && machine.keystrobe) {
                 keys.pop_front(); active=false; release=true;
             }
-            if (locked && ++x == 309) { x=0; if (++y == 262) y=0; }
-            if (hs && !machine.hsync && locked) x=287;
-            if (vs && !machine.vsync) {
-                if (locked) {
-                    SDL_UpdateTexture(texture, nullptr, pixels.data(), 256*sizeof(std::uint32_t));
-                    SDL_RenderClear(renderer);
-                    SDL_RenderCopy(renderer, texture, nullptr, nullptr);
-                    SDL_RenderPresent(renderer);
+            const unsigned x = machine.rootp->top__DOT__native_x;
+            const unsigned y = machine.rootp->top__DOT__native_y;
+            if (x < 256 && y < 240) pixels[y*256+x] = machine.rgb | 0xff000000u;
+            if (y == 240 && previous_y == 239) {
+                if (SDL_UpdateTexture(texture, nullptr, pixels.data(), 256*sizeof(std::uint32_t)) != 0 ||
+                    SDL_RenderClear(renderer) != 0 || SDL_RenderCopy(renderer, texture, nullptr, nullptr) != 0) {
+                    std::cerr << SDL_GetError() << '\n'; running = false; break;
                 }
-                x=1; y=257; locked=true;
+                SDL_RenderPresent(renderer);
+                if (++frame_count <= 5 || frame_count % 60 == 0) {
+                    unsigned lit = 0;
+                    for (auto pixel : pixels) lit += (pixel & 0xffffffu) != 0;
+                    std::cerr << "Frame " << frame_count << ": " << lit << " nonblack pixels\n";
+                }
             }
-            hs=machine.hsync; vs=machine.vsync;
-            if (locked && x<256 && y<240) pixels[y*256+x]=machine.rgb;
+            previous_y = y;
         }
     }
     machine.final();
