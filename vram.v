@@ -21,9 +21,14 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
  output [7:0] collisions;
   input [2:0] collision_select;
   output collision_any;
+`ifdef MGK1_NO_SPRITES
+  assign collisions=0;
+  assign collision_any=0;
+`else
   reg [7:0] collision_bytes [0:7];
   assign collisions = collision_bytes[collision_select];
   assign collision_any = (|collision_bytes[0]) | (|collision_bytes[1]) | (|collision_bytes[2]) | (|collision_bytes[3]) | (|collision_bytes[4]) | (|collision_bytes[5]) | (|collision_bytes[6]) | (|collision_bytes[7]);
+`endif
  input blit_start,blit_fill;
  input [17:0] blit_src,blit_dst;
  input [15:0] blit_width,blit_height,blit_src_stride,blit_dst_stride;
@@ -87,6 +92,9 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [7:0] pixel_index =
       (line_mode == 2'd1) ? (glyph_bit ? foreground : background) :
       (line_mode == 2'd2) ? multi_index : mem[pixel_addr];
+`ifdef MGK1_NO_SPRITES
+  wire [7:0] composite_index=pixel_index;
+`else
   // Ping-pong scanline overlay. Render next line while displaying this one.
   // 64 sprites * 4 clocks = 256 clocks, within the 309-clock raster.
   // Four adjacent pixels per clock; the buffer has four write ports.
@@ -162,6 +170,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
       end
     end
   end
+`endif
   wire [17:0] palette_addr =
       18'h3FD00 + ({10'b0, composite_index} * 18'd3);
 
