@@ -7,7 +7,8 @@ module mgk_viewport_clip(
 );
  reg [1:0] side,state;
  reg [4:0] n;
- wire [1007:0] permuted,clipped;
+ wire [47:0] permuted [0:20];
+ wire [47:0] clipped [0:20];
  wire [4:0] cn;
  wire ed,ee;
  wire [15:0] plane=side==1?16'd255:side==3?16'd239:16'd0;
@@ -26,12 +27,12 @@ module mgk_viewport_clip(
  end else begin: padding
  assign ix=16'b0;assign iy=16'b0;assign iz=16'b0;
  end
- wire [15:0] cx=side[1]?clipped[k*48+:16]:clipped[k*48+32+:16];
- wire [15:0] cy=side[1]?clipped[k*48+32+:16]:clipped[k*48+:16];
- wire [15:0] cz=clipped[k*48+16+:16];
- assign permuted[k*48+:16]=side[1]?x:y;
- assign permuted[k*48+16+:16]=z;
- assign permuted[k*48+32+:16]=side[1]?y:x;
+ wire [15:0] cx=side[1]?clipped[k][15:0]:clipped[k][47:32];
+ wire [15:0] cy=side[1]?clipped[k][47:32]:clipped[k][15:0];
+ wire [15:0] cz=clipped[k][31:16];
+ assign permuted[k][15:0]=side[1]?x:y;
+ assign permuted[k][31:16]=z;
+ assign permuted[k][47:32]=side[1]?y:x;
  assign result[k*48+:16]=rx;
  assign result[k*48+16+:16]=ry;
  assign result[k*48+32+:16]=rz;
@@ -46,7 +47,9 @@ module mgk_viewport_clip(
  end
  end endgenerate
 `ifdef MGK1_NO_VIEWPORT_EDGE
- assign ed=0; assign ee=1; assign cn=0; assign clipped=0;
+ assign ed=0; assign ee=1; assign cn=0; generate for(k=0;k<21;k=k+1)begin: disabled_edge
+ assign clipped[k]=0;
+ end endgenerate
 `else
  mgk_viewport_edge edge_clip(clk,reset,busy&&state==1,n,permuted,plane,side[0],,ed,ee,cn,clipped);
 `endif
