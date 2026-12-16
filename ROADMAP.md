@@ -1,5 +1,10 @@
 # Development roadmap
 
+## Approved simulator target decision
+
+8-bit Studio is retired as a supported target on `feature/native-verilator-current` and after its merge. Verilator is the supported native simulator; FPGA synthesizability and cycle-accurate hardware behavior remain requirements. Compatibility-only serialization, narrow buses, and other 8-bit Studio workarounds may be removed or redesigned, with regression tests and independent performance benchmarks. No requirement to preserve 8-bit Studio execution remains. This supersedes earlier simulator compatibility requirements below.
+
+
 ## High priority — BASIC hexadecimal support (after graphics debugging)
 - Preferred: inline `$` hexadecimal numeric literals anywhere decimal literals are accepted, including 18-bit VRAM addresses and 24-bit REU addresses; accept upper/lowercase hex digits.
 - If parser changes are too costly, implement `HEX$(number)` (hex string) and `DEC(string)` (numeric value) as the minimum fallback; ideally provide both literals and conversion functions.
