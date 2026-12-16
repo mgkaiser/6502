@@ -1,5 +1,11 @@
 # Development roadmap
 
+## High priority — BASIC hexadecimal support (after graphics debugging)
+- Preferred: inline `$` hexadecimal numeric literals anywhere decimal literals are accepted, including 18-bit VRAM addresses and 24-bit REU addresses; accept upper/lowercase hex digits.
+- If parser changes are too costly, implement `HEX$(number)` (hex string) and `DEC(string)` (numeric value) as the minimum fallback; ideally provide both literals and conversion functions.
+- Preserve existing decimal syntax and string handling; test expressions, POKE/VPOKE, conversion round trips, invalid input and numeric range limits.
+- Priority: immediately after graphics/palette debugging; do not interrupt current diagnosis.
+
 ## Next milestone (approved 2026-12-15): Native Verilator + SDL simulation
 
 **Priority: next, before further GDC/geometry optimization or simulator-driven bus redesign.** Existing 8-bit Studio/Workshop wide-vector compatibility issues motivate an independent simulation backend, not changes to the hardware architecture.
