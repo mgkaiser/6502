@@ -26,7 +26,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   output [31:0] rgb;
 
   // 65C02 program memory bus.
-  wire [15:0] addr_bus;
+  wire [15:0] addr_bus /* verilator public_flat_rd */;
   wire [7:0] data_bus_in;
   wire [7:0] data_bus_out;
   wire write_enable;
@@ -47,11 +47,12 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire video_dma_request,video_dma_we,video_dma_grant;
   wire [17:0] video_dma_addr;
   wire [7:0] video_dma_din,video_dma_dout;
-  wire ready, dma_grant, dma_busy, dma_event, dma_we, dma_request;
+  wire ready /* verilator public_flat_rd */;
+  wire dma_grant, dma_busy, dma_event, dma_we, dma_request;
   wire [15:0] dma_addr;
   wire [7:0] dma_data, reu_data;
   wire reu_select = addr_bus[15:4]==12'hBFC;
-  wire cpu_tick;
+  wire cpu_tick /* verilator public_flat_rd */;
   wire [7:0] cpu_mhz;
   wire cpu_access = ready && cpu_tick && !reset;
   mgk_cpu_speed #(.SYSTEM_HZ(CPU_RATE_HZ)) cpu_speed(
@@ -68,7 +69,7 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
-  reg [7:0] rom_bank;
+  reg [7:0] rom_bank /* verilator public_flat_rd */;
   wire bank_select = addr_bus == 16'hBFFD;
   always @(posedge clk) begin
     if (reset) rom_bank <= 8'd0;
