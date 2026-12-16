@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(mgk1_native LANGUAGES CXX)
 find_package(verilator REQUIRED HINTS $ENV{VERILATOR_ROOT})
-set(MGK1_THREADS 4 CACHE STRING "Verilator model threads")
+set(MGK1_THREADS 1 CACHE STRING "Verilator model threads")
 get_filename_component(RTL "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 add_executable(mgk1 main.cpp)
 target_compile_features(mgk1 PRIVATE cxx_std_17)
