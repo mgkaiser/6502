@@ -44,6 +44,8 @@ int main(int argc, char** argv) {
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
     int previous_y = -1;
     unsigned frame_count = 0;
+    unsigned indexed = 0;
+    int last_mode = -1;
     while (running && !context.gotFinish()) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -77,18 +79,27 @@ int main(int argc, char** argv) {
             }
             const unsigned x = machine.rootp->top__DOT__native_x;
             const unsigned y = machine.rootp->top__DOT__native_y;
-            if (x < 256 && y < 240) pixels[y*256+x] = machine.rgb | 0xff000000u;
+            if (x < 256 && y < 240) {
+                pixels[y*256+x] = machine.rgb | 0xff000000u;
+                indexed += machine.rootp->top__DOT__native_index != 0;
+            }
             if (y == 240 && previous_y == 239) {
                 if (SDL_UpdateTexture(texture, nullptr, pixels.data(), 256*sizeof(std::uint32_t)) != 0 ||
                     SDL_RenderClear(renderer) != 0 || SDL_RenderCopy(renderer, texture, nullptr, nullptr) != 0) {
                     std::cerr << SDL_GetError() << '\n'; running = false; break;
                 }
                 SDL_RenderPresent(renderer);
-                if (++frame_count <= 5 || frame_count % 60 == 0) {
+                if (++frame_count <= 5 || frame_count % 60 == 0 || last_mode != machine.rootp->top__DOT__native_mode) {
                     unsigned lit = 0;
                     for (auto pixel : pixels) lit += (pixel & 0xffffffu) != 0;
-                    std::cerr << "Frame " << frame_count << ": " << lit << " nonblack pixels\n";
+                    std::cerr << "Frame " << frame_count << ": " << lit << " nonblack pixels, indexed=" << indexed
+                              << " mode=" << unsigned(machine.rootp->top__DOT__native_mode)
+                              << " base=$" << std::hex << machine.rootp->top__DOT__native_base
+                              << " VRAM[$10000]=$" << unsigned(machine.rootp->top__DOT__native_first)
+                              << " palette1=$" << machine.rootp->top__DOT__native_palette1 << std::dec << "\n";
                 }
+                indexed = 0;
+                last_mode = machine.rootp->top__DOT__native_mode;
             }
             previous_y = y;
         }
