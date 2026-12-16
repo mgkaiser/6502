@@ -41,6 +41,20 @@ module mgk_reu #(parameter A=18)(
  wire [16:0] length = len_cfg==0 ? 17'd65536 : {1'b0,len_cfg};
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
+`ifdef MGK1_NO_GEOMETRY
+ wire [4:0] geom_cfg_state=0;
+ reg geom_error_latch;
+ wire geom_done_latch=0;
+ assign auto_start=0; assign auto_addr=0; assign auto_length=0; assign auto_present=0; assign auto_page=0;
+ assign busy=state!=IDLE;
+ always @(posedge clk) begin
+  if(reset) geom_error_latch<=0;
+  else if(cs && we && !busy) begin
+   if((addr==0 && din[2]) || (addr==1 && din[7])) geom_error_latch<=0;
+   if(addr==15 && din[7]) geom_error_latch<=1;
+  end
+ end
+`else
  reg [4:0] geom_cfg_state;
  reg scene_mode,scene_sort,sort_pass;
  reg [8:0] sort_face,sort_scan;
@@ -147,6 +161,7 @@ module mgk_reu #(parameter A=18)(
   .busy(geom_bulk_busy),.done(geom_bulk_done),.error(geom_bulk_error),.completed(),
   .request(geom_mem_request),.write(geom_mem_write),.address(geom_mem_addr),.wdata(geom_mem_wdata),
   .rdata(geom_mem_rdata),.ready(geom_mem_request),.fault(geom_mem_fault),.project_enable(geom_project_mode),.focal(geom_desc[256+:16]),.near_z(geom_desc[272+:16]),.center_x(geom_desc[288+:16]),.center_y(geom_desc[304+:16]));
+`endif
  assign ram_request=(state!=IDLE) && operation<2;
  assign ram_addr=host;
  assign vram_addr=video_addr;
@@ -197,11 +212,13 @@ module mgk_reu #(parameter A=18)(
     10:irq_enable<=din[0];11:fill_cfg<=din;
     default:;
    endcase
+`ifndef MGK1_NO_GEOMETRY
    if(geom_cfg_state==13) mem[(scene_mode?scene_dst:geom_desc[24+:24])+{16'b0,gdc_index}]<=gdc_byte;
    if(geom_cfg_state==14)mem[scene_dst+{16'b0,gdc_index}]<=clear_byte;
    if(geom_cfg_state==19)mem[scene_dst]<=8'hff;
    if(geom_cfg_state==9) mem[geom_desc[24+:24]+{17'b0,poly_index}]<=poly_write_byte;
    if(geom_mem_request && geom_mem_write && !geom_mem_fault) mem[geom_mem_addr[A-1:0]]<=geom_mem_wdata;
+`endif
    if((operation<2 && grant) || operation==2 ||
       (operation==3 && (state==WRITE || vram_grant)) ||
       (operation==4 && (state==READ || vram_grant))) case(state)
@@ -220,6 +237,7 @@ module mgk_reu #(parameter A=18)(
    endcase
   end
  end
+`ifndef MGK1_NO_GEOMETRY
 always @(posedge clk) begin
  if(reset) begin geom_cfg_state<=0;scene_mode<=0;object_transform<=0;object_byte<=0;object_vertex<=0;scene_sort<=0;sort_pass<=0;sort_face<=0;sort_scan<=0;sort_best<=0;sort_found<=0;sort_best_depth<=0;sort_max<=0;sort_used<=0;sort_vertex<=0;scene_left<=0;scene_src<=0;scene_dst<=0;scene_n<=0;scene_color<=0;geom_polygon_mode<=0;poly_cull<=0;poly_view<=0;poly_gdc<=0;gdc_index<=0;view_start<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
  else begin
@@ -278,5 +296,6 @@ always @(posedge clk) begin
   endcase
  end
 end
+`endif
 endmodule
 `endif
