@@ -134,7 +134,7 @@ module mgk_reu #(parameter A=18)(
  6:gdc_byte=geom_desc[328+:8];
  7:gdc_byte=geom_desc[336+:8];
  8:gdc_byte=scene_mode?surface_base[23:16]:geom_desc[344+:8];
- default:if(field>=9)gdc_byte=final_result[vertex_idx*48+(field[0]?0:16)+:8];
+ default:if(field>=9)gdc_byte=result_byte({6'b0,vertex_idx}*14'd48+(field[0]?14'd0:14'd16));
  endcase
  end
  reg [6:0] poly_index;
@@ -146,7 +146,14 @@ module mgk_reu #(parameter A=18)(
  wire [4:0] view_count;
  wire [1007:0] view_result;
  wire [4:0] final_count=poly_view?view_count:poly_count;
- wire [1007:0] final_result=poly_view?view_result:{192'b0,poly_result};
+ function [7:0] result_byte;
+ input [13:0] bit_index;
+ begin
+ if(poly_view) result_byte=view_result[bit_index+:8];
+ else if(bit_index<816) result_byte=poly_result[bit_index+:8];
+ else result_byte=8'b0;
+ end
+ endfunction
 `ifdef MGK1_NO_VIEWPORT
  assign view_busy=0; assign view_done=0; assign view_error=1; assign view_count=0; assign view_result=0;
 `else
@@ -154,7 +161,7 @@ module mgk_reu #(parameter A=18)(
 `endif
  wire [24:0] poly_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd6);
  wire [24:0] poly_dst_end={1'b0,geom_desc[24+:24]}+(poly_gdc?25'd127:poly_view?25'd127:25'd103);
- wire [7:0] poly_write_byte=poly_index==0?{3'b0,final_count}:final_result[(poly_index-1)*8+:8];
+ wire [7:0] poly_write_byte=poly_index==0?{3'b0,final_count}:result_byte(({7'b0,poly_index}-14'd1)*14'd8);
 `ifdef MGK1_NO_POLYGON
  assign poly_busy=0; assign poly_done=0; assign poly_error=1; assign poly_count=0; assign poly_result=0;
 `else
