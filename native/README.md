@@ -49,3 +49,15 @@ Run executables from the repository root so relative ROM and SD preload paths re
 
 For subsystem benchmarks, run `bash native/benchmark-isolation.sh` or `bash native/benchmark-geometry.sh`. Record the Verilator version and machine alongside results.
 
+
+## Profile-guided optimization (GCC)
+
+```sh
+bash native/build-pgo.sh headless
+bash native/build-pgo.sh sdl
+```
+
+Headless training defaults to 10 million cycles (override CYCLES); JOBS controls compilation parallelism. SDL training is interactive: run BASIC, CAMERA.PRG and other graphics demos, then close the window normally. Each target is trained separately and rebuilt using its own profile counters. Executables are in build/pgo-headless/mgk1 and build/pgo-sdl/mgk1-sdl. Inspect use-build.log for profile warnings. The script discards old profile counters on each invocation. Retrain after RTL/compiler changes.
+
+Measured idle throughput: 434635 to 912874 master cycles/s (2.10x). Active graphics performance is not yet validated. PGO is optional; normal Release builds are unchanged.
+
