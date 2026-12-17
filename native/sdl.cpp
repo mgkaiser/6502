@@ -7,8 +7,33 @@
 #include <deque>
 #include <cstdint>
 #include <iostream>
+#include <chrono>
+#include <string>
+#include <fstream>
+#include <sstream>
+#include <vector>
+#include <utility>
 
 int main(int argc, char** argv) {
+    std::uint64_t limit=0;
+    std::vector<std::pair<std::uint64_t,std::string>> schedule;
+    for(int i=1;i<argc;++i) {
+        std::string arg=argv[i];
+        if(arg=="--cycles" && i+1<argc) limit=std::stoull(argv[++i]);
+        else if(arg=="--script" && i+1<argc) {
+            std::ifstream in(argv[++i]);
+            if(!in) { std::cerr<<"Cannot open input script\n"; return 2; }
+            std::string line;
+            while(std::getline(in,line)) {
+                if(line.empty() || line[0]=='#') continue;
+                std::istringstream row(line);
+                std::uint64_t at; std::string command;
+                if(!(row>>at>>std::ws) || !std::getline(row,command) ||
+                   (!schedule.empty() && at<schedule.back().first)) return 2;
+                schedule.emplace_back(at,command);
+            }
+        }
+    }
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
         std::cerr << SDL_GetError() << '\n'; return 1;
@@ -46,7 +71,10 @@ int main(int argc, char** argv) {
     unsigned frame_count = 0;
     unsigned indexed = 0;
     int last_mode = -1;
-    while (running && !context.gotFinish()) {
+    std::uint64_t completed=0, presented=0, changed=0, previous_hash=0;
+    std::size_t next_event=0;
+    const auto start=std::chrono::steady_clock::now();
+    while (running && !context.gotFinish() && (!limit || completed<limit)) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             if (e.type == SDL_QUIT) running = false;
@@ -70,10 +98,15 @@ int main(int argc, char** argv) {
                 if (code && keys.size() < 256) keys.push_back(code);
             }
         }
-        for (int i=0; running && i<4096 && !context.gotFinish(); ++i) {
+        for (int i=0; running && i<4096 && !context.gotFinish() && (!limit || completed<limit); ++i) {
+            while(next_event<schedule.size() && schedule[next_event].first<=completed) {
+                const auto& command=schedule[next_event++].second;
+                if(command=="@ESC") keys.push_back(27);
+                else { for(unsigned char ch:command) keys.push_back(ch); keys.push_back(13); }
+            }
             if (release) { machine.keycode=0; release=false; }
             else if (!active && !keys.empty()) { machine.keycode=0x80 | keys.front(); active=true; }
-            tick();
+            tick(); ++completed;
             if (active && machine.keystrobe) {
                 keys.pop_front(); active=false; release=true;
             }
@@ -91,6 +124,13 @@ int main(int argc, char** argv) {
                     std::cerr << SDL_GetError() << '\n'; running = false; break;
                 }
                 SDL_RenderPresent(renderer);
+                ++presented;
+                if(limit) {
+                    std::uint64_t hash=14695981039346656037ULL;
+                    for(auto pixel:pixels) { hash^=pixel; hash*=1099511628211ULL; }
+                    if(presented==1 || hash!=previous_hash) ++changed;
+                    previous_hash=hash;
+                }
 #ifndef MGK1_NO_DIAGNOSTICS
                 if (++frame_count <= 5 || frame_count % 60 == 0 || last_mode != machine.rootp->top__DOT__native_mode) {
                     unsigned lit = 0;
@@ -108,8 +148,13 @@ int main(int argc, char** argv) {
             previous_y = y;
         }
     }
+    const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
     machine.final();
+    std::cout<<"Master cycles: "<<completed<<"\nSeconds: "<<seconds
+             <<"\nMaster cycles/s: "<<completed/seconds<<"\nPresented frames: "<<presented
+             <<"\nRaster FPS: "<<presented/seconds<<"\nChanged frames: "<<changed
+             <<"\nFinal frame hash: "<<previous_hash<<"\nScript events: "<<next_event<<"/"<<schedule.size()<<"\n";
     SDL_StopTextInput();
     SDL_DestroyTexture(texture); SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window);
-    SDL_Quit(); return 0;
+    SDL_Quit(); return (limit && (completed!=limit || next_event!=schedule.size() || !keys.empty())) ? 1 : 0;
 }
