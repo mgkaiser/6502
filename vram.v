@@ -59,39 +59,70 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
 
   reg [7:0] mem [0:262143];
 
-  // Asynchronous display read port.
+  // Display reads are evaluated only for the selected visible mode.
+  wire visible_pixel = raster_x < 9'd256 && raster_y < 9'd240;
   wire [11:0] world_x = {1'b0,scroll_x}+{4'b0,pixel_x};
   wire [11:0] world_y = {1'b0,scroll_y}+{4'b0,pixel_y};
-  wire [7:0] bx = world_x[7:0];
-  wire [11:0] wrapped_y = world_y % 12'd240;
-  wire [7:0] by = wrapped_y[7:0];
-  wire [17:0] pixel_addr = bitmap_base + {2'b0,by,bx};
-  wire [8:0] map_w = map_width == 8'd0 ? 9'd256 : {1'b0,map_width};
-  wire [8:0] tx = world_x[11:3] % map_w;
-  wire [8:0] map_h = map_height == 8'd0 ? 9'd256 : {1'b0,map_height};
-  wire [8:0] ty = world_y[11:3] % map_h;
-  // Tile mode reuses bitmap memory: five 32x30 maps and 256 8x8 glyphs.
-  // Map rows are 32 bytes; glyph rows are one byte, MSB leftmost.
-  wire [17:0] tile_offset = {9'b0,ty} * {9'b0,map_w} + {9'b0,tx};
-  wire [7:0] character = mem[char_base + tile_offset];
-  wire [7:0] foreground = mem[fg_base + tile_offset];
-  wire [7:0] background = mem[bg_base + tile_offset];
-  wire [17:0] glyph_addr = glyph_base + {7'b0, character, world_y[2:0]};
-  wire [7:0] glyph_row = mem[glyph_addr];
-  wire glyph_bit = glyph_row[3'd7 - world_x[2:0]];
-  // 2bpp pairs are MSB first; ignore x bit 0 to double pixel width.
-  wire [7:0] shifted_glyph = glyph_row >> {~world_x[2:1], 1'b0};
-  wire [1:0] glyph_pair = shifted_glyph[1:0];
-  wire [7:0] color2 = mem[color2_base + tile_offset];
-  wire [7:0] color3 = mem[color3_base + tile_offset];
-  wire [7:0] multi_index =
-      (glyph_pair == 2'd0) ? background :
-      (glyph_pair == 2'd1) ? foreground :
-      (glyph_pair == 2'd2) ? color2 : color3;
   wire [1:0] line_mode = split_enable && raster_y >= {1'b0,split_line} ? split_mode : display_mode;
-  wire [7:0] pixel_index =
-      (line_mode == 2'd1) ? (glyph_bit ? foreground : background) :
-      (line_mode == 2'd2) ? multi_index : mem[pixel_addr];
+  reg [17:0] pixel_addr;
+  reg [7:0] pixel_index;
+  reg glyph_bit;
+  reg [1:0] glyph_pair;
+  always @* begin : active_display
+    reg [7:0] bx;
+    reg [11:0] wrapped_y;
+    reg [7:0] by;
+    reg [8:0] map_w;
+    reg [8:0] tx;
+    reg [8:0] map_h;
+    reg [8:0] ty;
+    reg [17:0] tile_offset;
+    reg [7:0] character;
+    reg [17:0] glyph_addr;
+    reg [7:0] glyph_row;
+    pixel_addr=0; pixel_index=0; glyph_bit=0; glyph_pair=0;
+    bx=0;
+    wrapped_y=0;
+    by=0;
+    map_w=0;
+    tx=0;
+    map_h=0;
+    ty=0;
+    tile_offset=0;
+    character=0;
+    glyph_addr=0;
+    glyph_row=0;
+    if(visible_pixel) begin
+      if(line_mode==2'd1 || line_mode==2'd2) begin
+    map_w = map_width == 8'd0 ? 9'd256 : {1'b0,map_width};
+    tx = world_x[11:3] % map_w;
+    map_h = map_height == 8'd0 ? 9'd256 : {1'b0,map_height};
+    ty = world_y[11:3] % map_h;
+    tile_offset = {9'b0,ty} * {9'b0,map_w} + {9'b0,tx};
+    character = mem[char_base + tile_offset];
+    glyph_addr = glyph_base + {7'b0, character, world_y[2:0]};
+    glyph_row = mem[glyph_addr];
+        if(line_mode==2'd1) begin
+          glyph_bit=glyph_row[3'd7-world_x[2:0]];
+          pixel_index=glyph_bit?mem[fg_base+tile_offset]:mem[bg_base+tile_offset];
+        end else begin
+          glyph_pair=2'(glyph_row >> {~world_x[2:1],1'b0});
+          case(glyph_pair)
+            0: pixel_index=mem[bg_base+tile_offset];
+            1: pixel_index=mem[fg_base+tile_offset];
+            2: pixel_index=mem[color2_base+tile_offset];
+            3: pixel_index=mem[color3_base+tile_offset];
+          endcase
+        end
+      end else begin
+    bx = world_x[7:0];
+    wrapped_y = world_y % 12'd240;
+    by = wrapped_y[7:0];
+        pixel_addr=bitmap_base+{2'b0,by,bx};
+        pixel_index=mem[pixel_addr];
+      end
+    end
+  end
 `ifdef MGK1_NO_SPRITES
   wire [7:0] composite_index=pixel_index;
 `else
@@ -107,23 +138,24 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [8:0] work = raster_x - 9'd1;
   wire [5:0] sprite_number = 6'd63 - work[7:2];
   wire [17:0] desc = 18'h3F900 + {8'b0, sprite_number, 4'b0};
-  wire [7:0] sx = mem[desc];
-  wire [7:0] sy = mem[desc + 18'd1];
-  wire [7:0] flags = mem[desc + 18'd5];
+  wire sprite_window = raster_x >= 9'd1 && raster_x <= 9'd256 && next_y < 9'd240;
+  wire [7:0] sx = active_sprite ? mem[desc] : 8'd0;
+  wire [7:0] sy = sprite_window ? mem[desc + 18'd1] : 8'd0;
+  wire [7:0] flags = sprite_window ? mem[desc + 18'd5] : 8'd0;
   wire [8:0] dy = next_y - {1'b0, sy};
   wire [2:0] gy0 = flags[2] ? dy[3:1] : dy[2:0];
   wire [2:0] gy = flags[5] ? ~gy0 : gy0;
-  wire [17:0] ptr = {mem[desc+18'd4][1:0], mem[desc+18'd3], mem[desc+18'd2]};
+  wire [17:0] ptr = active_sprite ? {mem[desc+18'd4][1:0], mem[desc+18'd3], mem[desc+18'd2]} : 0;
   wire [17:0] row_addr = ptr + {15'b0, gy};
-  wire [7:0] bits = mem[row_addr];
-  wire [7:0] sc1 = mem[desc+18'd6];
-  wire [7:0] sc2 = mem[desc+18'd7];
-  wire [7:0] sc3 = mem[desc+18'd8];
-  wire active_sprite = flags[0] && next_y < 9'd240 &&
+  wire [7:0] bits = active_sprite ? mem[row_addr] : 0;
+  wire [7:0] sc1 = active_sprite ? mem[desc+18'd6] : 0;
+  wire [7:0] sc2 = active_sprite ? mem[desc+18'd7] : 0;
+  wire [7:0] sc3 = active_sprite ? mem[desc+18'd8] : 0;
+  wire active_sprite = sprite_window && flags[0] &&
                        dy < (flags[2] ? 9'd16 : 9'd8);
   wire bg_opaque = line_mode==2'd1 ? glyph_bit : line_mode==2'd2 ? glyph_pair!=2'd0 : pixel_index!=8'd0;
   wire [7:0] composite_index =
-      (bank_ready[raster_y[0]] && valid_pixels[{raster_y[0],pixel_x}][0] && !(valid_pixels[{raster_y[0],pixel_x}][1] && bg_opaque))
+      (visible_pixel && bank_ready[raster_y[0]] && valid_pixels[{raster_y[0],pixel_x}][0] && !(valid_pixels[{raster_y[0],pixel_x}][1] && bg_opaque))
       ? sprite_pixels[{raster_y[0], pixel_x}] : pixel_index;
 
   reg [8:0] last_raster_x,last_raster_y;
@@ -174,9 +206,9 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [17:0] palette_addr =
       18'h3FD00 + ({10'b0, composite_index} * 18'd3);
 
-  assign rgb[23:16] = mem[palette_addr];
-  assign rgb[15:8]  = mem[palette_addr + 18'd1];
-  assign rgb[7:0]   = mem[palette_addr + 18'd2];
+  assign rgb[23:16] = visible_pixel ? mem[palette_addr] : 8'd0;
+  assign rgb[15:8]  = visible_pixel ? mem[palette_addr + 18'd1] : 8'd0;
+  assign rgb[7:0]   = visible_pixel ? mem[palette_addr + 18'd2] : 8'd0;
 
   reg [17:0] bs,bd,bsrow,bdrow;
   reg [15:0] bxcount,bycount,bw,bh,bss,bds;
