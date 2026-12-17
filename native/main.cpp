@@ -13,7 +13,13 @@ int main(int argc, char** argv) {
     try {
         for (int i = 1; i < argc; ++i) {
             std::string arg = argv[i];
-            if (arg == "--diagnose") { diagnose = true; continue; }
+            if (arg == "--diagnose") {
+#ifdef MGK1_NO_DIAGNOSTICS
+                throw std::invalid_argument("diagnostics disabled at build time");
+#else
+                diagnose = true; continue;
+#endif
+            }
             if (arg == "--headless" || arg == "--benchmark") continue;
             if (arg == "--cycles" && i+1 < argc) {
                 std::string value = argv[++i];
@@ -54,6 +60,7 @@ int main(int argc, char** argv) {
     while (completed < cycles && !context.gotFinish()) {
         tick();
         ++completed;
+#ifndef MGK1_NO_DIAGNOSTICS
         if (diagnose) {
             auto* root = machine.rootp;
             lit += (machine.rgb & 0xffffffu) != 0;
@@ -62,6 +69,7 @@ int main(int argc, char** argv) {
             if (completed <= 32 || completed % 100000 == 0)
                 std::cout << "cycle " << completed << " PC=$" << std::hex << root->top__DOT__cpu__DOT__PC << " bus=$" << root->top__DOT__addr_bus << " bank=" << unsigned(root->top__DOT__rom_bank) << std::dec << " ready=" << unsigned(root->top__DOT__ready) << " tick=" << unsigned(root->top__DOT__cpu_tick) << "\n";
         }
+#endif
         if (vs && !machine.vsync) ++frames;
         if (hs && !machine.hsync) ++lines;
         vs = machine.vsync;
