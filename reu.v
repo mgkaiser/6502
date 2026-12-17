@@ -64,11 +64,6 @@ module mgk_reu #(parameter A=18)(
  reg signed [39:0] sort_depth[0:255];
  reg [255:0] sort_used;
  reg [4:0] sort_vertex;
- wire signed [15:0] sort_x=poly_vertices[sort_vertex*48+:16],sort_y=poly_vertices[sort_vertex*48+16+:16],sort_z=poly_vertices[sort_vertex*48+32+:16];
- wire signed [15:0] sort_mx=geom_desc[96+:16],sort_my=geom_desc[144+:16],sort_mz=geom_desc[192+:16];
- wire signed [31:0] sort_px=sort_x*sort_mx,sort_py=sort_y*sort_my,sort_pz=sort_z*sort_mz;
- wire signed [39:0] sort_key={{8{sort_px[31]}},sort_px}+{{8{sort_py[31]}},sort_py}+{{8{sort_pz[31]}},sort_pz};
- wire signed [39:0] sort_next=(sort_vertex==0||sort_key>sort_max)?sort_key:sort_max;
  reg [15:0] scene_left;
  reg [23:0] scene_src,scene_dst;
  reg [4:0] scene_n;
@@ -297,7 +292,18 @@ always @(posedge clk) begin
     if(object_error||!object_done)begin geom_error_latch<=1;geom_cfg_state<=0;end
     else begin poly_vertices[object_vertex*48+:48]<=object_result;if(object_vertex==scene_n-1)geom_cfg_state<=sort_pass?20:6;else begin object_vertex<=object_vertex+1'b1;geom_cfg_state<=25;end end
    end
-   20:begin sort_max<=sort_next;if(sort_vertex==scene_n-1)begin sort_depth[sort_face[7:0]]<=sort_next;geom_cfg_state<=21;end else sort_vertex<=sort_vertex+1'b1;end
+   20:begin : active_sort_depth
+     reg signed [15:0] sort_x,sort_y,sort_z,sort_mx,sort_my,sort_mz;
+     reg signed [31:0] sort_px,sort_py,sort_pz;
+     reg signed [39:0] sort_key,sort_next;
+     sort_x=poly_vertices[sort_vertex*48+:16];
+     sort_y=poly_vertices[sort_vertex*48+16+:16];
+     sort_z=poly_vertices[sort_vertex*48+32+:16];
+     sort_mx=geom_desc[96+:16];sort_my=geom_desc[144+:16];sort_mz=geom_desc[192+:16];
+     sort_px=sort_x*sort_mx;sort_py=sort_y*sort_my;sort_pz=sort_z*sort_mz;
+     sort_key={{8{sort_px[31]}},sort_px}+{{8{sort_py[31]}},sort_py}+{{8{sort_pz[31]}},sort_pz};
+     sort_next=(sort_vertex==0||sort_key>sort_max)?sort_key:sort_max;
+     sort_max<=sort_next;if(sort_vertex==scene_n-1)begin sort_depth[sort_face[7:0]]<=sort_next;geom_cfg_state<=21;end else sort_vertex<=sort_vertex+1'b1;end
    21:if(sort_face+9'd1==geom_desc[48+:16])begin sort_pass<=0;gdc_index<=0;geom_cfg_state<=14;end else begin sort_face<=sort_face+1'b1;scene_src<=scene_src+24'd98;geom_cfg_state<=15;end
    22:begin
     if(!sort_used[sort_scan[7:0]]&&(!sort_found||sort_depth[sort_scan[7:0]]>sort_best_depth))begin sort_found<=1;sort_best<=sort_scan[7:0];sort_best_depth<=sort_depth[sort_scan[7:0]];end
