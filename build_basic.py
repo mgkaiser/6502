@@ -1,6 +1,6 @@
 """Build optional BASIC boot image; requires cc65 and an upstream checkout."""
 from pathlib import Path
-import subprocess, sys, re, os
+import subprocess, sys, re, os, json
 from datetime import datetime, timezone
 from build_rom import assemble
 ROOT = Path(__file__).resolve().parent
@@ -50,17 +50,34 @@ s = replace_once(s, memory_prompt, """        lda     #$00
         jmp     L40FA
 """)
 s = replace_once(s, "L4106:\n", "L4106:\n        lda     #32\n        sta     Z17\n        lda     #18\n        sta     Z18\n        jmp     L4136\n")
-# Unique CI build number, including reruns; local builds use UTC timestamp.
-build_id = os.environ.get("GITHUB_RUN_NUMBER")
-if build_id:
+# CI builds retain the run number; local builds use a short development label.
+# Update the fallback when adopting a newer published BASIC firmware baseline.
+# MGK_CI_BASELINE allows an explicit override for offline/local builds.
+build_time = datetime.now(timezone.utc)
+ci_run = os.environ.get("GITHUB_RUN_NUMBER")
+if ci_run:
     attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
-    build_id = "1." + build_id + ("." + attempt if attempt != "1" else "")
+    build_id = "1." + ci_run + ("." + attempt if attempt != "1" else "")
 else:
-    build_id = "1." + datetime.now(timezone.utc).strftime("%y%m%d%H%M%S")
+    baseline = os.environ.get("MGK_CI_BASELINE", "274")
+    if not re.fullmatch(r"[0-9]+", baseline):
+        raise ValueError("MGK_CI_BASELINE must be a numeric CI run number")
+    build_id = "1." + baseline + "-DEV"
 banner = "MGK BASIC VERSION " + build_id
-assert len(banner) <= 32 and re.fullmatch(r"[0-9.]+", build_id)
+assert len(banner) <= 32 and re.fullmatch(r"[0-9.]+(?:-DEV)?", build_id)
 print(banner, flush=True)
 (out/"version.txt").write_text(banner + "\n")
+git_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT,
+                         capture_output=True, text=True)
+git_dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT,
+                           capture_output=True, text=True)
+(out/"version_metadata.json").write_text(json.dumps({
+    "version": build_id,
+    "built_at_utc": build_time.isoformat(),
+    "git_commit": os.environ.get("GITHUB_SHA") or (git_sha.stdout.strip() if git_sha.returncode == 0 else None),
+    "git_dirty": bool(git_dirty.stdout.strip()) if git_dirty.returncode == 0 else None,
+    "ci_run_number": ci_run,
+}, indent=2) + "\n")
 # Keep each line within the 32-column console and retain upstream credit.
 splash = ["**** MGK-1 PERSONAL COMPUTER ***", "", banner.center(32).rstrip(), "65C02 / 256K VIDEO RAM".center(32).rstrip(), ""]
 assert all(len(line) <= 32 for line in splash)
