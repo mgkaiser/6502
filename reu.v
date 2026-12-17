@@ -97,13 +97,14 @@ module mgk_reu #(parameter A=18)(
  wire [7:0] first_len=split?8'd41:8'd9+{2'b0,final_count,1'b0};
  wire [7:0] second_len=8'd9+(({3'b0,final_count}-8'd14)<<1);
  wire [7:0] list_len=final_count<3?0:first_len+(split?second_len:0);
- wire second=split&&gdc_index>=first_len;
- wire [7:0] field=second?gdc_index-first_len:gdc_index;
- wire [7:0] vertex_num=(field-8'd9)>>1;
- wire [7:0] vertex_idx=second&&vertex_num!=0?vertex_num+8'd14:vertex_num;
  reg [7:0] gdc_byte;
  always @* begin
  gdc_byte=0;
+ if(geom_cfg_state==13) begin : active_serialization
+ reg second;
+ reg [7:0] field;
+ second=split&&gdc_index>=first_len;
+ field=second?gdc_index-first_len:gdc_index;
  if(gdc_index==list_len)gdc_byte=8'hff;
  else case(field)
  0:gdc_byte=5;
@@ -134,8 +135,14 @@ module mgk_reu #(parameter A=18)(
  6:gdc_byte=geom_desc[328+:8];
  7:gdc_byte=geom_desc[336+:8];
  8:gdc_byte=scene_mode?surface_base[23:16]:geom_desc[344+:8];
- default:if(field>=9)gdc_byte=result_byte({6'b0,vertex_idx}*14'd48+(field[0]?14'd0:14'd16));
+ default:if(field>=9) begin : active_vertex
+ reg [7:0] vertex_num,vertex_idx;
+ vertex_num=(field-8'd9)>>1;
+ vertex_idx=second&&vertex_num!=0?vertex_num+8'd14:vertex_num;
+ gdc_byte=result_byte({6'b0,vertex_idx}*14'd48+(field[0]?14'd0:14'd16));
+ end
  endcase
+ end
  end
  reg [6:0] poly_index;
  reg [767:0] poly_vertices;
@@ -161,7 +168,7 @@ module mgk_reu #(parameter A=18)(
 `endif
  wire [24:0] poly_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd6);
  wire [24:0] poly_dst_end={1'b0,geom_desc[24+:24]}+(poly_gdc?25'd127:poly_view?25'd127:25'd103);
- wire [7:0] poly_write_byte=poly_index==0?{3'b0,final_count}:result_byte(({7'b0,poly_index}-14'd1)*14'd8);
+ wire [7:0] poly_write_byte=geom_cfg_state==9?(poly_index==0?{3'b0,final_count}:result_byte(({7'b0,poly_index}-14'd1)*14'd8)):8'd0;
 `ifdef MGK1_NO_POLYGON
  assign poly_busy=0; assign poly_done=0; assign poly_error=1; assign poly_count=0; assign poly_result=0;
 `else
