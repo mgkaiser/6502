@@ -81,7 +81,9 @@ int main(int argc, char** argv) {
             const unsigned y = machine.rootp->top__DOT__native_y;
             if (x < 256 && y < 240) {
                 pixels[y*256+x] = machine.rgb | 0xff000000u;
+#ifndef MGK1_NO_DIAGNOSTICS
                 indexed += machine.rootp->top__DOT__native_index != 0;
+#endif
             }
             if (y == 240 && previous_y == 239) {
                 if (SDL_UpdateTexture(texture, nullptr, pixels.data(), 256*sizeof(std::uint32_t)) != 0 ||
@@ -89,6 +91,7 @@ int main(int argc, char** argv) {
                     std::cerr << SDL_GetError() << '\n'; running = false; break;
                 }
                 SDL_RenderPresent(renderer);
+#ifndef MGK1_NO_DIAGNOSTICS
                 if (++frame_count <= 5 || frame_count % 60 == 0 || last_mode != machine.rootp->top__DOT__native_mode) {
                     unsigned lit = 0;
                     for (auto pixel : pixels) lit += (pixel & 0xffffffu) != 0;
@@ -100,6 +103,7 @@ int main(int argc, char** argv) {
                 }
                 indexed = 0;
                 last_mode = machine.rootp->top__DOT__native_mode;
+#endif
             }
             previous_y = y;
         }
