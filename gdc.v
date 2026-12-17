@@ -24,7 +24,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  localparam DRAW=3'd0,FETCH=3'd1,SETUP=3'd2,POLYFETCH=3'd3,POLYTEST=3'd4,POLYEDGE=3'd5,SCAN=3'd6,DIVIDE=3'd7;
  reg [7:0] vx[0:15],vy[0:15];
  reg [4:0] vertices,vi,ei;
- reg [7:0] crossings[0:31];
+ reg [255:0] crossings;
  reg [7:0] scan_min,scan_max,scan_left,scan_right;
  reg [7:0] edge_x[0:15];
  reg [8:0] edge_rem[0:15];
@@ -67,7 +67,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  wire visible = y<8'd240;
  wire [18:0] last_addr = {1'b0,cmd_base}+19'd61439;
  wire edge_pixel=x==left_x || x==right_x || y==top_y || y==bottom_y;
- wire draw_pixel=visible && ((POLYGON_ENABLED && state==SCAN) ? (parity ^ crossings[x[7:3]][x[2:0]]) : (op!=3'd1 || edge_pixel));
+ wire draw_pixel=visible && ((POLYGON_ENABLED && state==SCAN) ? (parity ^ crossings[x]) : (op!=3'd1 || edge_pixel));
  assign request=busy && (state==DRAW || state==SCAN) && draw_pixel;
  assign addr=base+{2'b0,y,x};
  assign data=color;
@@ -166,7 +166,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          edge_x[e0]<=lx;edge_rem[e0]<=0;
          if(ei+5'd1==vertices) begin
            if(scan_min>=8'd240 || scan_min==scan_max) state<=FETCH;
-           else begin y<=scan_min;ei<=0;for(i=0;i<32;i=i+1) crossings[i]<=0;state<=POLYTEST;end
+           else begin y<=scan_min;ei<=0;crossings<=256'b0;state<=POLYTEST;end
          end else ei<=ei+5'd1;
        end else begin
        x<=vx[e0];y<=vy[e0];tx<=vx[e1];ty<=vy[e1];
@@ -177,7 +177,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
      end
      if(POLYGON_ENABLED && busy && state==POLYTEST) begin
        if(y>=ly && y<hy) begin
-         crossings[intersection[7:3]]<=crossings[intersection[7:3]] ^ (8'd1 << intersection[2:0]);
+         crossings[intersection]<=~crossings[intersection];
          accum<=edge_rem[e0]+{1'b0,distance};next_x<=edge_x[e0];state<=DIVIDE;
        end
        else if(ei+5'd1==vertices) begin x<=scan_left;parity<=0;state<=SCAN;end
@@ -192,10 +192,10 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        end
      end
      if(POLYGON_ENABLED && busy && state==SCAN && (!draw_pixel || grant)) begin
-       parity<=parity^crossings[x[7:3]][x[2:0]];
+       parity<=parity^crossings[x];
        if(x==scan_right) begin
          if(y+8'd1==scan_max || y==8'd239) state<=FETCH;
-         else begin y<=y+1'b1;ei<=0;for(i=0;i<32;i=i+1) crossings[i]<=8'd0;state<=POLYTEST;end
+         else begin y<=y+1'b1;ei<=0;crossings<=256'b0;state<=POLYTEST;end
        end else x<=x+1'b1;
      end
      if(busy && state==DRAW && (!draw_pixel || grant)) begin
@@ -203,7 +203,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          if(x==tx && y==ty) begin
            if(ei+5'd1==vertices) begin
              if(op==3'd4 || scan_min>=8'd240) state<=FETCH;
-             else begin y<=scan_min;ei<=0;for(i=0;i<32;i=i+1) crossings[i]<=8'd0;state<=POLYTEST;end
+             else begin y<=scan_min;ei<=0;crossings<=256'b0;state<=POLYTEST;end
            end else begin ei<=ei+5'd1;state<=POLYEDGE;end
          end else begin
            if(step_x) x<=x<tx ? x+1'b1 : x-1'b1;
