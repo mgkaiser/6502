@@ -87,18 +87,6 @@ module mgk_reu #(parameter A=18)(
 `else
  mgk_geometry_accel object_mac(clk,reset,geom_cfg_state==25,object_transform[143:0],poly_vertices[object_vertex*48+:48],object_transform[191:144],object_busy,object_done,object_error,object_result);
 `endif
- wire signed [16:0] ux=$signed(poly_vertices[48+:16])-$signed(poly_vertices[0+:16]);
- wire signed [16:0] uy=$signed(poly_vertices[64+:16])-$signed(poly_vertices[16+:16]);
- wire signed [16:0] uz=$signed(poly_vertices[80+:16])-$signed(poly_vertices[32+:16]);
- wire signed [16:0] vx=$signed(poly_vertices[96+:16])-$signed(poly_vertices[0+:16]);
- wire signed [16:0] vy=$signed(poly_vertices[112+:16])-$signed(poly_vertices[16+:16]);
- wire signed [16:0] vz=$signed(poly_vertices[128+:16])-$signed(poly_vertices[32+:16]);
- wire signed [34:0] nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
- wire [34:0] ax=nx[34]?-nx:nx,ay=ny[34]?-ny:ny,az=nz[34]?-nz:nz;
- wire [36:0] norm={2'b0,ax}+{2'b0,ay}+{2'b0,az};
- wire [38:0] light4={2'b0,az,2'b0};
- wire [38:0] norm3={2'b0,norm}+({2'b0,norm}<<1);
- wire [1:0] shade=(!nz[34]||norm==0)?2'd0:light4>=norm3?2'd3:light4>=({2'b0,norm}<<1)?2'd2:light4>={2'b0,norm}?2'd1:2'd0;
  wire [4:0] input_count=scene_mode?scene_n:geom_desc[48+:5];
  wire [24:0] scene_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*{1'b0,face_stride});
  wire [24:0] scene_dst_end={1'b0,geom_desc[24+:24]}+({9'b0,geom_desc[48+:16]}*25'd64)+25'd10;
@@ -120,7 +108,29 @@ module mgk_reu #(parameter A=18)(
  else case(field)
  0:gdc_byte=5;
  1:gdc_byte=second?{3'b0,final_count}-8'd14:split?8'd16:{3'b0,final_count};
- 5:gdc_byte=scene_mode?(scene_light?{scene_color[7:2],shade}:scene_color):geom_desc[320+:8];
+ 5:begin
+ if(scene_mode && scene_light) begin : active_lighting
+ reg signed [16:0] ux,uy,uz,vx,vy,vz;
+ reg signed [34:0] nx,ny,nz;
+ reg [34:0] ax,ay,az;
+ reg [36:0] norm;
+ reg [38:0] light4,norm3;
+ reg [1:0] shade;
+ ux=$signed(poly_vertices[48+:16])-$signed(poly_vertices[0+:16]);
+ uy=$signed(poly_vertices[64+:16])-$signed(poly_vertices[16+:16]);
+ uz=$signed(poly_vertices[80+:16])-$signed(poly_vertices[32+:16]);
+ vx=$signed(poly_vertices[96+:16])-$signed(poly_vertices[0+:16]);
+ vy=$signed(poly_vertices[112+:16])-$signed(poly_vertices[16+:16]);
+ vz=$signed(poly_vertices[128+:16])-$signed(poly_vertices[32+:16]);
+ nx=uy*vz-uz*vy;ny=uz*vx-ux*vz;nz=ux*vy-uy*vx;
+ ax=nx[34]?-nx:nx;ay=ny[34]?-ny:ny;az=nz[34]?-nz:nz;
+ norm={2'b0,ax}+{2'b0,ay}+{2'b0,az};
+ light4={2'b0,az,2'b0};
+ norm3={2'b0,norm}+({2'b0,norm}<<1);
+ shade=(!nz[34]||norm==0)?2'd0:light4>=norm3?2'd3:light4>=({2'b0,norm}<<1)?2'd2:light4>={2'b0,norm}?2'd1:2'd0;
+ gdc_byte={scene_color[7:2],shade};
+ end else gdc_byte=scene_mode?scene_color:geom_desc[320+:8];
+ end
  6:gdc_byte=geom_desc[328+:8];
  7:gdc_byte=geom_desc[336+:8];
  8:gdc_byte=scene_mode?surface_base[23:16]:geom_desc[344+:8];
