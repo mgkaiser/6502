@@ -1,0 +1,4 @@
+# Master cycle followed by BASIC command or @ESC
+10000000 PRINT 2+2
+12000000 BRUN "CAMERA.PRG"
+55000000 @ESC
