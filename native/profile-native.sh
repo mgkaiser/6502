@@ -4,8 +4,8 @@ cd "$(dirname "$0")/.."
 root="$PWD"
 out="$root/build/profile-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
-exec > >(tee "$out/results.txt") 2>&1
-trap 'echo "Report: $out/results.txt; logs: $out"' EXIT
+exec > >(tee "$out/results.txt" "$root/build/results.txt") 2>&1
+trap 'echo "Report: $root/build/results.txt; archived report and logs: $out"' EXIT
 trap 'echo "Failed at line $LINENO; inspect logs in $out" >&2' ERR
 cycles=${CYCLES:-100000}
 train=${TRAIN_CYCLES:-10000000}
