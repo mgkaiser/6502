@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 project(mgk1_native LANGUAGES CXX)
 find_package(verilator REQUIRED HINTS $ENV{VERILATOR_ROOT})
 set(MGK1_THREADS 1 CACHE STRING "Verilator model threads")
+set(MGK1_VERILATOR_OPT "" CACHE STRING "Additional Verilator optimization flags")
 option(MGK1_GEOMETRY "Enable geometry accelerator" ON)
 option(MGK1_GDC "Enable graphics drawing accelerator" ON)
 option(MGK1_SPRITES "Enable sprite renderer" ON)
@@ -26,7 +27,7 @@ add_executable(mgk1 main.cpp)
 target_compile_features(mgk1 PRIVATE cxx_std_17)
 verilate(mgk1 SOURCES "${RTL}/6502_simulator.v"
   TOP_MODULE top PREFIX Vtop INCLUDE_DIRS "${RTL}"
-  VERILATOR_ARGS -Wno-fatal --threads ${MGK1_THREADS} ${MGK1_DEFINES})
+  VERILATOR_ARGS -Wno-fatal --threads ${MGK1_THREADS} ${MGK1_DEFINES} ${MGK1_VERILATOR_OPT})
 enable_testing()
 add_test(NAME native_smoke COMMAND mgk1 --cycles 1000000)
 set_tests_properties(native_smoke PROPERTIES WORKING_DIRECTORY "${RTL}")
@@ -43,5 +44,5 @@ if(SDL2_FOUND)
   endif()
   verilate(mgk1-sdl SOURCES "${RTL}/6502_simulator.v"
     TOP_MODULE top PREFIX Vtop INCLUDE_DIRS "${RTL}"
-    VERILATOR_ARGS -Wno-fatal --threads ${MGK1_THREADS} ${MGK1_DEFINES})
+    VERILATOR_ARGS -Wno-fatal --threads ${MGK1_THREADS} ${MGK1_DEFINES} ${MGK1_VERILATOR_OPT})
 endif()
