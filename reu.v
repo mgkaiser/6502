@@ -85,7 +85,7 @@ module mgk_reu #(parameter A=18)(
 `ifdef MGK1_NO_OBJECT
  assign object_busy=0; assign object_done=0; assign object_error=1; assign object_result=0;
 `else
- mgk_geometry_accel object_mac(clk,reset,geom_cfg_state==25,object_transform[143:0],poly_vertices[object_vertex*48+:48],object_transform[191:144],object_busy,object_done,object_error,object_result);
+ mgk_geometry_accel object_mac(clk,reset,geom_cfg_state==25,object_transform[143:0],(geom_cfg_state==25?poly_vertices[object_vertex*48+:48]:48'd0),object_transform[191:144],object_busy,object_done,object_error,object_result);
 `endif
  wire [4:0] input_count=scene_mode?scene_n:geom_desc[48+:5];
  wire [24:0] scene_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*{1'b0,face_stride});
@@ -183,8 +183,8 @@ module mgk_reu #(parameter A=18)(
  wire geom_mem_request,geom_mem_write;
  wire [23:0] geom_mem_addr;
  wire [7:0] geom_mem_wdata;
- wire [7:0] geom_mem_rdata=mem[geom_mem_addr[A-1:0]];
- wire geom_mem_fault=geom_mem_addr >= (24'd1<<A);
+ wire [7:0] geom_mem_rdata=(geom_mem_request && !geom_mem_write && !geom_mem_fault)?mem[geom_mem_addr[A-1:0]]:8'd0;
+ wire geom_mem_fault=geom_mem_request && (geom_mem_addr >= (24'd1<<A));
  assign busy=(state!=IDLE)||(geom_cfg_state!=0)||geom_bulk_busy;
 `ifdef MGK1_NO_BULK
  assign geom_bulk_busy=0; assign geom_bulk_done=0; assign geom_bulk_error=1; assign geom_mem_request=0; assign geom_mem_write=0; assign geom_mem_addr=0; assign geom_mem_wdata=0;
