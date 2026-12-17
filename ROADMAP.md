@@ -1,5 +1,10 @@
 # Development roadmap
 
+## Native performance checkpoint — 2026-12-16
+
+Verilator 5.054-62-ge4c94116f, GCC Release, VMware Xeon E5-2670 guest, one model thread, 10 million master cycles, all subsystems enabled. User-measured baseline 434635 cycles/s; native ISA 398746; LTO 433879; Verilator -O3 435342; GCC PGO 912874 (2.10x baseline). All runs reported 123 VSYNC and 32362 HSYNC falling edges. PGO training used idle headless workload; active workload benefit and full functional regressions remain unverified. Retain one thread and diagnostics ON by default. Next: validate profile consumption, train SDL with active geometry and GDC, then resume subsystem RTL optimization. Use native/build-pgo.sh for reproducible builds.
+
+
 ## Approved simulator target decision
 
 8-bit Studio is retired as a supported target on `feature/native-verilator-current` and after its merge. Verilator is the supported native simulator; FPGA synthesizability and cycle-accurate hardware behavior remain requirements. Compatibility-only serialization, narrow buses, and other 8-bit Studio workarounds may be removed or redesigned, with regression tests and independent performance benchmarks. No requirement to preserve 8-bit Studio execution remains. This supersedes earlier simulator compatibility requirements below.
