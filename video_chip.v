@@ -124,7 +124,8 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       (vram_advance == 8'h00) ? 18'd256 : {10'b0, vram_advance};
 
   // Undefined registers read as $FF; writes are ignored.
-  assign dout =
+  // Readback is only consumed during a selected CPU read transaction.
+  assign dout = (!cs || we) ? 8'hFF :
       (reg_addr == 8'h40) ? {5'b0,present_interval} :
       (reg_addr == 8'h41) ? {5'b0,present_phase} :
       (reg_addr >= 8'h42 && reg_addr <= 8'h45) ? frame_snapshot[(reg_addr-8'h42)*8 +: 8] :
