@@ -3,7 +3,7 @@
 `include "viewport_edge.v"
 module mgk_viewport_clip(
  input clk,reset,start,input [4:0] count,input [815:0] vertices,
- output reg busy,done,error,output reg [4:0] out_count,output wire [1007:0] result
+ output reg busy,done,error,output reg [4:0] out_count,output reg [1007:0] result
 );
  reg [1:0] side,state;
  reg [4:0] n;
@@ -16,36 +16,23 @@ module mgk_viewport_clip(
  wire load_edge=busy&&state==2&&ed&&!ee&&cn>=3&&side!=3;
  wire save_edge=busy&&state==2&&ed&&!ee&&cn>=3&&side==3;
  wire clear_result=(!busy&&start&&count<3)||(busy&&state==2&&ed&&!ee&&cn<3);
+ reg [1007:0] work;
+ wire [1007:0] next_work;
  genvar k;
  generate for(k=0;k<21;k=k+1)begin: axes
- reg [15:0] x,y,z,rx,ry,rz;
- wire [15:0] ix,iy,iz;
- if(k<17)begin: source
- assign ix=vertices[k*48+:16];
- assign iy=vertices[k*48+16+:16];
- assign iz=vertices[k*48+32+:16];
- end else begin: padding
- assign ix=16'b0;assign iy=16'b0;assign iz=16'b0;
- end
- wire [15:0] cx=side[1]?clipped[k][15:0]:clipped[k][47:32];
- wire [15:0] cy=side[1]?clipped[k][47:32]:clipped[k][15:0];
- wire [15:0] cz=clipped[k][31:16];
- assign permuted[k][15:0]=side[1]?x:y;
- assign permuted[k][31:16]=z;
- assign permuted[k][47:32]=side[1]?y:x;
- assign result[k*48+:16]=rx;
- assign result[k*48+16+:16]=ry;
- assign result[k*48+32+:16]=rz;
- always @(posedge clk)begin
- if(reset)begin x<=0;y<=0;z<=0;rx<=0;ry<=0;rz<=0;end
- else begin
- if(load_input)begin x<=ix;y<=iy;z<=iz;end
- else if(load_edge)begin x<=cx;y<=cy;z<=cz;end
- if(clear_result)begin rx<=0;ry<=0;rz<=0;end
- else if(save_edge)begin rx<=cx;ry<=cy;rz<=cz;end
- end
- end
+ wire [47:0] v=work[k*48+:48];
+ assign permuted[k]={side[1]?v[31:16]:v[15:0],v[47:32],side[1]?v[15:0]:v[31:16]};
+ assign next_work[k*48+:48]={clipped[k][31:16],side[1]?clipped[k][47:32]:clipped[k][15:0],side[1]?clipped[k][15:0]:clipped[k][47:32]};
  end endgenerate
+ always @(posedge clk)begin
+ if(reset)begin work<=1008'b0;result<=1008'b0;end
+ else begin
+ if(load_input)work<={192'b0,vertices};
+ else if(load_edge)work<=next_work;
+ if(clear_result)result<=1008'b0;
+ else if(save_edge)result<=next_work;
+ end
+ end
 `ifdef MGK1_NO_VIEWPORT_EDGE
  assign ed=0; assign ee=1; assign cn=0; generate for(k=0;k<21;k=k+1)begin: disabled_edge
  assign clipped[k]=0;
