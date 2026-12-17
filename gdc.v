@@ -31,41 +31,13 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg [8:0] accum;
  reg [7:0] next_x;
  reg parity;
- wire [3:0] e0=ei[3:0];
- wire [3:0] e1=(ei+5'd1==vertices)?4'd0:ei[3:0]+4'd1;
- wire [7:0] lx=vy[e0]<=vy[e1]?vx[e0]:vx[e1];
- wire [7:0] ly=vy[e0]<=vy[e1]?vy[e0]:vy[e1];
- wire [7:0] hx=vy[e0]<=vy[e1]?vx[e1]:vx[e0];
- wire [7:0] hy=vy[e0]<=vy[e1]?vy[e1]:vy[e0];
- wire [7:0] span=hy-ly;
- wire [7:0] distance=hx>=lx?hx-lx:lx-hx;
- wire [7:0] intersection=edge_x[e0]+((hx>=lx && edge_rem[e0]!=0)?8'd1:8'd0);
- wire [7:0] edge_dx=vx[e0]>=vx[e1]?vx[e0]-vx[e1]:vx[e1]-vx[e0];
- wire [7:0] edge_dy=vy[e0]>=vy[e1]?vy[e0]-vy[e1]:vy[e1]-vy[e0];
- wire [7:0] edge_major=edge_dx>=edge_dy?edge_dx:edge_dy;
  assign list_request=busy && (state==FETCH || state==POLYFETCH);
  assign list_addr=pc;
- wire [7:0] cmd_x1=list_mode?args[0]:cfg[0];
- wire [7:0] cmd_y1=list_mode?args[1]:cfg[1];
- wire [7:0] cmd_x2=list_mode?args[2]:cfg[2];
- wire [7:0] cmd_y2=list_mode?args[3]:cfg[3];
- wire [7:0] cmd_color=list_mode?args[4]:cfg[4];
- wire [7:0] cmd_hi=list_mode?args[7]:cfg[7];
- wire [17:0] cmd_base={cmd_hi[1:0],list_mode?args[6]:cfg[6],list_mode?args[5]:cfg[5]};
  reg [7:0] x,y,tx,ty,color;
  reg [17:0] base;
  reg [7:0] dx,dy,major;
  reg [8:0] ax,ay;
- wire [7:0] cfg_dx = cmd_x2>=cmd_x1 ? cmd_x2-cmd_x1 : cmd_x1-cmd_x2;
- wire [7:0] cfg_dy = cmd_y2>=cmd_y1 ? cmd_y2-cmd_y1 : cmd_y1-cmd_y2;
- wire [7:0] cfg_major = cfg_dx>=cfg_dy ? cfg_dx : cfg_dy;
- wire [8:0] sum_x = ax+{1'b0,dx};
- wire [8:0] sum_y = ay+{1'b0,dy};
- wire [8:0] threshold = {1'b0,major};
- wire step_x = sum_x>=threshold;
- wire step_y = sum_y>=threshold;
  wire visible = y<8'd240;
- wire [18:0] last_addr = {1'b0,cmd_base}+19'd61439;
  wire edge_pixel=x==left_x || x==right_x || y==top_y || y==bottom_y;
  wire draw_pixel=visible && ((POLYGON_ENABLED && state==SCAN) ? (parity ^ crossings[x]) : (op!=3'd1 || edge_pixel));
  assign request=busy && (state==DRAW || state==SCAN) && draw_pixel;
@@ -121,7 +93,29 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          end
        end
      end
-     if(busy && state==SETUP) begin
+     if(busy && state==SETUP) begin : active_setup
+       reg [7:0] cmd_x1;
+       reg [7:0] cmd_y1;
+       reg [7:0] cmd_x2;
+       reg [7:0] cmd_y2;
+       reg [7:0] cmd_color;
+       reg [7:0] cmd_hi;
+       reg [17:0] cmd_base;
+       reg [7:0] cfg_dx;
+       reg [7:0] cfg_dy;
+       reg [7:0] cfg_major;
+       reg [18:0] last_addr;
+       cmd_x1=list_mode?args[0]:cfg[0];
+       cmd_y1=list_mode?args[1]:cfg[1];
+       cmd_x2=list_mode?args[2]:cfg[2];
+       cmd_y2=list_mode?args[3]:cfg[3];
+       cmd_color=list_mode?args[4]:cfg[4];
+       cmd_hi=list_mode?args[7]:cfg[7];
+       cmd_base={cmd_hi[1:0],list_mode?args[6]:cfg[6],list_mode?args[5]:cfg[5]};
+       cfg_dx=cmd_x2>=cmd_x1 ? cmd_x2-cmd_x1 : cmd_x1-cmd_x2;
+       cfg_dy=cmd_y2>=cmd_y1 ? cmd_y2-cmd_y1 : cmd_y1-cmd_y2;
+       cfg_major=cfg_dx>=cfg_dy ? cfg_dx : cfg_dy;
+       last_addr={1'b0,cmd_base}+19'd61439;
        if((op==3'd3 || op>3'd6 || (!POLYGON_ENABLED && (op==3'd4 || op==3'd5))) || cmd_hi>8'd3 || last_addr>=19'h3f900) begin
          busy<=0;error<=1;event_irq<=active_irq;
        end else begin
@@ -161,7 +155,19 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          end
        end
      end
-     if(POLYGON_ENABLED && busy && state==POLYEDGE) begin
+     if(POLYGON_ENABLED && busy && state==POLYEDGE) begin : active_polyedge
+       reg [3:0] e0;
+       reg [3:0] e1;
+       reg [7:0] lx;
+       reg [7:0] edge_dx;
+       reg [7:0] edge_dy;
+       reg [7:0] edge_major;
+       e0=ei[3:0];
+       e1=(ei+5'd1==vertices)?4'd0:ei[3:0]+4'd1;
+       lx=vy[e0]<=vy[e1]?vx[e0]:vx[e1];
+       edge_dx=vx[e0]>=vx[e1]?vx[e0]-vx[e1]:vx[e1]-vx[e0];
+       edge_dy=vy[e0]>=vy[e1]?vy[e0]-vy[e1]:vy[e1]-vy[e0];
+       edge_major=edge_dx>=edge_dy?edge_dx:edge_dy;
        if(op==3'd5) begin
          edge_x[e0]<=lx;edge_rem[e0]<=0;
          if(ei+5'd1==vertices) begin
@@ -175,7 +181,23 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        state<=DRAW;
        end
      end
-     if(POLYGON_ENABLED && busy && state==POLYTEST) begin
+     if(POLYGON_ENABLED && busy && state==POLYTEST) begin : active_polytest
+       reg [3:0] e0;
+       reg [3:0] e1;
+       reg [7:0] lx;
+       reg [7:0] ly;
+       reg [7:0] hx;
+       reg [7:0] hy;
+       reg [7:0] distance;
+       reg [7:0] intersection;
+       e0=ei[3:0];
+       e1=(ei+5'd1==vertices)?4'd0:ei[3:0]+4'd1;
+       lx=vy[e0]<=vy[e1]?vx[e0]:vx[e1];
+       ly=vy[e0]<=vy[e1]?vy[e0]:vy[e1];
+       hx=vy[e0]<=vy[e1]?vx[e1]:vx[e0];
+       hy=vy[e0]<=vy[e1]?vy[e1]:vy[e0];
+       distance=hx>=lx?hx-lx:lx-hx;
+       intersection=edge_x[e0]+((hx>=lx && edge_rem[e0]!=0)?8'd1:8'd0);
        if(y>=ly && y<hy) begin
          crossings[intersection]<=~crossings[intersection];
          accum<=edge_rem[e0]+{1'b0,distance};next_x<=edge_x[e0];state<=DIVIDE;
@@ -183,7 +205,21 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        else if(ei+5'd1==vertices) begin x<=scan_left;parity<=0;state<=SCAN;end
        else ei<=ei+5'd1;
      end
-     if(POLYGON_ENABLED && busy && state==DIVIDE) begin
+     if(POLYGON_ENABLED && busy && state==DIVIDE) begin : active_divide
+       reg [3:0] e0;
+       reg [3:0] e1;
+       reg [7:0] lx;
+       reg [7:0] ly;
+       reg [7:0] hx;
+       reg [7:0] hy;
+       reg [7:0] span;
+       e0=ei[3:0];
+       e1=(ei+5'd1==vertices)?4'd0:ei[3:0]+4'd1;
+       lx=vy[e0]<=vy[e1]?vx[e0]:vx[e1];
+       ly=vy[e0]<=vy[e1]?vy[e0]:vy[e1];
+       hx=vy[e0]<=vy[e1]?vx[e1]:vx[e0];
+       hy=vy[e0]<=vy[e1]?vy[e1]:vy[e0];
+       span=hy-ly;
        if(accum>={1'b0,span}) begin accum<=accum-{1'b0,span};next_x<=hx>=lx?next_x+8'd1:next_x-8'd1;end
        else begin
          edge_x[e0]<=next_x;edge_rem[e0]<=accum;
@@ -198,7 +234,17 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          else begin y<=y+1'b1;ei<=0;crossings<=256'b0;state<=POLYTEST;end
        end else x<=x+1'b1;
      end
-     if(busy && state==DRAW && (!draw_pixel || grant)) begin
+     if(busy && state==DRAW && (!draw_pixel || grant)) begin : active_draw
+       reg [8:0] sum_x;
+       reg [8:0] sum_y;
+       reg [8:0] threshold;
+       reg step_x;
+       reg step_y;
+       sum_x=ax+{1'b0,dx};
+       sum_y=ay+{1'b0,dy};
+       threshold={1'b0,major};
+       step_x=sum_x>=threshold;
+       step_y=sum_y>=threshold;
        if(op==3'd4 || op==3'd5) begin
          if(x==tx && y==ty) begin
            if(ei+5'd1==vertices) begin
