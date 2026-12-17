@@ -3,6 +3,11 @@
 // Asynchronous inclusive Bresenham line, 256x240 indexed bitmap.
 module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  output reg [7:0] dout,output request,input grant,output [17:0] addr,output [7:0] data,output reg event_irq,output list_request,output [23:0] list_addr,input [7:0] list_data,input list_valid,list_error,input auto_start,input [23:0] auto_addr,input [15:0] auto_length,output auto_ready,output auto_done,output auto_error);
+`ifdef MGK1_NO_GDC_POLYGON
+ localparam POLYGON_ENABLED=0;
+`else
+ localparam POLYGON_ENABLED=1;
+`endif
  reg [7:0] cfg[0:7];
  reg busy,done,error,irq_enable,active_irq;
  reg auto_owned;
@@ -62,7 +67,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  wire visible = y<8'd240;
  wire [18:0] last_addr = {1'b0,cmd_base}+19'd61439;
  wire edge_pixel=x==left_x || x==right_x || y==top_y || y==bottom_y;
- wire draw_pixel=visible && (state==SCAN ? (parity ^ crossings[x[7:3]][x[2:0]]) : (op!=3'd1 || edge_pixel));
+ wire draw_pixel=visible && ((POLYGON_ENABLED && state==SCAN) ? (parity ^ crossings[x[7:3]][x[2:0]]) : (op!=3'd1 || edge_pixel));
  assign request=busy && (state==DRAW || state==SCAN) && draw_pixel;
  assign addr=base+{2'b0,y,x};
  assign data=color;
@@ -117,7 +122,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        end
      end
      if(busy && state==SETUP) begin
-       if((op==3'd3 || op>3'd6) || cmd_hi>8'd3 || last_addr>=19'h3f900) begin
+       if((op==3'd3 || op>3'd6 || (!POLYGON_ENABLED && (op==3'd4 || op==3'd5))) || cmd_hi>8'd3 || last_addr>=19'h3f900) begin
          busy<=0;error<=1;event_irq<=active_irq;
        end else begin
          color<=cmd_color;base<=cmd_base;
@@ -131,13 +136,13 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          dx<=cfg_dx;dy<=cfg_dy;major<=cfg_major;
          ax<={2'b0,cfg_major[7:1]};ay<={2'b0,cfg_major[7:1]};
          if(op==3'd6) begin x<=0;y<=0;left_x<=0;right_x<=255;top_y<=0;bottom_y<=239;state<=DRAW;end
-         else if(op==3'd4 || op==3'd5) begin
+         else if(POLYGON_ENABLED && (op==3'd4 || op==3'd5)) begin
            if(!list_mode || args[0]<8'd3 || args[0]>8'd16) begin busy<=0;error<=1;event_irq<=active_irq;end
            else begin vertices<=args[0][4:0];vi<=0;field<=0;scan_min<=8'd255;scan_max<=0;scan_left<=8'd255;scan_right<=0;state<=POLYFETCH;end
          end else state<=DRAW;
        end
      end
-     if(busy && state==POLYFETCH) begin
+     if(POLYGON_ENABLED && busy && state==POLYFETCH) begin
        if(remaining==0 || list_error) begin busy<=0;error<=1;event_irq<=active_irq;end
        else if(list_valid) begin
          pc<=pc+24'd1;remaining<=remaining-16'd1;
@@ -156,7 +161,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          end
        end
      end
-     if(busy && state==POLYEDGE) begin
+     if(POLYGON_ENABLED && busy && state==POLYEDGE) begin
        if(op==3'd5) begin
          edge_x[e0]<=lx;edge_rem[e0]<=0;
          if(ei+5'd1==vertices) begin
@@ -170,7 +175,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        state<=DRAW;
        end
      end
-     if(busy && state==POLYTEST) begin
+     if(POLYGON_ENABLED && busy && state==POLYTEST) begin
        if(y>=ly && y<hy) begin
          crossings[intersection[7:3]]<=crossings[intersection[7:3]] ^ (8'd1 << intersection[2:0]);
          accum<=edge_rem[e0]+{1'b0,distance};next_x<=edge_x[e0];state<=DIVIDE;
@@ -178,7 +183,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        else if(ei+5'd1==vertices) begin x<=scan_left;parity<=0;state<=SCAN;end
        else ei<=ei+5'd1;
      end
-     if(busy && state==DIVIDE) begin
+     if(POLYGON_ENABLED && busy && state==DIVIDE) begin
        if(accum>={1'b0,span}) begin accum<=accum-{1'b0,span};next_x<=hx>=lx?next_x+8'd1:next_x-8'd1;end
        else begin
          edge_x[e0]<=next_x;edge_rem[e0]<=accum;
@@ -186,7 +191,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          else begin ei<=ei+5'd1;state<=POLYTEST;end
        end
      end
-     if(busy && state==SCAN && (!draw_pixel || grant)) begin
+     if(POLYGON_ENABLED && busy && state==SCAN && (!draw_pixel || grant)) begin
        parity<=parity^crossings[x[7:3]][x[2:0]];
        if(x==scan_right) begin
          if(y+8'd1==scan_max || y==8'd239) state<=FETCH;
