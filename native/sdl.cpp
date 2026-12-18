@@ -73,6 +73,7 @@ int main(int argc, char** argv) {
     int last_mode = -1;
     std::uint64_t completed=0, presented=0, changed=0, previous_hash=0;
     std::size_t next_event=0;
+    std::uint64_t next_key_cycle=0, bitmap_frames=0;
     const auto start=std::chrono::steady_clock::now();
     while (running && !context.gotFinish() && (!limit || completed<limit)) {
         SDL_Event e;
@@ -105,10 +106,11 @@ int main(int argc, char** argv) {
                 else { for(unsigned char ch:command) keys.push_back(ch); keys.push_back(13); }
             }
             if (release) { machine.keycode=0; release=false; }
-            else if (!active && !keys.empty()) { machine.keycode=0x80 | keys.front(); active=true; }
+            else if (!active && !keys.empty() && (schedule.empty() || completed>=next_key_cycle)) { machine.keycode=0x80 | keys.front(); active=true; }
             tick(); ++completed;
             if (active && machine.keystrobe) {
                 keys.pop_front(); active=false; release=true;
+                next_key_cycle=completed+100000;
             }
             const unsigned x = machine.rootp->top__DOT__native_x;
             const unsigned y = machine.rootp->top__DOT__native_y;
@@ -125,6 +127,9 @@ int main(int argc, char** argv) {
                 }
                 SDL_RenderPresent(renderer);
                 ++presented;
+#ifndef MGK1_NO_DIAGNOSTICS
+                if(machine.rootp->top__DOT__native_mode==0) ++bitmap_frames;
+#endif
                 if(limit) {
                     std::uint64_t hash=14695981039346656037ULL;
                     for(auto pixel:pixels) { hash^=pixel; hash*=1099511628211ULL; }
@@ -153,8 +158,8 @@ int main(int argc, char** argv) {
     std::cout<<"Master cycles: "<<completed<<"\nSeconds: "<<seconds
              <<"\nMaster cycles/s: "<<completed/seconds<<"\nPresented frames: "<<presented
              <<"\nRaster FPS: "<<presented/seconds<<"\nChanged frames: "<<changed
-             <<"\nFinal frame hash: "<<previous_hash<<"\nScript events: "<<next_event<<"/"<<schedule.size()<<"\n";
+             <<"\nBitmap frames: "<<bitmap_frames<<"\nFinal frame hash: "<<previous_hash<<"\nScript events: "<<next_event<<"/"<<schedule.size()<<"\n";
     SDL_StopTextInput();
     SDL_DestroyTexture(texture); SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window);
-    SDL_Quit(); return (limit && (completed!=limit || next_event!=schedule.size() || !keys.empty())) ? 1 : 0;
+    SDL_Quit(); return (limit && (completed!=limit || next_event!=schedule.size() || !keys.empty() || (!schedule.empty() && bitmap_frames==0))) ? 1 : 0;
 }
