@@ -12,6 +12,28 @@ Authoritative status: update this section with every implementation commit; dist
 
 This roadmap tracks proposed improvements and implementation progress. See README.md for the current register map. Preserve the existing browser simulator, CPU register interface, VRAM addresses, three display modes, 64 sprites and saved demo ROMs wherever possible. The experimental FPGA backend has not yet been simulation- or synthesis-validated.
 
+## Planned: companion native emulator and 65CE02 CPU (2026-12-21)
+
+Approved development scope; neither item is implemented or validated by this specification update. Prioritize the companion emulator to enable application development on the existing MGK-1 baseline, then qualify the CPU upgrade against both implementations.
+
+### Companion native emulator
+
+- Build an independent native C++ functional emulator alongside the Verilator RTL simulator, targeting the same MGK-1 specification and existing firmware, executable files, SD images, memory map, register definitions and KERNAL ABI. Reuse the SDL frontend and host-side infrastructure where practical, but implement guest-visible device behavior independently from RTL logic.
+- Initial target: real-time operation at the existing 8 MHz guest CPU setting on the development host, plus uncapped/headless mode for application development and benchmarks. Measure achieved throughput; do not assume the target is met.
+- Execute CPU instructions directly; use event-driven guest time for video/raster/frame timing, IRQ/NMI, timers, DMA and autonomous peripherals. Implement documented busy/completion, arbitration, side effects, fixed-point arithmetic, ordering, and scheduled page presentation. Fast paths must not change guest-visible behavior; split or schedule transfers when intermediate visibility matters.
+- Cover the existing hardware baseline, including RAM/ROM banking, MMIO, REU/VRAM DMA, video modes, palette/sprites, GDC/geometry acceleration, keyboard, storage and implemented interrupt/peripheral features. Track unsupported or timing-approximate features explicitly. Keep hardware timing validation and FPGA sign-off in RTL, not the functional emulator.
+- Share regression programs and deterministic initial conditions/input schedules between the native emulator and RTL. Provide optional instruction-retirement traces (PC, opcode, registers, flags), memory/MMIO transactions, peripheral events and checkpoint comparisons of RAM, VRAM, rendered frame hashes and disk contents. Report the first meaningful divergence; distinguish expected timing differences from architectural differences.
+- Treat the two implementations as independent diagnostic controls: emulator-only success suggests an RTL problem; RTL-only success suggests an emulator problem or missing specification; failure in both suggests application, shared firmware or specification issues. These are investigation leads, not proof.
+- Suggested milestones: CPU/memory/ROM boot; BASIC/KERNAL and storage; video and interrupts; DMA and graphics accelerators; full regression parity and performance profiling. Existing RTL simulator remains maintained and selectable.
+
+### 65CE02 CPU upgrade
+
+- Target documented 65CE02 instruction-set compatibility as an enhanced CPU option, including the Z register, relocatable base/zero page, extended addressing and branch modes, stack behavior, and architecturally defined flags, decimal arithmetic and interrupt behavior. Preserve compatibility with documented instructions used by existing MGK-1 firmware and applications; audit opcode collisions, undocumented legacy opcodes, timing assumptions and CPU-personality differences.
+- Keep the current CPU core available as an independently selectable reference/rollback until the new core is qualified. Maintain the established MGK-1 memory map, ROM banking, MMIO, DMA, IRQ/NMI and KERNAL ABI; update firmware conventions for new CPU state, including interrupt preservation where applicable. Do not import 4510 memory mapping or 45GS02 extensions as part of this scope.
+- Evaluate existing 65CE02/4510-compatible cores (including the MEGA65 45GS02 VHDL implementation as a possible reference); verify license, dependencies, synthesizability and suitability for the SystemVerilog/Verilator toolchain before reuse. Exact implementation choice remains open.
+- Aim to eliminate redundant instruction cycles where feasible. Instruction prefetch, ready/valid memory handshakes and elastic pipelining are candidate microarchitectural improvements; a truly clockless implementation is exploratory, not required for the upgrade. Preserve ordered guest-visible bus effects, self-modifying code coherence, interrupt boundaries and avoid speculative side-effecting MMIO reads.
+- Add a corresponding 65CE02 mode to the native emulator; validate both against independent instruction/flag/addressing/interrupt tests, existing 6502-mode regression programs, and 65CE02-specific test binaries built with ca65. Compare architectural state and observable device events, not mandatory equality of old CPU cycle counts. Update the documented CPU timing model and benchmark latency, throughput and RTL simulation performance separately.
+
 ## 1. Hardware reliability and FPGA readiness
 
 | Priority | Task | Goal |
