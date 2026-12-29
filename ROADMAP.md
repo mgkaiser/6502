@@ -34,6 +34,13 @@ Approved development scope; neither item is implemented or validated by this spe
 - Aim to eliminate redundant instruction cycles where feasible. Instruction prefetch, ready/valid memory handshakes and elastic pipelining are candidate microarchitectural improvements; a truly clockless implementation is exploratory, not required for the upgrade. Preserve ordered guest-visible bus effects, self-modifying code coherence, interrupt boundaries and avoid speculative side-effecting MMIO reads.
 - Add a corresponding 65CE02 mode to the native emulator; validate both against independent instruction/flag/addressing/interrupt tests, existing 6502-mode regression programs, and 65CE02-specific test binaries built with ca65. Compare architectural state and observable device events, not mandatory equality of old CPU cycle counts. Update the documented CPU timing model and benchmark latency, throughput and RTL simulation performance separately.
 
+## Proposed subproject: MGK# language (2026-12-29)
+
+- Design exploration only: a C-like structured assembly language with inline ca65, readable source-to-source translation, 16-bit-oriented calling conventions, and relocatable direct/base-page stack frames.
+- Optional REU far heap: explicit owned region, fixed N × M whole-object cache buffers (M = maximum object size), managed handles, bidirectional residency tracking, DMA fetch on miss and dirty writeback on eviction. No coherence with direct DMA into the managed region.
+- Position-independent code and executable overlays are a separate workstream, not part of the far-heap implementation.
+- See [MGK# language design](MGKSHARP.md) for the captured design, open decisions and proposed milestones. No implementation or validation is claimed.
+
 ## 1. Hardware reliability and FPGA readiness
 
 | Priority | Task | Goal |
