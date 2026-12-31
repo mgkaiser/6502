@@ -594,7 +594,8 @@ Original GRAPHICS/CAMERA.PRG renders with no firmware changes and
 passes pause/zoom/reset/Escape checks. Displayed scene frames are
 distinct from host FPS; 99 actual page flips in 16M virtual cycles
 (49.5 scene FPS with interval 2 at the emulator's 8 MHz master clock)
-were observed. Its original color 160 is black in the default palette;
+were observed. Linux SDL emulator CI and shared/FPGA RTL CI passed on
+commit aa73021; this is simulation, not board qualification. Its original color 160 is black in the default palette;
 the test counts indexed drawing pixels independently of RGB output.
 
 ## 7. Math accelerator
@@ -892,7 +893,7 @@ Rebuilding firmware is a separate procedure in the root README.
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons | Implemented; LIST.BAS 5/5, KERNAL and rectangle/triangle demo tested | Implemented |
 | Math accelerator (integer, Q8.8, trig) | Implemented; all 8 commands, 256 trig phases, original BASIC hardware tests 6/6 and 5/5, KERNAL wrappers | Implemented |
-| REU geometry (including automatic scene submit/present) | Implemented; bulk, polygon, scene, object, lighting, sorted and auto modes; CAMERA.PRG tested; timing approximate | Implemented; sorted-object stride corrected; qualification pending |
+| REU geometry (including automatic scene submit/present) | Implemented; bulk, polygon, scene, object, lighting, sorted and auto modes; CAMERA.PRG tested; timing approximate | Implemented; sorted-object stride corrected, RTL CI aa73021 passed; physical board qualification pending |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
 
 User-confirmed XQuartz output works in text/tile modes 1 and 2.
