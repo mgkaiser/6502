@@ -1,0 +1,5 @@
+# Master cycle followed by a BASIC command. Same format as native/graphics-workload.txt.
+1000000 CATALOG
+4000000 CHDIR "TESTS"
+7000000 LOAD "ALL.BAS"
+10000000 RUN

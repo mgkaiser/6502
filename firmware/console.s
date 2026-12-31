@@ -92,6 +92,45 @@ boot:
  sta $bff3
  inx
  bne @f7
+ ; Initialize RGBI and fifteen intensity ramps at $3FD00.
+ stz $bff0
+ lda #$fd
+ sta $bff1
+ lda #3
+ sta $bff2
+ ldx #0
+@rgbi:
+ lda default_rgbi,x
+ sta $bff3
+ inx
+ cpx #48
+ bne @rgbi
+ ; Each ramp has 16 levels, from black to its full hue.
+ ldx #0
+@ramp:
+ ldy #0
+@level:
+ tya
+ jsr palette_scale
+ sta $bff3
+ inx
+ tya
+ jsr palette_scale
+ sta $bff3
+ inx
+ tya
+ jsr palette_scale
+ sta $bff3
+ dex
+ dex
+ iny
+ cpy #16
+ bne @level
+ inx
+ inx
+ inx
+ cpx #45
+ bne @ramp
  lda #$fa
  sta $bff0
  lda #$ff
@@ -122,6 +161,27 @@ boot:
  lda #1
  sta $bffd
  jmp $c000
+; A=level, X=component index; preserve X/Y.
+palette_scale:
+ phy
+ tay
+ lda #0
+ cpy #0
+ beq @done
+ clc
+@add:
+ adc default_steps,x
+ dey
+ bne @add
+@done:
+ ply
+ rts
+default_rgbi:
+ .byte $00,$00,$00,$00,$00,$aa,$00,$aa,$00,$00,$aa,$aa,$aa,$00,$00,$aa,$00,$aa,$aa,$55,$00,$aa,$aa,$aa
+ .byte $55,$55,$55,$55,$55,$ff,$55,$ff,$55,$55,$ff,$ff,$ff,$55,$55,$ff,$55,$ff,$ff,$ff,$55,$ff,$ff,$ff
+default_steps:
+ .byte $11,$11,$11,$11,$00,$00,$11,$06,$00,$11,$0b,$00,$11,$11,$00,$0b,$11,$00,$00,$11,$00,$00,$11,$0b
+ .byte $00,$11,$11,$00,$0b,$11,$00,$00,$11,$0b,$00,$11,$11,$00,$11,$11,$00,$06,$11,$0b,$06
 indices: .byte 3,4,5,6,7,8,9,10,11,18,19,20
 values: .byte 0,$40,0,0,$44,0,0,$48,0,0,$50,0
 fill:

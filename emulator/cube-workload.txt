@@ -1,0 +1,3 @@
+# Original math-driven native 3D demo; Escape returns to BASIC.
+1000000 CHDIR "GRAPHICS"
+3000000 BRUN "CUBELIVE.PRG"

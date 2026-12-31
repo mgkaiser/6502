@@ -25,14 +25,6 @@ module mgk_geometry_clip(
  wire [47:0] hi=ain?a:next_vertex;
  wire [15:0] distance=plane-lo[47:32];
  wire [15:0] span=hi[47:32]-lo[47:32];
- wire [16:0] trial={rem[15:0],dividend[31]};
- wire take=trial>={1'b0,den};
- wire [31:0] nq={q[30:0],take};
- wire [15:0] delta=neg?(16'b0-nq[15:0]):nq[15:0];
- wire [47:0] low_hold=($signed(a[47:32])<$signed(b[47:32]))?a:b;
- wire [47:0] high_hold=($signed(a[47:32])<$signed(b[47:32]))?b:a;
- wire [15:0] sx=low_hold[15:0]+delta;
- wire [15:0] sy=low_hold[31:16]+delta;
  task divide_axis;
  input [15:0] low_coord,high_coord,num,divisor;
  reg signed [16:0] diff;
@@ -73,7 +65,23 @@ module mgk_geometry_clip(
  advance;
  end
  end
- DIV_X,DIV_Y:begin
+ DIV_X,DIV_Y:begin : active_division
+ reg [16:0] trial;
+ reg take;
+ reg [31:0] nq;
+ reg [15:0] delta;
+ reg [47:0] low_hold;
+ reg [47:0] high_hold;
+ reg [15:0] sx;
+ reg [15:0] sy;
+ trial={rem[15:0],dividend[31]};
+ take=trial>={1'b0,den};
+ nq={q[30:0],take};
+ delta=neg?(16'b0-nq[15:0]):nq[15:0];
+ low_hold=($signed(a[47:32])<$signed(b[47:32]))?a:b;
+ high_hold=($signed(a[47:32])<$signed(b[47:32]))?b:a;
+ sx=low_hold[15:0]+delta;
+ sy=low_hold[31:16]+delta;
  dividend<={dividend[30:0],1'b0};q<=nq;rem<=take?trial-{1'b0,den}:trial;steps<=steps-1'b1;
  if(steps==1)begin
  if(state==DIV_X)begin ix<=sx[15:0];divide_axis(low_hold[31:16],high_hold[31:16],plane-low_hold[47:32],high_hold[47:32]-low_hold[47:32]);state<=DIV_Y;end

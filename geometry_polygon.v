@@ -14,11 +14,6 @@ module mgk_geometry_polygon(
  reg [2:0] state;
  reg cull;
  reg signed [39:0] area;
- wire [4:0] next_i=(i==cn-1)?5'd0:i+5'd1;
- wire signed [15:0] ax=work[i*48+:16],ay=work[i*48+16+:16];
- wire signed [15:0] bx=work[next_i*48+:16],by=work[next_i*48+16+:16];
- wire signed [31:0] cross_a=ax*by,cross_b=ay*bx;
- wire signed [39:0] area_next=area+{{8{cross_a[31]}},cross_a}-{{8{cross_b[31]}},cross_b};
  reg [4:0] n,i;
  reg [767:0] source,camera;
  reg [815:0] work;
@@ -58,7 +53,16 @@ module mgk_geometry_polygon(
  end
  else begin i<=i+1'b1;state<=PROJ;end
  end
- CULL:begin
+ CULL:begin : active_cull
+ reg [4:0] next_i;
+ reg signed [15:0] ax,ay,bx,by;
+ reg signed [31:0] cross_a,cross_b;
+ reg signed [39:0] area_next;
+ next_i=(i==cn-1)?5'd0:i+5'd1;
+ ax=work[i*48+:16];ay=work[i*48+16+:16];
+ bx=work[next_i*48+:16];by=work[next_i*48+16+:16];
+ cross_a=ax*by;cross_b=ay*bx;
+ area_next=area+{{8{cross_a[31]}},cross_a}-{{8{cross_b[31]}},cross_b};
  area<=area_next;
  if(i==cn-1)begin
   if(area_next<0)begin result<=work;out_count<=cn;end

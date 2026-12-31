@@ -3,7 +3,13 @@
 // SPI SDHC model, volatile 4 MiB backing store. No filesystem shortcuts.
 // Sample MOSI on rising edge, shift MISO on falling edge.
 module sd_card_sim(input cs_n,sclk,mosi,output miso);
- reg [7:0] storage[0:4194303];
+ // Host image load/save is restricted to the native simulation harness.
+ // No change to the SPI state machine or hardware-visible registers.
+ reg [7:0] storage[0:4194303]
+ `ifdef VERILATOR
+ /* verilator public_flat_rw */
+ `endif
+ ;
  reg [7:0] inbyte,outbyte;
  reg [2:0] bits;
  reg [2:0] cmdpos;
@@ -87,3 +93,4 @@ module sd_card_sim(input cs_n,sclk,mosi,output miso);
  end
 endmodule
 `endif
+

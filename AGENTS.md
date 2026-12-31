@@ -1,0 +1,30 @@
+# MGK-1 repository development instructions
+
+- Read PROGRAMMERS_REFERENCE.md and the active ROADMAP.md section before
+  changing the guest machine. The independent C++ emulator is the primary
+  application-development target; Verilator is the RTL reference, and
+  further simulator performance tuning is backlog unless requested.
+- Update PROGRAMMERS_REFERENCE.md **in the same commit** as any change
+  affecting the memory or zero-page map, I/O registers, interrupts, CPU
+  behavior, ROM/KERNAL ABI, file/descriptor formats, device timing, or
+  emulator-versus-RTL feature parity. Update the corresponding ca65 include,
+  examples and tests as needed. Do not repurpose reserved addresses or
+  renumber established public ABI entries silently.
+- Run `python3 scripts/check_programmers_reference.py`. If a tracked source
+  changed, audit it and update the reference where necessary, then run
+  `python3 scripts/check_programmers_reference.py --refresh-fingerprints`.
+  Commit the reference along with the audited sources. Add new ABI-defining
+  source files to the checker's SOURCES list. Do not refresh fingerprints
+  merely to silence a test failure; review the actual behavior changes.
+- Keep confirmed operation, source-derived descriptions, unqualified
+  behavior and future plans clearly separated. Record new validation
+  results and remaining gaps; do not assume FPGA or emulator parity.
+- Run the relevant emulator/RTL regressions. Keep the stable test result
+  path `build/results.txt` so the existing SCP command continues to work.
+  Run graphics demos after CHDIR "GRAPHICS". Test against volatile or
+  isolated SD media; never overwrite the user's persistent shared card.
+- Keep the board-facing FPGA and shared native RTL interfaces in the parity
+  audit. Run `bash native/rtl-test.sh` when Icarus/Verilator are installed;
+  the FPGA top and FPGA-specific video/REU/list tests are distinct from
+  the emulator regression. Record known differences and untested hardware
+  features explicitly; never infer FPGA acceptance from emulator tests.

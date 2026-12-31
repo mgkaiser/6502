@@ -14,20 +14,28 @@ module mgk_geometry_accel(
  reg [1:0] row,col;
  reg signed [39:0] acc;
  reg [47:0] pending;
- wire [3:0] idx={2'b0,row}+({2'b0,col}*4'd3);
- wire signed [15:0] a=m[idx*16+:16];
- wire signed [15:0] b=v[col*16+:16];
- wire signed [31:0] product=a*b;
- wire signed [39:0] total=acc+{{8{product[31]}},product};
- wire signed [15:0] offset=t[row*16+:16];
- wire signed [39:0] scaled={{8{total[39]}},total[39:8]};
- wire signed [39:0] shifted=scaled+{{24{offset[15]}},offset};
  always @(posedge clk) begin
   if(reset) begin busy<=0;done<=0;error<=0;result<=0;row<=0;col<=0;acc<=0;pending<=0;m<=0;v<=0;t<=0;end
   else if(!busy && start) begin
    m<=matrix;v<=vertex;t<=translation;row<=0;col<=0;acc<=0;
    busy<=1;done<=0;error<=0;pending<=0;
-  end else if(busy) begin
+  end else if(busy) begin : active_mac
+   reg [3:0] idx;
+   reg signed [15:0] a;
+   reg signed [15:0] b;
+   reg signed [31:0] product;
+   reg signed [39:0] total;
+   reg signed [15:0] offset;
+   reg signed [39:0] scaled;
+   reg signed [39:0] shifted;
+   idx={2'b0,row}+({2'b0,col}*4'd3);
+   a=m[idx*16+:16];
+   b=v[col*16+:16];
+   product=a*b;
+   total=acc+{{8{product[31]}},product};
+   offset=t[row*16+:16];
+   scaled={{8{total[39]}},total[39:8]};
+   shifted=scaled+{{24{offset[15]}},offset};
    if(col!=2) begin acc<=total;col<=col+1'b1;end
    else if(shifted>40'sd32767 || shifted< -40'sd32768) begin busy<=0;error<=1;done<=0;end
    else begin

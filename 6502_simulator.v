@@ -26,7 +26,11 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   output [31:0] rgb;
 
   // 65C02 program memory bus.
-  wire [15:0] addr_bus;
+  wire [15:0] addr_bus
+ `ifndef MGK1_NO_DIAGNOSTICS
+ /* verilator public_flat_rd */
+ `endif
+;
   wire [7:0] data_bus_in;
   wire [7:0] data_bus_out;
   wire write_enable;
@@ -47,11 +51,20 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
   wire video_dma_request,video_dma_we,video_dma_grant;
   wire [17:0] video_dma_addr;
   wire [7:0] video_dma_din,video_dma_dout;
-  wire ready, dma_grant, dma_busy, dma_event, dma_we, dma_request;
+  wire ready
+ `ifndef MGK1_NO_DIAGNOSTICS
+ /* verilator public_flat_rd */
+ `endif
+;
+  wire dma_grant, dma_busy, dma_event, dma_we, dma_request;
   wire [15:0] dma_addr;
   wire [7:0] dma_data, reu_data;
   wire reu_select = addr_bus[15:4]==12'hBFC;
-  wire cpu_tick;
+  wire cpu_tick
+ `ifndef MGK1_NO_DIAGNOSTICS
+ /* verilator public_flat_rd */
+ `endif
+;
   wire [7:0] cpu_mhz;
   wire cpu_access = ready && cpu_tick && !reset;
   mgk_cpu_speed #(.SYSTEM_HZ(CPU_RATE_HZ)) cpu_speed(
@@ -68,7 +81,11 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
 
   wire [7:0] ram_data;
   wire [7:0] rom_data;
-  reg [7:0] rom_bank;
+  reg [7:0] rom_bank
+ `ifndef MGK1_NO_DIAGNOSTICS
+ /* verilator public_flat_rd */
+ `endif
+;
   wire bank_select = addr_bus == 16'hBFFD;
   always @(posedge clk) begin
     if (reset) rom_bank <= 8'd0;
@@ -185,4 +202,26 @@ module top(clk, reset, hsync, vsync, rgb, keycode, keystrobe);
     .dma_din(video_dma_din),.dma_dout(video_dma_dout),.dma_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error),.auto_present(auto_present),.auto_page(auto_page)
   );
 
+`ifdef VERILATOR
+  wire [8:0] native_x /* verilator public_flat_rd */ = video.hpos;
+  wire [8:0] native_y /* verilator public_flat_rd */ = video.vpos;
+`ifndef MGK1_NO_DIAGNOSTICS
+  wire [1:0] native_mode /* verilator public_flat_rd */ = video.display_mode;
+`endif
+`ifndef MGK1_NO_DIAGNOSTICS
+  wire [17:0] native_base /* verilator public_flat_rd */ = video.vram.bitmap_base;
+`endif
+`ifndef MGK1_NO_DIAGNOSTICS
+  wire [17:0] native_pixel_addr /* verilator public_flat_rd */ = video.vram.pixel_addr;
+`endif
+`ifndef MGK1_NO_DIAGNOSTICS
+  wire [7:0] native_index /* verilator public_flat_rd */ = video.vram.pixel_index;
+`endif
+`ifndef MGK1_NO_DIAGNOSTICS
+  wire [7:0] native_first /* verilator public_flat_rd */ = video.vram.mem[65536];
+`endif
+`ifndef MGK1_NO_DIAGNOSTICS
+  wire [23:0] native_palette1 /* verilator public_flat_rd */ = {video.vram.mem[18'h3fd03],video.vram.mem[18'h3fd04],video.vram.mem[18'h3fd05]};
+`endif
+`endif
 endmodule

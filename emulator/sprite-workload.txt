@@ -1,0 +1,4 @@
+# Load the original SD sprite demo and leave it waiting for a key.
+1000000 CHDIR "GRAPHICS"
+4000000 LOAD "SPACE.BAS"
+7000000 RUN

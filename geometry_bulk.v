@@ -33,7 +33,7 @@ module mgk_geometry_bulk #(parameter A=18)(
  mgk_geometry_accel mac(clk,reset,busy && state==LAUNCH,m,vertex,t,mac_busy,mac_done,mac_error,result);
  assign request=busy && (state==READ || state==WRITE);
  assign write=state==WRITE;
- assign address=(write?dst:src)+{21'b0,byte_index};
+ assign address=request?((write?dst:src)+{21'b0,byte_index}):24'd0;
  assign wdata=output_vertex[byte_index*8+:8];
  always @(posedge clk) begin
   if(reset) begin busy<=0;done<=0;error<=0;completed<=0;state<=READ;src<=0;dst<=0;remaining<=0;byte_index<=0;read_last<=0;write_last<=0;vertex<=0;t<=0;m<=0;project_mode<=0;f<=0;n<=0;cx<=0;cy<=0;end

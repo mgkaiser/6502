@@ -1,5 +1,7 @@
 # Geometry interfaces
 
+**Current implementation:** the shared REU RTL and independent C++ emulator support the complete command set described below, including automatic GDC submission and scheduled presentation. Historical phase notes below describe development checkpoints, not present limitations. See [programmer reference §6](../PROGRAMMERS_REFERENCE.md#6-reu-dma-and-geometry) for the current register contract and qualification status. Projection screen XY and focal/center are integer pixels, near depth and output Z are Q8.8 (the early standalone description is superseded). The sorted-object prepass uses the same 122-byte record stride as the rendering pass. The functional emulator schedules chunk completion at estimated master-clock deadlines, not individual RTL cycles.
+
 Existing firmware F036 matrix, F039 transform, F03C dot, F03F cross, F042 bulk and F045 segment intersection use the extended descriptor documented in KERNAL.md. CUBEMAT contains demo-local convex quad near clipping, projected winding, face depth sort, uniform scale and translation. These are not yet callable KERNAL polygon services.
 
 ## Phase 5.1 hardware contract

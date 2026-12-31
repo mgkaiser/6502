@@ -167,6 +167,16 @@ module reu_tb;
   dut.mem[18'h575]=1;
   wr(15,8'he4);wait(!busy);status(2);
   if(dut.mem[18'h609]!==5||dut.mem[18'h608]!==1)$fatal(1,"object list");
+  wr(0,2);status(0);
+  // Sorted object-local records must step by 122 bytes in BOTH passes.
+  // Clone the first face, translate the second one farther along Z,
+  // and verify far-to-near order (different colors).
+  for(i=0;i<122;i=i+1)dut.mem[18'h57a+i]=dut.mem[18'h500+i];
+  dut.mem[18'h57b]=10;
+  dut.mem[18'h5f3]=1; // second object's translation Z high byte
+  dut.mem[18'h306]=2;
+  wr(15,8'hec);wait(!busy);status(2);
+  if(dut.mem[18'h60e]!==10||dut.mem[18'h60a]!==3||dut.mem[18'h61d]!==9)$fatal(1,"sorted object stride");
   wr(0,2);status(0);dut.mem[18'h32b]=1;
   dut.mem[18'h306]=2;wr(15,8'ha0);wait(!busy);status(4);wr(0,4);status(0);
   $display("REU POLYGON PASS");

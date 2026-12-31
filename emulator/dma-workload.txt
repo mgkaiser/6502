@@ -1,0 +1,4 @@
+# Original SD REU page slideshow; any key exits and restores text/palette.
+1000000 CHDIR "GRAPHICS"
+4000000 LOAD "DMASHOW.BAS"
+7000000 RUN

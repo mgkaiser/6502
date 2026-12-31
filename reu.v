@@ -41,6 +41,20 @@ module mgk_reu #(parameter A=18)(
  wire [16:0] length = len_cfg==0 ? 17'd65536 : {1'b0,len_cfg};
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
+`ifdef MGK1_NO_GEOMETRY
+ wire [4:0] geom_cfg_state=0;
+ reg geom_error_latch;
+ wire geom_done_latch=0;
+ assign auto_start=0; assign auto_addr=0; assign auto_length=0; assign auto_present=0; assign auto_page=0;
+ assign busy=state!=IDLE;
+ always @(posedge clk) begin
+  if(reset) geom_error_latch<=0;
+  else if(cs && we && !busy) begin
+   if((addr==0 && din[2]) || (addr==1 && din[7])) geom_error_latch<=0;
+   if(addr==15 && din[7]) geom_error_latch<=1;
+  end
+ end
+`else
  reg [4:0] geom_cfg_state;
  reg scene_mode,scene_sort,sort_pass;
  reg [8:0] sort_face,sort_scan;
@@ -50,11 +64,6 @@ module mgk_reu #(parameter A=18)(
  reg signed [39:0] sort_depth[0:255];
  reg [255:0] sort_used;
  reg [4:0] sort_vertex;
- wire signed [15:0] sort_x=poly_vertices[sort_vertex*48+:16],sort_y=poly_vertices[sort_vertex*48+16+:16],sort_z=poly_vertices[sort_vertex*48+32+:16];
- wire signed [15:0] sort_mx=geom_desc[96+:16],sort_my=geom_desc[144+:16],sort_mz=geom_desc[192+:16];
- wire signed [31:0] sort_px=sort_x*sort_mx,sort_py=sort_y*sort_my,sort_pz=sort_z*sort_mz;
- wire signed [39:0] sort_key={{8{sort_px[31]}},sort_px}+{{8{sort_py[31]}},sort_py}+{{8{sort_pz[31]}},sort_pz};
- wire signed [39:0] sort_next=(sort_vertex==0||sort_key>sort_max)?sort_key:sort_max;
  reg [15:0] scene_left;
  reg [23:0] scene_src,scene_dst;
  reg [4:0] scene_n;
@@ -73,19 +82,11 @@ module mgk_reu #(parameter A=18)(
  reg [4:0] object_byte,object_vertex;
  wire object_busy,object_done,object_error;
  wire [47:0] object_result;
- mgk_geometry_accel object_mac(clk,reset,geom_cfg_state==25,object_transform[143:0],poly_vertices[object_vertex*48+:48],object_transform[191:144],object_busy,object_done,object_error,object_result);
- wire signed [16:0] ux=$signed(poly_vertices[48+:16])-$signed(poly_vertices[0+:16]);
- wire signed [16:0] uy=$signed(poly_vertices[64+:16])-$signed(poly_vertices[16+:16]);
- wire signed [16:0] uz=$signed(poly_vertices[80+:16])-$signed(poly_vertices[32+:16]);
- wire signed [16:0] vx=$signed(poly_vertices[96+:16])-$signed(poly_vertices[0+:16]);
- wire signed [16:0] vy=$signed(poly_vertices[112+:16])-$signed(poly_vertices[16+:16]);
- wire signed [16:0] vz=$signed(poly_vertices[128+:16])-$signed(poly_vertices[32+:16]);
- wire signed [34:0] nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
- wire [34:0] ax=nx[34]?-nx:nx,ay=ny[34]?-ny:ny,az=nz[34]?-nz:nz;
- wire [36:0] norm={2'b0,ax}+{2'b0,ay}+{2'b0,az};
- wire [38:0] light4={2'b0,az,2'b0};
- wire [38:0] norm3={2'b0,norm}+({2'b0,norm}<<1);
- wire [1:0] shade=(!nz[34]||norm==0)?2'd0:light4>=norm3?2'd3:light4>=({2'b0,norm}<<1)?2'd2:light4>={2'b0,norm}?2'd1:2'd0;
+`ifdef MGK1_NO_OBJECT
+ assign object_busy=0; assign object_done=0; assign object_error=1; assign object_result=0;
+`else
+ mgk_geometry_accel object_mac(clk,reset,geom_cfg_state==25,object_transform[143:0],(geom_cfg_state==25?poly_vertices[object_vertex*48+:48]:48'd0),object_transform[191:144],object_busy,object_done,object_error,object_result);
+`endif
  wire [4:0] input_count=scene_mode?scene_n:geom_desc[48+:5];
  wire [24:0] scene_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*{1'b0,face_stride});
  wire [24:0] scene_dst_end={1'b0,geom_desc[24+:24]}+({9'b0,geom_desc[48+:16]}*25'd64)+25'd10;
@@ -96,23 +97,52 @@ module mgk_reu #(parameter A=18)(
  wire [7:0] first_len=split?8'd41:8'd9+{2'b0,final_count,1'b0};
  wire [7:0] second_len=8'd9+(({3'b0,final_count}-8'd14)<<1);
  wire [7:0] list_len=final_count<3?0:first_len+(split?second_len:0);
- wire second=split&&gdc_index>=first_len;
- wire [7:0] field=second?gdc_index-first_len:gdc_index;
- wire [7:0] vertex_num=(field-8'd9)>>1;
- wire [7:0] vertex_idx=second&&vertex_num!=0?vertex_num+8'd14:vertex_num;
  reg [7:0] gdc_byte;
  always @* begin
  gdc_byte=0;
+ if(geom_cfg_state==13) begin : active_serialization
+ reg second;
+ reg [7:0] field;
+ second=split&&gdc_index>=first_len;
+ field=second?gdc_index-first_len:gdc_index;
  if(gdc_index==list_len)gdc_byte=8'hff;
  else case(field)
  0:gdc_byte=5;
  1:gdc_byte=second?{3'b0,final_count}-8'd14:split?8'd16:{3'b0,final_count};
- 5:gdc_byte=scene_mode?(scene_light?{scene_color[7:2],shade}:scene_color):geom_desc[320+:8];
+ 5:begin
+ if(scene_mode && scene_light) begin : active_lighting
+ reg signed [16:0] ux,uy,uz,vx,vy,vz;
+ reg signed [34:0] nx,ny,nz;
+ reg [34:0] ax,ay,az;
+ reg [36:0] norm;
+ reg [38:0] light4,norm3;
+ reg [1:0] shade;
+ ux=$signed(poly_vertices[48+:16])-$signed(poly_vertices[0+:16]);
+ uy=$signed(poly_vertices[64+:16])-$signed(poly_vertices[16+:16]);
+ uz=$signed(poly_vertices[80+:16])-$signed(poly_vertices[32+:16]);
+ vx=$signed(poly_vertices[96+:16])-$signed(poly_vertices[0+:16]);
+ vy=$signed(poly_vertices[112+:16])-$signed(poly_vertices[16+:16]);
+ vz=$signed(poly_vertices[128+:16])-$signed(poly_vertices[32+:16]);
+ nx=uy*vz-uz*vy;ny=uz*vx-ux*vz;nz=ux*vy-uy*vx;
+ ax=nx[34]?-nx:nx;ay=ny[34]?-ny:ny;az=nz[34]?-nz:nz;
+ norm={2'b0,ax}+{2'b0,ay}+{2'b0,az};
+ light4={2'b0,az,2'b0};
+ norm3={2'b0,norm}+({2'b0,norm}<<1);
+ shade=(!nz[34]||norm==0)?2'd0:light4>=norm3?2'd3:light4>=({2'b0,norm}<<1)?2'd2:light4>={2'b0,norm}?2'd1:2'd0;
+ gdc_byte={scene_color[7:2],shade};
+ end else gdc_byte=scene_mode?scene_color:geom_desc[320+:8];
+ end
  6:gdc_byte=geom_desc[328+:8];
  7:gdc_byte=geom_desc[336+:8];
  8:gdc_byte=scene_mode?surface_base[23:16]:geom_desc[344+:8];
- default:if(field>=9)gdc_byte=final_result[vertex_idx*48+(field[0]?0:16)+:8];
+ default:if(field>=9) begin : active_vertex
+ reg [7:0] vertex_num,vertex_idx;
+ vertex_num=(field-8'd9)>>1;
+ vertex_idx=second&&vertex_num!=0?vertex_num+8'd14:vertex_num;
+ gdc_byte=result_byte({6'b0,vertex_idx}*14'd48+(field[0]?14'd0:14'd16));
+ end
  endcase
+ end
  end
  reg [6:0] poly_index;
  reg [767:0] poly_vertices;
@@ -123,12 +153,27 @@ module mgk_reu #(parameter A=18)(
  wire [4:0] view_count;
  wire [1007:0] view_result;
  wire [4:0] final_count=poly_view?view_count:poly_count;
- wire [1007:0] final_result=poly_view?view_result:{192'b0,poly_result};
+ function [7:0] result_byte;
+ input [13:0] bit_index;
+ begin
+ if(poly_view) result_byte=view_result[bit_index+:8];
+ else if(bit_index<816) result_byte=poly_result[bit_index+:8];
+ else result_byte=8'b0;
+ end
+ endfunction
+`ifdef MGK1_NO_VIEWPORT
+ assign view_busy=0; assign view_done=0; assign view_error=1; assign view_count=0; assign view_result=0;
+`else
  mgk_viewport_clip viewport(clk,reset,view_start,poly_count,poly_result,view_busy,view_done,view_error,view_count,view_result);
+`endif
  wire [24:0] poly_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*25'd6);
  wire [24:0] poly_dst_end={1'b0,geom_desc[24+:24]}+(poly_gdc?25'd127:poly_view?25'd127:25'd103);
- wire [7:0] poly_write_byte=poly_index==0?{3'b0,final_count}:final_result[(poly_index-1)*8+:8];
+ wire [7:0] poly_write_byte=geom_cfg_state==9?(poly_index==0?{3'b0,final_count}:result_byte(({7'b0,poly_index}-14'd1)*14'd8)):8'd0;
+`ifdef MGK1_NO_POLYGON
+ assign poly_busy=0; assign poly_done=0; assign poly_error=1; assign poly_count=0; assign poly_result=0;
+`else
  mgk_geometry_polygon polygon(clk,reset,poly_start,input_count,poly_vertices,geom_desc[64+:144],geom_desc[208+:48],geom_desc[256+:16],geom_desc[272+:16],geom_desc[288+:16],geom_desc[304+:16],poly_cull,poly_busy,poly_done,poly_error,poly_count,poly_result);
+`endif
  reg [17:0] geom_desc_ptr;
  reg [5:0] geom_desc_index;
  reg [351:0] geom_desc;
@@ -138,15 +183,20 @@ module mgk_reu #(parameter A=18)(
  wire geom_mem_request,geom_mem_write;
  wire [23:0] geom_mem_addr;
  wire [7:0] geom_mem_wdata;
- wire [7:0] geom_mem_rdata=mem[geom_mem_addr[A-1:0]];
- wire geom_mem_fault=geom_mem_addr >= (24'd1<<A);
+ wire [7:0] geom_mem_rdata=(geom_mem_request && !geom_mem_write && !geom_mem_fault)?mem[geom_mem_addr[A-1:0]]:8'd0;
+ wire geom_mem_fault=geom_mem_request && (geom_mem_addr >= (24'd1<<A));
  assign busy=(state!=IDLE)||(geom_cfg_state!=0)||geom_bulk_busy;
+`ifdef MGK1_NO_BULK
+ assign geom_bulk_busy=0; assign geom_bulk_done=0; assign geom_bulk_error=1; assign geom_mem_request=0; assign geom_mem_write=0; assign geom_mem_addr=0; assign geom_mem_wdata=0;
+`else
  mgk_geometry_bulk #(.A(A)) geometry_bulk(.clk(clk),.reset(reset),.start(geom_start),
   .source(geom_desc[0+:24]),.destination(geom_desc[24+:24]),.count(geom_desc[48+:16]),
   .matrix(geom_desc[64+:144]),.translation(geom_desc[208+:48]),
   .busy(geom_bulk_busy),.done(geom_bulk_done),.error(geom_bulk_error),.completed(),
   .request(geom_mem_request),.write(geom_mem_write),.address(geom_mem_addr),.wdata(geom_mem_wdata),
   .rdata(geom_mem_rdata),.ready(geom_mem_request),.fault(geom_mem_fault),.project_enable(geom_project_mode),.focal(geom_desc[256+:16]),.near_z(geom_desc[272+:16]),.center_x(geom_desc[288+:16]),.center_y(geom_desc[304+:16]));
+`endif
+`endif
  assign ram_request=(state!=IDLE) && operation<2;
  assign ram_addr=host;
  assign vram_addr=video_addr;
@@ -197,11 +247,13 @@ module mgk_reu #(parameter A=18)(
     10:irq_enable<=din[0];11:fill_cfg<=din;
     default:;
    endcase
+`ifndef MGK1_NO_GEOMETRY
    if(geom_cfg_state==13) mem[(scene_mode?scene_dst:geom_desc[24+:24])+{16'b0,gdc_index}]<=gdc_byte;
    if(geom_cfg_state==14)mem[scene_dst+{16'b0,gdc_index}]<=clear_byte;
    if(geom_cfg_state==19)mem[scene_dst]<=8'hff;
    if(geom_cfg_state==9) mem[geom_desc[24+:24]+{17'b0,poly_index}]<=poly_write_byte;
    if(geom_mem_request && geom_mem_write && !geom_mem_fault) mem[geom_mem_addr[A-1:0]]<=geom_mem_wdata;
+`endif
    if((operation<2 && grant) || operation==2 ||
       (operation==3 && (state==WRITE || vram_grant)) ||
       (operation==4 && (state==READ || vram_grant))) case(state)
@@ -220,6 +272,7 @@ module mgk_reu #(parameter A=18)(
    endcase
   end
  end
+`ifndef MGK1_NO_GEOMETRY
 always @(posedge clk) begin
  if(reset) begin geom_cfg_state<=0;scene_mode<=0;object_transform<=0;object_byte<=0;object_vertex<=0;scene_sort<=0;sort_pass<=0;sort_face<=0;sort_scan<=0;sort_best<=0;sort_found<=0;sort_best_depth<=0;sort_max<=0;sort_used<=0;sort_vertex<=0;scene_left<=0;scene_src<=0;scene_dst<=0;scene_n<=0;scene_color<=0;geom_polygon_mode<=0;poly_cull<=0;poly_view<=0;poly_gdc<=0;gdc_index<=0;view_start<=0;poly_start<=0;poly_index<=0;poly_vertices<=0;geom_desc_ptr<=0;geom_desc_index<=0;geom_desc<=0;geom_project_mode<=0;geom_start<=0;geom_done_latch<=0;geom_error_latch<=0;end
  else begin
@@ -263,8 +316,19 @@ always @(posedge clk) begin
     if(object_error||!object_done)begin geom_error_latch<=1;geom_cfg_state<=0;end
     else begin poly_vertices[object_vertex*48+:48]<=object_result;if(object_vertex==scene_n-1)geom_cfg_state<=sort_pass?20:6;else begin object_vertex<=object_vertex+1'b1;geom_cfg_state<=25;end end
    end
-   20:begin sort_max<=sort_next;if(sort_vertex==scene_n-1)begin sort_depth[sort_face[7:0]]<=sort_next;geom_cfg_state<=21;end else sort_vertex<=sort_vertex+1'b1;end
-   21:if(sort_face+9'd1==geom_desc[48+:16])begin sort_pass<=0;gdc_index<=0;geom_cfg_state<=14;end else begin sort_face<=sort_face+1'b1;scene_src<=scene_src+24'd98;geom_cfg_state<=15;end
+   20:begin : active_sort_depth
+     reg signed [15:0] sort_x,sort_y,sort_z,sort_mx,sort_my,sort_mz;
+     reg signed [31:0] sort_px,sort_py,sort_pz;
+     reg signed [39:0] sort_key,sort_next;
+     sort_x=poly_vertices[sort_vertex*48+:16];
+     sort_y=poly_vertices[sort_vertex*48+16+:16];
+     sort_z=poly_vertices[sort_vertex*48+32+:16];
+     sort_mx=geom_desc[96+:16];sort_my=geom_desc[144+:16];sort_mz=geom_desc[192+:16];
+     sort_px=sort_x*sort_mx;sort_py=sort_y*sort_my;sort_pz=sort_z*sort_mz;
+     sort_key={{8{sort_px[31]}},sort_px}+{{8{sort_py[31]}},sort_py}+{{8{sort_pz[31]}},sort_pz};
+     sort_next=(sort_vertex==0||sort_key>sort_max)?sort_key:sort_max;
+     sort_max<=sort_next;if(sort_vertex==scene_n-1)begin sort_depth[sort_face[7:0]]<=sort_next;geom_cfg_state<=21;end else sort_vertex<=sort_vertex+1'b1;end
+   21:if(sort_face+9'd1==geom_desc[48+:16])begin sort_pass<=0;gdc_index<=0;geom_cfg_state<=14;end else begin sort_face<=sort_face+1'b1;scene_src<=scene_src+face_stride;geom_cfg_state<=15;end
    22:begin
     if(!sort_used[sort_scan[7:0]]&&(!sort_found||sort_depth[sort_scan[7:0]]>sort_best_depth))begin sort_found<=1;sort_best<=sort_scan[7:0];sort_best_depth<=sort_depth[sort_scan[7:0]];end
     if(sort_scan+9'd1==geom_desc[48+:16])geom_cfg_state<=23;else sort_scan<=sort_scan+1'b1;
@@ -278,5 +342,6 @@ always @(posedge clk) begin
   endcase
  end
 end
+`endif
 endmodule
 `endif
