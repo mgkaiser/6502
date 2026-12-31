@@ -2,9 +2,11 @@
 
 The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independent 256 KiB video memory, tile and bitmap graphics, sprites, Microsoft-derived BASIC, FAT16 storage and a KERNAL interface. Verilator is the supported simulator target on this development branch; 8-bit Studio compatibility has been retired. The FPGA backend remains experimental, not a finished physical computer.
 
-[Roadmap and development history](ROADMAP.md) · [BASIC reference](BASIC.md) · [KERNAL API](firmware/KERNAL.md) · [Interrupt controller](firmware/INTERRUPTS.md) · [Regression procedure](tests/REGRESSION.md) · [ROM allocation](ROM_MAP.md)
+[Programmer's reference](PROGRAMMERS_REFERENCE.md) · [Roadmap and development history](ROADMAP.md) · [BASIC reference](BASIC.md) · [KERNAL API](firmware/KERNAL.md) · [Interrupt controller](firmware/INTERRUPTS.md) · [Regression procedure](tests/REGRESSION.md) · [ROM allocation](ROM_MAP.md)
 
 ## Getting started
+
+The [programmer's reference](PROGRAMMERS_REFERENCE.md) is the canonical CPU, zero-page, I/O, VRAM and fixed-ROM API map. Update it with every guest-visible change; run `python3 scripts/check_programmers_reference.py` to check for drift.
 
 Native functional emulator: [build and usage](emulator/README.md). It runs BASIC including the existing 17-test regression, defaults to an interactive SDL window, and shares the persistent SD card at `build/sdcard.img` with the updated native Verilator SDL simulator. Hardware peripheral parity remains in progress. The Verilator instructions below remain valid for the RTL reference.
 

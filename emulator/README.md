@@ -6,9 +6,13 @@ baseline is feature/native-verilator-current at 094ca9a. The emulator
 uses the same generated ROM initialization and SD preload files as the
 RTL simulator (rom_init.vh, rom_banks_init.vh, sd_tests_init.vh).
 
+The [MGK-1 Programmer's Reference](../PROGRAMMERS_REFERENCE.md) is the
+canonical guest memory/I/O map and KERNAL ABI. The test script checks it
+for drift before running functional tests.
+
 ## Build and play
 
-On Ubuntu: `sudo apt install build-essential pkg-config libsdl2-dev`.
+On Ubuntu: `sudo apt install build-essential pkg-config libsdl2-dev python3`.
 
 From the repository root:
 

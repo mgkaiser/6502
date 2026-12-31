@@ -2,6 +2,8 @@
 
 ## Active development — native functional emulator (2026-12-31)
 
+**Canonical specification:** [Programmer's reference](PROGRAMMERS_REFERENCE.md). Keep addresses, memory ownership, KERNAL ABI and feature parity current in the same commit as guest-visible changes. The emulator regression checks reference coverage, committed ROM anchors and audited source fingerprints.
+
 **Priority pivot:** the independent C++ emulator is now the primary application-development target, alongside the Verilator reference simulator and eventual FPGA. Further Verilator performance tuning is backlog; no change to the underlying FPGA architecture is required merely to accelerate host simulation. FPGA synthesis, board bring-up and formal timing closure remain outstanding.
 
 - Emulator in [emulator/](emulator/README.md), based on RTL graphics checkpoint 094ca9a: current ROM, CPU/memory, backgrounds, keyboard, IRQs/timers, SPI SDHC and asynchronous blitter. Console scroll now works. Existing TESTS/ALL.BAS loaded through the actual FAT16 firmware reports PASS 17 / FAIL 0; BASIC disk create/save/load/delete and persistent-image reopen pass. GRAPHICS/CAMERA.PRG BLOAD verified, not executed.

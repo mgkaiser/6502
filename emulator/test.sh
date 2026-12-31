@@ -7,6 +7,7 @@ mkdir -p build
 {
     echo "MGK-1 native emulator SD / BASIC / SDL smoke and functional benchmark"
     git rev-parse HEAD 2>/dev/null || true
+    python3 scripts/check_programmers_reference.py
     "${CXX:-c++}" --version | sed -n '1p'
     if [[ "${HEADLESS_ONLY:-0}" == 1 ]]; then
         make -C emulator -j2 headless test
