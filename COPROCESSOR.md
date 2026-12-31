@@ -15,6 +15,42 @@ Accelerate MGK BASIC and assembly/MGK# applications without putting floating-poi
 - Stack is LIFO; binary commands consume rhs then lhs and push lhs op rhs. Unary commands replace TOS. DUP, SWAP and DROP manage intermediate results. Detect overflow, underflow, malformed operands and insufficient output capacity before execution; never silently overwrite older entries. Define atomic failure behavior, sticky error reporting and whether a failed operation leaves stack unchanged (preferred).
 - Internal arithmetic candidate: 32-bit significand, 32x32 multiply with 64-bit product, wide intermediate add/subtract, iterative divider, leading-zero detector/barrel shifter, guard/round/sticky bits. Handle exponent range, zero, signs, normalization, cancellation and rounding; no IEEE-754 compatibility requirement unless explicitly added later.
 
+## Persistent APU scratch-register bank
+
+In addition to the operand stack, provide N indexed, independently addressable numeric scratch slots (initial candidate N=16, R0–R15, 40 bits per slot; 80 bytes of raw storage, excluding tags/validity and control). This is separate from the 16-entry operand stack. Register selectors fit in four bits for the proposed initial bank; determine exact opcode encoding and capability reporting during ISA/API audit. Data format/width rules follow the stack and native MBF contract.
+
+| Instruction | Proposed operation | Illustrative host CPU cycles |
+|---|---|---:|
+| FPLD Rn, addr | Load packed value from CPU memory directly into slot; bypass stack | 10–13 |
+| FPST Rn, addr | Store slot directly to CPU memory; preserve slot and stack | 10–13 |
+| FPPUSH Rn | Copy slot to stack; preserve slot | 3–4 |
+| FPPOP Rn | Pop stack into slot | 3–4 |
+| FPMOV Rd, Rs | Recommended slot-to-slot copy without stack; packed pair of four-bit selectors possible | 3–4 |
+| FPEXEC #cmd, Rn | Optional register-operand arithmetic form: replace TOS with TOS op Rn, preserving slot; no separate push | TBD |
+
+Cycles are architectural estimates for an extended opcode and a byte-wide CPU bus with five-byte operands, no memory waits/contended transactions and APU ready. Not measured. Register-to-register and register/stack transfers can use the internal full-width datapath without CPU RAM traffic; FPLD/FPST retain ordinary multi-byte CPU addressing and transfer overhead. Optional register-operand arithmetic must preserve documented ordering for noncommutative operations and have explicit command/stack effects, error and synchronization semantics.
+
+Example, with Y, X and 40 resident in R0, R1, R2:
+```asm
+        FPLD R0, Y
+        FPLD R1, X
+        FPLD R2, CONST40
+
+        FPPUSH R0
+        FPPUSH R2
+        FPEXEC #FP_MUL
+        FPPUSH R1
+        FPEXEC #FP_ADD
+        FPPOP R3
+        FPST R3, RESULT
+```
+Arithmetic portion (FPPUSH through FPPOP) is roughly 24–28 host CPU cycles under preliminary latency assumptions; setup and final memory store are additional. Using already-resident variables/constants avoids repeated memory transfers; compare against direct memory operand paths and measure before fixing timing specifications.
+
+- Slots persist across operations and FPCLR. FPCLR remains a stack/error reset, not a register-bank reset; FPDEPTH counts stack entries only. FPSTATUS/FPDEPTH return read-only, nonblocking 8-bit results in CPU A with N/Z updated as for LDA, other flags/registers unchanged; exact status bits remain to be assigned. Define slot initialization/validity at cold reset and FPABORT/recovery; never assume slots hold valid constants after reset. FPABORT should invalidate pending writes and must not silently corrupt other owners' slots.
+- Support busy interlocks/serialization for slot accesses touching in-flight operations; initially serialize all APU accesses that modify/read operand or slot state (status/depth remain nonblocking). Define atomic load/pop/move writes and behavior on memory transfer faults, invalid selector and uninitialized slot; no silent data loss.
+- Extend the ordinary MMIO/KERNAL path with indexed slot selection and direct transfer semantics (address/command/data mapping not yet assigned). Keep host-CPU and MMIO behavior equivalent. Register owner, caller/callee-save conventions, recursion/spill policy and interrupt/context save/restore must cover both stack and slots. Constants may be pinned or reserved only under an explicit ownership/ABI agreement; do not reserve permanent slots before studying compiler/BASIC needs.
+- Test persistence through FPCLR, slot/stack copying and depth invariants, FPLD/FPST memory byte order and boundary/fault behavior, register-to-register move, optional direct operand arithmetic, busy/async and reset/interrupt/ownership races. Measure transfer savings, actual instruction timing, register-file resource cost and native-emulator parity.
+
 ## Proposed CPU interface (mnemonics, not assigned opcodes)
 
 | Instruction | Proposed effect |
@@ -24,7 +60,7 @@ Accelerate MGK BASIC and assembly/MGK# applications without putting floating-poi
 | FPEXEC #cmd | Submit operation, optionally wait (see synchronization decision below) |
 | FPEXECASYNC #cmd | Submit operation and resume CPU when accepted, not when complete |
 | FPWAIT | Wait for APU idle/completion |
-| FPCLR | Wait for active operation to finish, logically empty stack and clear arithmetic/status errors; preserve configuration |
+| FPCLR | Wait for active operation to finish, logically empty stack and clear arithmetic/status errors; preserve scratch registers and configuration |
 | FPABORT | Optional separate cancellation/reset of current APU operation/stack |
 | FPSTATUS | Read busy/done/error and comparison/condition state |
 | FPDEPTH | Report stack depth |
@@ -86,12 +122,12 @@ Both languages must automatically use the APU for supported mathematical operati
 
 - Replace or dispatch from existing floating-point arithmetic and math-function entry points (FAC/ARG, arithmetic, comparisons and conversions) to APU drivers; ordinary BASIC expressions, numeric comparisons and existing functions such as SIN/COS/SQR must transparently use the hardware as commands become available. No new BASIC keywords, explicit POKEs or application changes required for acceleration.
 - Preserve the actual packed numeric representation, interpreter calling conventions, evaluation order, rounding and established error/domain behavior. Audit software-visible results versus original routines; agree on any approximation/rounding differences before adoption. Unimplemented functions and targets without APU use a documented software path; retain selectable software baseline for regression/rollback.
-- Start with per-operation compatibility, then evaluate retaining intermediate expression operands on APU stack to avoid FAC/ARG round trips. Ensure interpreter evaluation stack, nested functions, interrupts and error recovery remain correct. Clear only the owned APU context on aborted expression/READY recovery.
+- Start with per-operation compatibility, then evaluate retaining intermediate expression operands on APU stack and frequently used temporary values/constants in scratch slots to avoid FAC/ARG round trips; ensure BASIC variable writes/aliases and any shared ownership cannot leave stale cached values. Ensure interpreter evaluation stack, nested functions, interrupts and error recovery remain correct. Clear only the owned APU context on aborted expression/READY recovery.
 - Confirm through traces/counters that ordinary BASIC arithmetic and trig actually exercise hardware; run existing numeric and graphics regressions on both backends and benchmark end-to-end including byte transfer, tokenization/interpreter overhead and wait states.
 
 ### MGK#
 
-- Native floating-point type and expressions lower automatically to APU stack operations, with hardware-backed math intrinsics, conversions and comparisons. Keep intermediate results on the hardware stack when legal; spill for excessive expression depth or call boundaries. Support both extended CPU instruction and MMIO/KERNAL code-generation backends according to target CPU.
+- Native floating-point type and expressions lower automatically to APU stack operations, with hardware-backed math intrinsics, conversions and comparisons. Keep intermediate results on the hardware stack when legal; allocate persistent scratch slots for constants and profitable long-lived values, use direct FPLD/FPST/FPMOV and register FPPUSH/FPPOP, spill for excessive expression depth, register pressure or call boundaries. Support both extended CPU instruction and MMIO/KERNAL code-generation backends according to target CPU.
 - Define float type packing and mixed-type conversions, calling convention, balanced stack effects, ownership, nested calls/recursion, interrupts, error propagation and asynchronous synchronization. Native MBF compatibility with MGK BASIC is preferred where practical; confirm exact representation. Keep explicit assembly access also.
 - See [MGK# language design](MGKSHARP.md) for compiler/type/ABI requirements. Validate actual generated assembly uses APU; language-level source tests cover nested expressions, comparisons, intrinsics, spills, calls, errors and output precision.
 
@@ -99,7 +135,7 @@ Both languages must automatically use the APU for supported mathematical operati
 
 1. Audit actual BASIC number/FAC format and rounding/error handling; review current CPU and 65CE02 opcode space, MMIO and KERNAL MPU ownership. Choose command encoding, synchronization, stack effects, exact status/error and interrupt/recovery contracts.
 2. Build independent high-precision reference model, golden vectors and stack/handshake tests. Implement scalar arithmetic and stack in standalone RTL; confirm exact supported conversions/rounding, overflow, underflow, division by zero and comparison. Measure DSP/BRAM/LUT and synthesis timing on selected FPGA, guest CPU cycles and simulator cost.
-3. Integrate MMIO/KERNAL and optional enhanced CPU instructions; preserve baseline and clock modes. Test blocking/nonblocking operation, back-to-back submission, transfer/page-boundary faults, stack overflow/underflow, FPCLR/FPABORT, reset/NMI/IRQ, busy isolation, arbitration and native emulator parity. No new opcode exposure until audit passes.
+3. Integrate MMIO/KERNAL and optional enhanced CPU instructions; preserve baseline and clock modes. Test blocking/nonblocking operation, back-to-back submission, scratch-slot transfers/persistence/ownership, transfer/page-boundary faults, stack overflow/underflow, FPCLR/FPABORT, reset/NMI/IRQ, busy isolation, arbitration and native emulator parity. No new opcode exposure until audit passes.
 4. Prototype trig independently: generate reproducible table offline from high-precision source; test all quadrants, negative/large/tiny angles, endpoints, wrap, extrema, discontinuities, zero and near-zero, random/dense sweeps. Record absolute, relative and ulp error vs high-precision reference, compare BASIC software outputs and characterize worst cases; include complete reduction and conversion error. Compare linear/quadratic/cubic table approaches and alternative engines; decide accuracy threshold before committing table size/format. Validate SINCOS order and resource contention.
 5. Implement automatic hardware-backed arithmetic and math functions in MGK BASIC and native floating-point expressions/intrinsics in MGK# (required language integration above). Preserve BASIC packed storage and FAC/ARG/error conventions; implement compiler stack/call/target ABI. Compare both against software/reference baselines, existing BASIC/geometry demos and arithmetic regressions. Measure end-to-end speed including operand transfers, waiting, error handling and ROM footprint; verify hardware invocation rather than silent software-only execution.
 6. Evaluate reuse with existing MPU/geometry only after standalone correctness and measured performance; verify GDC/VRAM/REU and scheduled video cadence, with rollback to current MPU/firmware. Update ROADMAP checkpoint only when code/build/runtime validation actually occurs.
