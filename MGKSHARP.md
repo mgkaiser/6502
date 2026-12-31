@@ -16,6 +16,18 @@ Build a C-like, hardware-aware structured assembly language for MGK-1. Favor rea
 - Assess the planned 65CE02 CPU option's base-page alignment and stack behavior against this requirement. Arbitrary unaligned 16-bit direct-page relocation is not assumed to exist on that CPU; decide whether the ABI uses aligned frames or an MGK-1 extension. Preserve existing CPU/firmware compatibility as appropriate.
 - Emit readable assembly that can be inspected and debugged independently. Initial translator implementation language, exact grammar, type layout and ABI remain open; a small recursive-descent parser is a candidate.
 
+## Native floating-point coprocessor integration (required)
+
+MGK# must be aware of the [MGK-1 floating-point coprocessor](COPROCESSOR.md) and use it automatically for supported floating-point expressions on APU-equipped targets, not merely expose optional assembly wrappers.
+
+- Define a native floating-point type (candidate spelling: `float`) using the verified MGK BASIC packed Microsoft Binary Format (MBF) where practical; specify storage size, alignment, literals, constant folding/rounding, float/integer conversions, mixed-type promotion, function arguments/returns and array/structure layout. Do not assume IEEE-754 or silently truncate integer values.
+- Translate ordinary expressions such as `float y = (a + b) * c;` into the equivalent stack-oriented APU operations (FPPUSH/FPEXEC/FPPOP or MMIO/KERNAL equivalents). Keep intermediate values resident on the hardware stack rather than round-trip each operator through CPU RAM. Use APU comparisons for branches and documented integer/float conversions. Preserve expression evaluation semantics and side-effect order.
+- Provide standard math functions/intrinsics (including sin, cos, sqrt, and others as commands become available), lowering to APU operations when supported; consider a combined sincos intrinsic with an explicitly defined two-result ABI. Functions not implemented in hardware use a documented runtime path.
+- Compiler tracks expression stack depth and spills when needed; specify ownership, caller/callee preservation, recursion, nested calls, interrupt safety and error handling. Hardware stack is shared device state, not a replacement for relocatable CPU frames. Do not use FPCLR indiscriminately inside nested expressions or across owners. Ensure balanced stack on every normal/error/control-flow exit.
+- Select enhanced opcodes when target CPU supports them and use the coprocessor's MMIO/KERNAL interface on the baseline CPU. Preserve readable ca65 output; implement opcode encoding support in translator/macros only after ISA audit. Non-APU targets may retain a documented software backend or report unsupported target capability explicitly.
+- Synchronous behavior by default at language-observable boundaries; asynchronous scheduling is an optional optimization or explicit intrinsic, with dependency tracking and interlocks. Do not reorder side-effecting operations, volatile accesses or function calls.
+- Test compiled mixed integer/float expressions, nested calls and recursion, conversions, branches, stack-depth/spill cases, errors, memory layouts, BASIC-compatible packing, and actual hardware use in generated ca65. Measure expression latency including transfers and compare with a reference backend.
+
 ## Far heap (REU-backed managed objects)
 
 An optional runtime subsystem, deliberately independent of position-independent code.
@@ -54,6 +66,7 @@ Keep separate from far heap design and implementation; neither requires the othe
 2. Implement a small translator emitting ca65 for functions, local variables, parameters, pointers, control flow and inline assembly. Assemble and run test programs; inspect emitted source.
 3. Implement independent far-heap runtime using existing REU DMA with deterministic initialization, descriptor ownership, allocation, eviction, writeback and errors.
 4. Add transparent far-object dereferencing to the translator and test aliasing, dirty eviction/reload, maximum-sized objects, invalid access, locked buffers if adopted, and repeated initialization policy.
-5. Evaluate position-independent code separately after defining its own ABI and loader requirements.
+5. Implement and validate native APU-backed floating-point types, expression lowering, intrinsics and call/stack ABI in coordination with the coprocessor workstream.
+6. Evaluate position-independent code separately after defining its own ABI and loader requirements.
 
 These are proposed design milestones, not a commitment to start implementation or modify hardware.
