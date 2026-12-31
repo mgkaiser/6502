@@ -41,6 +41,13 @@ Approved development scope; neither item is implemented or validated by this spe
 - Position-independent code and executable overlays are a separate workstream, not part of the far-heap implementation.
 - See [MGK# language design](MGKSHARP.md) for the captured design, open decisions and proposed milestones. No implementation or validation is claimed.
 
+## Proposed subproject: floating-point arithmetic coprocessor (2026-12-31)
+
+- Design exploration only: stack-based asynchronous APU inspired by the Intel 8231/8087, targeting native Microsoft BASIC floating-point compatibility (verify actual packed format/FAC and rounding first). Candidate 16-entry operand stack with explicit overflow/underflow and exception handling; use FPGA arithmetic/DSP resources rather than copying historical microcode.
+- Proposed extended CPU mnemonics FPPUSH, FPPOP, FPEXEC, FPEXECASYNC (or asynchronous default), FPWAIT, FPCLR, FPSTATUS and FPDEPTH; optional FPABORT. Preserve conventional MMIO/KERNAL access, current CPU compatibility and existing integer/Q8.8 MPU, IRQ, DMA and graphics behavior. Opcode/register allocation, ownership, busy/interlock, interrupt and recovery contracts are open.
+- Arithmetic and conversion commands, stack operations, constants, transcendental functions including SIN/COS and combined SINCOS. Candidate quarter-wave trig LUT with interpolation, radians for BASIC and optional native binary phases for graphics. Linear interpolation alone does not provide full 32-bit mantissa accuracy with small tables; assess higher-order interpolation, argument reduction, near-zero/large-angle accuracy, quantization, endpoint handling, BRAM/DSP cost and shared-resource contention against a high-precision reference before selecting a design.
+- See [floating-point coprocessor design](COPROCESSOR.md) for architecture, command semantics, trig-table bounds and caveats, alternatives, open decisions and validation milestones. No implementation, synthesis or runtime validation is claimed.
+
 ## 1. Hardware reliability and FPGA readiness
 
 | Priority | Task | Goal |
