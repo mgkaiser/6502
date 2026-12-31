@@ -579,14 +579,30 @@ Do not write new operands while busy. Capability register $7F.
 | 6 | Unsigned 32/16 divide: numerator high word $BFB8–BFB9, low word A |
 | 7 | Signed 32/16 divide with same operands |
 
-Wide divide remainder at $BFBA–BB aliases sine until next command.
+A valid wide divide selects the remainder at $BFBA–BB immediately
+(previous remainder until completion). Other commands, including invalid
+commands and invalid wide divides, restore the sine view. Cosine is
+retained. All writes while busy, including command writes, are ignored.
+On reset operands/results/status are zero; capability stays $7F. An idle
+command clears the previous error; undefined commands leave result
+unchanged. Division errors clear the result and stored remainder.
 Signed division truncates toward zero, remainder sign follows dividend.
 Division by zero or signed wide INT32_MIN/-1 sets error. Divider is
 iterative (32 master-clock steps); multiplication/trig latch results
 on command. Signed Q8.8 multiply produces Q16.16; scale back by an
 arithmetic shift. Trig quantization is 256 phase samples/revolution.
 No interpolated trig or floating-point opcode extension is part of
-this implementation. Do not assume native emulator parity yet.
+this implementation. The native emulator implements all eight commands
+using the same 65-entry quarter-wave ROM. It calculates division internally
+but publishes the quotient/remainder only after 32 master clocks
+(independent of CPU speed and DMA); CPU accesses are instruction-boundary
+approximations. All 256 trig phases and arithmetic/error/timing cases,
+original GRAPHICS/MATHHW.BAS (6/6), DIVHW.BAS (5/5) and ROM
+K_MATH_EXEC/K_MATH_TRIG pass. The original native GEOTEST.PRG also
+passes all eight CPU-side KERNAL geometry stages, MATHBEN.PRG executes
+its multiply/divide/trig benchmark, and CUBELIVE.PRG animates a 3D cube
+with Escape exit. REU geometry remains separate; no
+cycle-exact comparison or physical FPGA validation is claimed.
 
 ## 8. Fixed ROM KERNAL ABI
 
@@ -733,7 +749,9 @@ the RTL; press any key to return to text. The original
 with REU DMA. It takes several virtual seconds to generate its four
 images; it overwrites REU/bitmap storage but no SD files. The existing
 `CHDIR "GRAPHICS"`, `LOAD "GDCLIST.BAS"`, `RUN` command-list demo also works.
-Accelerated 3D demos still require missing math/geometry features. To run the
+The original CPU-side math-driven `CHDIR "GRAPHICS"`, `BRUN "CUBELIVE.PRG"`
+demo works; Escape returns to BASIC. Accelerated 3D demos requiring
+autonomous REU geometry are not yet supported. To run the
 existing general BASIC regression from root:
 
 ```basic
@@ -835,7 +853,8 @@ Rebuilding firmware is a separate procedure in the root README.
 | REU + VRAM DMA | Implemented, 5 commands; BASIC 10/10, KERNAL and four-page slideshow tested; arbitration approximate | Implemented |
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons | Implemented; LIST.BAS 5/5, KERNAL and rectangle/triangle demo tested | Implemented |
-| Math accelerator and geometry (including automatic scene submit) | Not implemented | Implemented |
+| Math accelerator (integer, Q8.8, trig) | Implemented; all 8 commands, 256 trig phases, original BASIC hardware tests 6/6 and 5/5, KERNAL wrappers | Implemented |
+| REU geometry (including automatic scene submit) | Not implemented | Implemented |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
 
 User-confirmed XQuartz output works in text/tile modes 1 and 2.
@@ -904,8 +923,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `cpu_speed.v` | `7a059631986e8900556ee960b7afe311eb62e29e` |
 | `emulator/cpu.cpp` | `8547977bb91d751c93f5e1b0ed72e77fe8d8543b` |
 | `emulator/cpu.hpp` | `b33c14a79da4e1b7598ab8c5f746b9e92458b760` |
-| `emulator/machine.cpp` | `034db7b4ac1a084e2beba175646dc860144f46b2` |
-| `emulator/machine.hpp` | `bc88a4be272d717f895249a16732be5afaafcbde` |
+| `emulator/machine.cpp` | `9d7f382e6cdf99c028a163d57b5e6982fabcc9f7` |
+| `emulator/machine.hpp` | `6ba591ad01d183edeff8f4ef42066e125c04d293` |
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |

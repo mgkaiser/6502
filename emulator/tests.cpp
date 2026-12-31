@@ -4,6 +4,7 @@
 #include <iostream>
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 #include <functional>
 #include <stdexcept>
@@ -518,6 +519,74 @@ void spi_tests(const std::filesystem::path& root){
     CHECK(m.spi.card.sectors_written()==1);
     std::cout<<"SPI init, busy clocks, read/write, bounds, incomplete-block handling: PASS\n";
 }
+void math_tests(){
+    Machine m;m.reset();
+    auto w=[&](unsigned reg,u8 v){m.write(u16(0xbfb0+reg),v);};
+    auto r=[&](unsigned reg){return m.read(u16(0xbfb0+reg));};
+    auto word=[&](unsigned reg,u16 v){w(reg,u8(v));w(reg+1,u8(v>>8));};
+    auto get=[&](unsigned reg){return u16(r(reg)|(u16(r(reg+1))<<8));};
+    auto result=[&](){return u32(get(4))|(u32(get(6))<<16);};
+    auto operands=[&](u16 a,u16 b,u16 angle=0){word(0,a);word(2,b);word(8,angle);};
+    auto divide=[&](u8 op,u32 expected,u16 rem=0){
+        auto previous=result();w(14,op);CHECK(r(14)==1&&result()==previous);
+        m.advance(31);CHECK(r(14)==1&&result()==previous);
+        m.advance(1);CHECK(r(14)==0&&result()==expected);
+        if(op>=6)CHECK(get(10)==rem);
+    };
+    CHECK(r(15)==127&&r(14)==0&&result()==0&&get(10)==0&&get(12)==0);
+    operands(0xffff,0xffff);w(14,0);CHECK(result()==0xfffe0001u&&r(14)==0);
+    w(14,1);CHECK(result()==1);
+    operands(0x8000,0x7fff);w(14,1);CHECK(result()==0xc0008000u);
+    operands(0xff85,0x01c8);w(14,1);CHECK(result()==0xffff24e8u);
+    operands(0x8000,0x8000);w(14,1);CHECK(result()==0x40000000u);
+    for(unsigned i=0;i<256;++i){
+        word(8,u16((i<<8)|0xa5));w(14,2);
+        auto phase=i*std::acos(-1.0)/128;
+        CHECK(get(10)==u16(std::lround(256*std::sin(phase))));
+        CHECK(get(12)==u16(std::lround(256*std::cos(phase))));
+        CHECK(get(8)==u16((i<<8)|0xa5)&&result()==0x40000000u);
+    }
+    operands(0x300,0x200);divide(3,0x180);operands(0xfd00,0x200);divide(4,0xfffffe80u);
+    divide(5,128);operands(0xffff,1);divide(3,0xffff00);
+    operands(0x8000,0xffff);divide(4,0x800000);
+    operands(0xffff,0xffff,0xffff);divide(6,0x10001,0);
+    operands(0xffff,1,0xffff);divide(6,0xffffffffu);
+    operands(0x180,0x80);divide(3,0x300);
+    operands(0xfe80,0x80);divide(4,0xfffffd00u);
+    operands(0,0x100);divide(5,256);
+    operands(0xff9c,7,0xffff);divide(7,0xfffffff2u,0xfffe);
+    operands(0x64,0xfff9,0);divide(7,0xfffffff2u,2);
+    operands(0xff9c,0xfff9,0xffff);divide(7,14,0xfffe);
+    operands(123,10);divide(6,12,3);
+    operands(0x5678,0x1234,0x1234);divide(6,0x10004,0xda8);
+    operands(0xfff9,3,0xffff);divide(7,0xfffffffeu,0xffff);
+    operands(7,0xfffd,0);divide(7,0xfffffffeu,1);
+    operands(0xfff9,0xfffd,0xffff);divide(7,2,0xffff);
+    operands(0,1,0x8000);divide(7,0x80000000u,0);
+    // Wide selection changes on command, previous remainder remains visible
+    // while busy, division commits atomically, and every busy write is ignored.
+    operands(9,4);w(14,6);CHECK(get(10)==0);
+    m.advance(5);for(unsigned reg=0;reg<16;++reg)w(reg,255);
+    CHECK(get(0)==9&&get(2)==4&&get(8)==0&&r(14)==1);
+    m.advance(27);CHECK(result()==2&&get(10)==1);
+    w(14,2);CHECK(get(10)==0&&get(12)==256&&result()==2);
+    operands(0,0xffff,0x8000);w(14,7);CHECK(r(14)==2&&result()==0&&get(10)==0);
+    for(u8 op=3;op<=7;++op){operands(1,0,0xffff);w(14,op);CHECK(r(14)==2&&result()==0);}
+    w(14,0xff);CHECK(r(14)==0&&result()==0);
+    operands(3,2);w(14,0);for(unsigned reg:{4u,5u,6u,7u,10u,11u,12u,13u,15u})w(reg,255);
+    CHECK(result()==6&&get(10)==0&&get(12)==256&&r(15)==127);
+    // CPU writes start division at the instruction boundary, and elapsed
+    // master clocks continue while the CPU runs at 1 MHz or stalls on DMA.
+    m.write(0xbfed,1);m.cpu.pc=0x200;m.cpu.a=3;
+    m.ram[0x200]=0x8d;m.ram[0x201]=0xbe;m.ram[0x202]=0xbf;
+    m.ram[0x203]=m.ram[0x204]=0xea;m.step();CHECK(r(14)==1);
+    m.step();CHECK(r(14)==1&&result()==6);
+    m.step();CHECK(r(14)==0&&result()==384);
+    operands(8,2);w(14,3);m.write(0xbfc7,16);m.write(0xbfc1,0x80);
+    auto ins=m.instructions;m.step();CHECK(m.instructions==ins&&r(14)==0&&result()==1024);
+    operands(3,2);w(14,3);m.reset();CHECK(r(14)==0&&result()==0&&get(0)==0&&r(15)==127);
+    std::cout<<"Math MPU: all 8 commands, all 256 trig phases, signed/wide boundaries, latency, busy writes, reset and DMA independence: PASS\n";
+}
 static void command(Machine& m,const std::string& text,u64 settle=3000000){
     for(unsigned char ch:text+"\r"){
         CHECK(m.key(ch));m.run_until(m.cycles+10000);
@@ -532,6 +601,54 @@ static void command_ok(Machine& m,const std::string& text){
 static void boot(Machine& m,const std::filesystem::path& root,const std::filesystem::path& image={}){
     m.load_rom(root);m.mount_sd(root,image);m.reset();m.run_until(1000000);
     CHECK(m.console().find("MGK BASIC")!=std::string::npos);
+}
+void firmware_math_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);
+    command_ok(m,"CHDIR \"GRAPHICS\"");command_ok(m,"LOAD \"MATHHW.BAS\"");command(m,"RUN");
+    CHECK(m.console().find("MATH HW PASS 6  FAIL 0")!=std::string::npos);
+    std::cout<<"Unmodified GRAPHICS/MATHHW.BAS: PASS 6 FAIL 0\n";
+    command_ok(m,"LOAD \"DIVHW.BAS\"");command(m,"RUN");
+    CHECK(m.console().find("DIV PASS 5  FAIL 0")!=std::string::npos);
+    std::cout<<"Unmodified GRAPHICS/DIVHW.BAS: PASS 5 FAIL 0\n";
+    m.cpu.p|=Cpu::I;
+    auto call=[&](u16 entry){
+        m.cpu.pc=0x8000;m.ram[0x8000]=0x20;m.ram[0x8001]=u8(entry);m.ram[0x8002]=u8(entry>>8);
+        auto deadline=m.cycles+1000000;
+        while(m.cpu.pc!=0x8003&&m.cycles<deadline&&!m.cpu.stopped)m.step();
+        CHECK(m.cpu.pc==0x8003);
+    };
+    auto put=[&](u16 reg,u16 v){m.write(reg,u8(v));m.write(reg+1,u8(v>>8));};
+    auto get=[&](u16 reg){return u16(m.read(reg)|(u16(m.read(reg+1))<<8));};
+    put(0xbfb0,0xfff9);put(0xbfb2,3);put(0xbfb8,0xffff);
+    m.cpu.a=7;m.cpu.x=0x12;m.cpu.y=0x34;call(0xf02a);
+    CHECK(!(m.cpu.p&Cpu::C)&&m.cpu.a==0&&m.cpu.x==0x12&&m.cpu.y==0x34);
+    CHECK(get(0xbfb4)==0xfffe&&get(0xbfb6)==0xffff&&get(0xbfba)==0xffff);
+    m.cpu.a=192;call(0xf02d);
+    CHECK(!(m.cpu.p&Cpu::C)&&m.cpu.a==0&&m.cpu.x==255&&get(0xbfbc)==0);
+    put(0xbfb2,0);m.cpu.a=6;call(0xf02a);
+    CHECK((m.cpu.p&Cpu::C)&&m.cpu.a==2);
+    m.cpu.a=8;call(0xf02a);CHECK((m.cpu.p&Cpu::C)&&m.cpu.a==128);
+    for(unsigned i=0xb0;i<=0xbf;++i)CHECK(m.unsupported_reads[i]==0&&m.unsupported_writes[i]==0);
+    std::cout<<"Published KERNAL MATH_EXEC/TRIG, signed wide quotient/remainder and error handling: PASS\n";
+    // CPU-side geometry KERNAL routines use the math MPU, not the separate
+    // autonomous REU geometry pipeline. Execute original native programs.
+    m.reset();m.run_until(1000000);command_ok(m,"CHDIR \"GRAPHICS\"");
+    command(m,"BRUN \"GEOTEST.PRG\"");
+    CHECK(m.console().find("BRUN \"GEOTEST.PRG\"\n1\n2\n3\n4\n5\n6\n7\n8\nP\n\nOK")!=std::string::npos);
+    std::cout<<"Unmodified GRAPHICS/GEOTEST.PRG: PASS all 8 CPU-side geometry stages\n";
+    command(m,"BRUN \"MATHBEN.PRG\"");
+    auto report=m.console();
+    CHECK(report.find("M ")!=std::string::npos&&report.find("D ")!=std::string::npos&&
+          report.find("T ")!=std::string::npos&&report.find('!')==std::string::npos&&report.find("OK")!=std::string::npos);
+    std::cout<<"Unmodified GRAPHICS/MATHBEN.PRG: PASS multiply/divide/trig benchmark\n";
+    command(m,"BRUN \"CUBELIVE.PRG\"",9000000);
+    auto frame=m.render();
+    CHECK(m.mode==0&&std::count_if(frame.begin(),frame.end(),[](u32 v){return v!=0xff000000;})>1000);
+    m.run_until(m.cycles+4000000);
+    CHECK(m.mode==0&&m.render()!=frame);
+    CHECK(m.key(27));m.run_until(m.cycles+3000000);
+    CHECK(m.mode==1&&m.console().find("BRUN \"CUBELIVE.PRG\"\n\nOK")!=std::string::npos);
+    std::cout<<"Unmodified GRAPHICS/CUBELIVE.PRG: PASS math-driven 3D animation and Escape exit\n";
 }
 void firmware_bitmap_tests(const std::filesystem::path& root){
     Machine m;boot(m,root);
@@ -768,7 +885,7 @@ int main(int argc,char** argv){
         status_tests();
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
-        blitter_tests();sprite_tests();reu_tests();gdc_tests();gdc_list_tests();
+        blitter_tests();sprite_tests();reu_tests();gdc_tests();gdc_list_tests();math_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);
@@ -777,7 +894,7 @@ int main(int argc,char** argv){
             for(char ch:std::string("FOR I=1 TO 3:PRINT I:NEXT\r")){CHECK(m.key(ch));m.run_until(m.cycles+10000);}
             m.run_until(3000000);screen=m.console();CHECK(screen.find(" 1\n 2\n 3\n")!=std::string::npos);
             std::cout<<"Published firmware BASIC boot, arithmetic and FOR/NEXT: PASS\n";
-            firmware_bitmap_tests(argv[1]);firmware_gdc_list_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
+            firmware_math_tests(argv[1]);firmware_bitmap_tests(argv[1]);firmware_gdc_list_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

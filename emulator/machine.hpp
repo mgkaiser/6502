@@ -71,13 +71,24 @@ struct Machine : Bus {
         int dx=0,dy=0,major=0,ax=0,ay=0;
         unsigned hold=0;
     } gdc;
+    // Register-compatible fixed-point MPU; division publishes atomically
+    // after 32 master clocks, independently of CPU speed and DMA.
+    struct Math {
+        u16 a=0,b=0,angle=0,sine=0,cosine=0,remainder=0,next_remainder=0;
+        u32 result=0,next_result=0;
+        unsigned remaining=0;
+        bool error=false,wide=false;
+        u8 read(unsigned reg)const;
+        void write(unsigned reg,u8 value);
+        void advance(unsigned elapsed);
+    } math;
     void load_rom(const std::filesystem::path& root);
     void mount_sd(const std::filesystem::path& root,const std::filesystem::path& image={});
     void reset();
     u8 read(u16 address) override;
     void write(u16 address,u8 value) override;
     bool key(u8 code);
-    void advance(unsigned master_cycles,bool defer_reu=false);
+    void advance(unsigned master_cycles,bool defer_reu=false,bool defer_math=false);
     void step();
     void run_until(u64 target);
     u32 base(unsigned offset) const;

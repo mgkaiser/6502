@@ -32,7 +32,7 @@ void Machine::mount_sd(const std::filesystem::path& root,const std::filesystem::
     spi.card.mount(root/"sd_tests_init.vh",image);
 }
 void Machine::reset(){
-    spi.reset();blit={};gdc={};reu={};
+    spi.reset();blit={};gdc={};reu={};math={};
     sprite_enabled=sprite_collisions=0;sprite_owner.fill(0xff);
     ram.fill(0);vram.fill(0);video.fill(0);unsupported_reads.fill(0);unsupported_writes.fill(0);
     video[7]=4;video[10]=8;video[13]=12;video[16]=16;video[19]=24;video[25]=32;video[26]=30;
@@ -65,6 +65,7 @@ u8 Machine::read(u16 at){
     }
     if(r>=0x90&&r<=0x9f){auto& t=timers[(r-0x90)/4];switch(r&3){
         case 0:return u8(t.reload);case 1:return u8(t.reload>>8);case 2:return t.control;default:return u8(t.count>>8);}}
+    if(r>=0xb0&&r<=0xbf)return math.read(r-0xb0);
     if(r>=0xc0&&r<=0xcf)return read_reu(r-0xc0);
     if(r>=0xe8&&r<=0xeb)return u8(bench_snapshot>>((r-0xe8)*8));
     if(r>=0x42&&r<=0x45)return u8(frame_snapshot>>((r-0x42)*8));
@@ -99,6 +100,7 @@ void Machine::write(u16 at,u8 v){
     if(r>=0x90&&r<=0x9f){auto& t=timers[(r-0x90)/4];switch(r&3){
         case 0:t.reload=u16((t.reload&0xff00)|v);break;case 1:t.reload=u16((t.reload&255)|(v<<8));break;
         case 2:t.control=v&3;t.count=t.reload;break;case 3:t.count=t.reload;break;}return;}
+    if(r>=0xb0&&r<=0xbf){math.write(r-0xb0,v);return;}
     if(r>=0xc0&&r<=0xcf){write_reu(r-0xc0,v);return;}
     if(r>=0xe8&&r<=0xeb){if(v==0)bench_origin=u32(cycles);else bench_snapshot=u32(cycles)-bench_origin;return;}
     switch(r){
@@ -386,6 +388,77 @@ void Machine::gdc_cycle(bool grant,bool list_available){
         if(gdc.x==gdc.right){gdc.x=gdc.left;++gdc.y;}else ++gdc.x;
     }
 }
+// Exact quarter-wave ROM from math_accel.v, Q8.8. The low phase byte
+// is retained in the angle register but ignored by the trig operation.
+static u16 math_sine(u8 phase){
+    static constexpr std::array<u16,65> magnitude{
+        0,6,13,19,25,31,38,44,50,56,62,68,74,
+        80,86,92,98,104,109,115,121,126,132,137,142,147,
+        152,157,162,167,172,177,181,185,190,194,198,202,206,
+        209,213,216,220,223,226,229,231,234,237,239,241,243,
+        245,247,248,250,251,252,253,254,255,255,256,256,256
+    };
+    unsigned index=phase&63;
+    if(phase&64)index=64-index;
+    return u16((phase&128)?-int(magnitude[index]):int(magnitude[index]));
+}
+static std::int64_t math_signed16(u16 value){
+    return std::int64_t(value)-(value&0x8000?65536:0);
+}
+u8 Machine::Math::read(unsigned reg)const{
+    switch(reg){
+    case 0:return u8(a);case 1:return u8(a>>8);
+    case 2:return u8(b);case 3:return u8(b>>8);
+    case 4:case 5:case 6:case 7:return u8(result>>(8*(reg-4)));
+    case 8:return u8(angle);case 9:return u8(angle>>8);
+    case 10:return u8(wide?remainder:sine);
+    case 11:return u8((wide?remainder:sine)>>8);
+    case 12:return u8(cosine);case 13:return u8(cosine>>8);
+    case 14:return u8((remaining?1:0)|(error?2:0));
+    case 15:return 127;
+    default:return 255;
+    }
+}
+void Machine::Math::write(unsigned reg,u8 value){
+    // RTL discards every write during the iterative division.
+    if(remaining)return;
+    auto byte=[&](u16& dest,bool high){
+        dest=high?u16((dest&255)|(u16(value)<<8)):u16((dest&0xff00)|value);
+    };
+    switch(reg){
+    case 0:case 1:byte(a,reg&1);return;
+    case 2:case 3:byte(b,reg&1);return;
+    case 8:case 9:byte(angle,reg&1);return;
+    case 14:break;
+    default:return;
+    }
+    // Any command clears the previous error and wide-remainder selector,
+    // including undefined commands. Result and trig registers persist.
+    error=wide=false;
+    if(value==0){result=u32(a)*b;return;}
+    if(value==1){result=u32(math_signed16(a)*math_signed16(b));return;}
+    if(value==2){sine=math_sine(u8(angle>>8));cosine=math_sine(u8((angle>>8)+64));return;}
+    if(value>7)return;
+    u32 wide_num=(u32(angle)<<16)|a;
+    if(!b||(value==7&&wide_num==0x80000000u&&b==0xffff)){
+        error=true;result=0;remainder=0;return;
+    }
+    // Host division computes the same answer as the RTL restoring divider.
+    // Keep it private until the full 32 master-clock latency has elapsed.
+    std::int64_t dividend=value>=6?std::int64_t(wide_num):
+        value==5?65536:value==4?math_signed16(a)*256:std::int64_t(a)*256;
+    if(value==7&&(wide_num&0x80000000u))dividend-=0x100000000LL;
+    auto divisor=(value==4||value==7)?math_signed16(b):std::int64_t(b);
+    next_result=u32(dividend/divisor);
+    next_remainder=u16(dividend%divisor);
+    wide=value>=6;remaining=32;
+}
+void Machine::Math::advance(unsigned elapsed){
+    if(!remaining)return;
+    if(elapsed<remaining){remaining-=elapsed;return;}
+    remaining=0;result=next_result;
+    if(wide)remainder=next_remainder;
+}
 u8 Machine::read_reu(unsigned reg)const{
     switch(reg){
     case 0:return u8((reu.busy?1:0)|(reu.done?2:0)|(reu.error?4:0));
@@ -479,9 +552,10 @@ void Machine::advance_devices(unsigned elapsed,bool defer_reu){
         if(gdc.busy)gdc_cycle(!dma_owned&&!blit_owned&&i>=gh,list_available);
     }
 }
-void Machine::advance(unsigned elapsed,bool defer_reu){
+void Machine::advance(unsigned elapsed,bool defer_reu,bool defer_math){
     cycles+=elapsed;
     if(spi.remaining)spi.advance(elapsed);
+    if(!defer_math&&math.remaining)math.advance(elapsed);
     if(gdc.busy||(!defer_reu&&reu.busy))advance_devices(elapsed,defer_reu);
     else if(blit.busy)advance_blit(elapsed);
     advance_raster(elapsed);
@@ -504,11 +578,11 @@ void Machine::step(){
         return;
     }
     auto previous_speed=speed;
-    bool reu_was_busy=reu.busy;
+    bool reu_was_busy=reu.busy,math_was_busy=math.remaining!=0;
     bool nmi=nmi_pending;nmi_pending=false;
     auto cost=cpu.step(irq_global&&(pending&enabled),nmi);
     // A CPU command write is modeled at the end of the instruction.
-    ++instructions;advance(cost*(8/previous_speed),!reu_was_busy&&reu.busy);
+    ++instructions;advance(cost*(8/previous_speed),!reu_was_busy&&reu.busy,!math_was_busy&&math.remaining);
 }
 void Machine::run_until(u64 target){while(cycles<target&&!cpu.stopped)step();}
 std::array<u32,Machine::width*Machine::height> Machine::render()const{

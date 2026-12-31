@@ -38,6 +38,16 @@ colors = Counter(zip(data[::3], data[1::3], data[2::3]))
 assert sorted(colors.values()) == [15548, 18240, 27652] and colors[(0,0,0)] == 18240, colors
 print("Saved GDC list framebuffer: PASS (43200 nonblack pixels, 15548 triangle pixels)")
 PY_LIST
+    build/emulator/mgk1-emu-headless --cycles 20000000 \
+        --script emulator/cube-workload.txt --ppm build/emulator/cube.ppm
+    python3 - <<'PY_CUBE'
+from pathlib import Path
+header, data = Path("build/emulator/cube.ppm").read_bytes().split(b"255\n", 1)
+assert header == b"P6\n256 240\n" and len(data) == 256 * 240 * 3
+lit = sum(any(data[i:i+3]) for i in range(0, len(data), 3))
+assert lit > 1000, f"Cube too few nonblack pixels: {lit}"
+print(f"Saved CUBELIVE framebuffer: PASS ({lit} nonblack pixels)")
+PY_CUBE
     build/emulator/mgk1-emu-headless --cycles 30000000 \
         --script emulator/sprite-workload.txt --ppm build/emulator/sprites.ppm
     python3 - <<'PY_SPRITES'
@@ -72,6 +82,12 @@ PY_DMA
             --ppm build/emulator/list-sdl.ppm
         cmp build/emulator/list.ppm build/emulator/list-sdl.ppm
         echo "SDL GDC list framebuffer agrees with headless: PASS"
+        echo "SDL CUBELIVE workload:"
+        SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
+            --cycles 20000000 --script emulator/cube-workload.txt \
+            --ppm build/emulator/cube-sdl.ppm
+        cmp build/emulator/cube.ppm build/emulator/cube-sdl.ppm
+        echo "SDL CUBELIVE framebuffer agrees with headless: PASS"
         echo "SDL active sprite workload:"
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
             --cycles 30000000 --script emulator/sprite-workload.txt \
@@ -92,12 +108,20 @@ PY_DMA
 } 2>&1 | tee build/results.txt
 # Assert that the unmodified disk-loaded BASIC workload really completed.
 grep -q '^PASS 17  FAIL 0$' build/results.txt
+grep -q '^Math MPU: .*: PASS' build/results.txt
+grep -q '^Unmodified GRAPHICS/MATHHW.BAS: PASS 6 FAIL 0' build/results.txt
+grep -q '^Unmodified GRAPHICS/DIVHW.BAS: PASS 5 FAIL 0' build/results.txt
+grep -q '^Published KERNAL MATH_EXEC/TRIG, signed wide quotient/remainder and error handling: PASS' build/results.txt
+grep -q '^Unmodified GRAPHICS/GEOTEST.PRG: PASS all 8 CPU-side geometry stages' build/results.txt
+grep -q '^Unmodified GRAPHICS/MATHBEN.PRG: PASS multiply/divide/trig benchmark' build/results.txt
+grep -q '^Unmodified GRAPHICS/CUBELIVE.PRG: PASS math-driven 3D animation and Escape exit' build/results.txt
 grep -q '^Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS' build/results.txt
 grep -q '^Saved bitmap framebuffer: PASS' build/results.txt
 grep -q '^Unmodified TESTS/LIST.BAS: PASS 5  FAIL 0' build/results.txt
 grep -q '^Published KERNAL GDC SUBMIT/WAIT/STATUS list: PASS' build/results.txt
 grep -q '^Unmodified GRAPHICS/GDCLIST.BAS rectangle/triangle render and key exit: PASS' build/results.txt
 grep -q '^Saved GDC list framebuffer: PASS' build/results.txt
+grep -q '^Saved CUBELIVE framebuffer: PASS' build/results.txt
 grep -q '^Unmodified GRAPHICS/SPACE.BAS movement, animation, pixel render and key exit: PASS' build/results.txt
 grep -q '^Saved sprite framebuffer: PASS' build/results.txt
 grep -q '^Unmodified TESTS/REU.BAS: PASS 10  FAIL 0' build/results.txt
@@ -106,6 +130,7 @@ grep -q '^Unmodified GRAPHICS/DMASHOW.BAS four REU pages, playback, key exit, pa
 grep -q '^Saved REU slideshow framebuffer: PASS' build/results.txt
 if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
     grep -q '^SDL GDC list framebuffer agrees with headless: PASS' build/results.txt
+    grep -q '^SDL CUBELIVE framebuffer agrees with headless: PASS' build/results.txt
     grep -q '^SDL sprite framebuffer agrees with headless: PASS' build/results.txt
     grep -q '^SDL REU slideshow framebuffer agrees with headless: PASS' build/results.txt
     grep -Eq '^SDL status updates: [1-9][0-9]*$' build/results.txt
@@ -119,6 +144,10 @@ gdc = log.split("SDL GDC list workload:", 1)[1].split("SDL GDC list framebuffer 
 rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", gdc)
 assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "GDC list pacing"
 print(f"SDL GDC list pacing: PASS ({rate[1]}% CPU speed, {rate[2]} FPS)")
+cube = log.split("SDL CUBELIVE workload:", 1)[1].split("SDL CUBELIVE framebuffer agrees", 1)[0]
+rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", cube)
+assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "CUBELIVE pacing"
+print(f"SDL CUBELIVE pacing: PASS ({rate[1]}% CPU speed, {rate[2]} FPS)")
 sprite = log.split("SDL active sprite workload:", 1)[1].split("SDL sprite framebuffer agrees", 1)[0]
 rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", sprite)
 assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "active sprite pacing"

@@ -185,8 +185,23 @@ stall-chunk boundary at or after the requested budget and does not render every 
   ```sh
   ./build/emulator/mgk1-emu --volatile-sd --script emulator/dma-workload.txt
   ```
+- Math accelerator at $BFB0–$BFBF: unsigned/signed multiply,
+  256-phase Q8.8 trig, fixed-point divide/reciprocal and wide signed/
+  unsigned divide with remainder. Exact RTL trig table, 32-master-clock
+  division, ignored busy writes and atomic completion. Original
+  GRAPHICS/MATHHW.BAS (6/6), DIVHW.BAS (5/5), and published ROM
+  math entry points pass. These can be run from GRAPHICS using LOAD/RUN.
+  Existing GEOTEST.PRG passes all eight CPU-side geometry stages and
+  MATHBEN.PRG reports all three benchmark stages. CUBELIVE.PRG animates
+  a math-driven native 3D cube; Escape restores BASIC. The regression
+  checked 2,401 nonblack pixels, byte-identical headless/SDL frames,
+  and 100% CPU pacing at 87.8 host FPS (SDL dummy backend).
+  Run it interactively (uses the unmodified disk workload):
+  ```sh
+  ./build/emulator/mgk1-emu --volatile-sd --script emulator/cube-workload.txt
+  ```
 - GRAPHICS/CAMERA.PRG successfully BLOADs from the existing disk image.
-  It is not executed yet; math and geometry/autonomous submission remain
+  It is not executed yet; REU geometry/autonomous submission remains
   unimplemented. Always CHDIR "GRAPHICS" before running graphics demos.
 - Blitter now supports asynchronous forward copy/fill, 18-bit wrap,
   row strides, busy state and instruction-boundary CPU-port arbitration.
@@ -211,14 +226,13 @@ stall-chunk boundary at or after the requested budget and does not render every 
 
 ## Known gaps and next priorities
 
-This is **not yet a fully compatible emulator**. Math and geometry accelerators
-(including automatic scene submission) are still missing. Geometry starts
+This is **not yet a fully compatible emulator**. The REU geometry accelerator
+(including automatic scene submission) is still missing. Geometry starts
 fail with REU error instead of hanging.
 Unimplemented/reserved MMIO accesses are counted in output. The headless disk/BASIC throughput is not directly
 comparable with the full Verilator CAMERA.PRG benchmark.
 
-Next: math/geometry and
-differential regression.
+Next: REU geometry and automatic scene submission, then differential regression.
 
 Devices advance by instruction time rather than toggling RTL clocks.
 CPU bus accesses are ordered but dummy cycles, exact intra-instruction
