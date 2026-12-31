@@ -44,13 +44,28 @@ struct Machine : Bus {
     std::vector<u8> reu_memory=std::vector<u8>(reu_capacity);
     struct Reu {
         u16 host_cfg=0,len_cfg=0;
-        u32 offset_cfg=0;
+        u32 offset_cfg=0,geometry_ptr=0;
         u8 video_hi=0,fill=0;
         bool busy=false,done=false,error=false,irq_enable=false,write_phase=false;
         u8 op=0,data=0;
         u32 host=0,offset=0,remaining=0;
         unsigned hold=0;
     } reu;
+    // Autonomous REU geometry owns expansion memory but not the CPU/VRAM
+    // bus. Generated output is committed on master-clock deadlines.
+    struct Geometry {
+        enum class Stage {Idle,Generate,Submit,Raster,Present};
+        struct Write {u32 address,offset,size,due;};
+        Stage stage=Stage::Idle;
+        std::vector<Write> writes;
+        std::vector<u8> data;
+        unsigned elapsed=0,duration=0,next=0;
+        bool error=false,auto_raster=false,auto_present=false;
+        u32 list_address=0;
+        unsigned list_length=0;
+        u8 page=0;
+        bool busy()const{return stage!=Stage::Idle;}
+    } geometry;
     // Direct GDC and REU-backed command lists share the same rasterizer.
     struct Gdc {
         enum class Stage {Setup,Draw,Fetch,PolyFetch,PolyEdge,PolyTest,Divide,Scan};
@@ -120,6 +135,11 @@ private:
     void write_reu(unsigned reg,u8 value);
     void reu_cycle(bool grant);
     void finish_reu(bool error);
+    bool reu_busy()const{return reu.busy||geometry.busy();}
+    void start_geometry(u8 command);
+    void advance_geometry(unsigned clocks);
+    void service_geometry();
+    void finish_geometry(bool error);
     bool reu_video_request()const;
     void advance_devices(unsigned elapsed,bool defer_reu);
 };

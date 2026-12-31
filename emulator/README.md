@@ -107,8 +107,9 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 The test script writes **build/results.txt**, retaining the previous SCP
 path and rendered frames at build/emulator/screen.ppm (text),
 build/emulator/bitmap.ppm (bitmap), build/emulator/sprites.ppm (sprites),
-build/emulator/dma.ppm (REU slideshow) and build/emulator/list.ppm
-(command-list demo).
+build/emulator/dma.ppm (REU slideshow), build/emulator/list.ppm
+(command-list demo), build/emulator/cube.ppm (CPU-side math cube) and
+build/emulator/camera.ppm (autonomous scene).
 Tests always use volatile or temporary isolated media, never the user's
 interactive card. Headless mode defaults to volatile SD media and an
 8M-cycle budget. The separate `make -C emulator headless` target
@@ -200,9 +201,23 @@ stall-chunk boundary at or after the requested budget and does not render every 
   ```sh
   ./build/emulator/mgk1-emu --volatile-sd --script emulator/cube-workload.txt
   ```
-- GRAPHICS/CAMERA.PRG successfully BLOADs from the existing disk image.
-  It is not executed yet; REU geometry/autonomous submission remains
-  unimplemented. Always CHDIR "GRAPHICS" before running graphics demos.
+- Autonomous REU geometry: all existing transform/projection/polygon,
+  sorted and unsorted scene, object transform, lighting, generated GDC
+  list and auto-render/present modes. Shared RTL fixtures, arithmetic and
+  allocation boundaries, clipping and split, sort and shading, DMA/GDC
+  ownership and scheduled presentation are tested. The original
+  GRAPHICS/CAMERA.PRG now runs, with pause/zoom/reset/Escape tested;
+  99 page flips over two virtual seconds (49.5 scene FPS), distinct from
+  host presentation FPS. The SDL dummy regression delivered 100% CPU
+  pacing at 97.8–99.9 host FPS and matched the 2,637-pixel, three-visible-color
+  headless snapshot byte for byte. The stock demo uses palette index 160 (black)
+  on one face, so the regression checks nonzero indexed drawing pixels
+  as well as visible RGB. Always CHDIR "GRAPHICS" before graphics demos.
+  ```sh
+  ./build/emulator/mgk1-emu --volatile-sd --script emulator/camera-workload.txt
+  ```
+  Controls: +/- speed, 0 pause, W/S elevation, Z/X zoom, R reset,
+  Q/Escape exit.
 - Blitter now supports asynchronous forward copy/fill, 18-bit wrap,
   row strides, busy state and instruction-boundary CPU-port arbitration.
   The real firmware's console scrolling now works, including long
@@ -226,13 +241,15 @@ stall-chunk boundary at or after the requested budget and does not render every 
 
 ## Known gaps and next priorities
 
-This is **not yet a fully compatible emulator**. The REU geometry accelerator
-(including automatic scene submission) is still missing. Geometry starts
-fail with REU error instead of hanging.
-Unimplemented/reserved MMIO accesses are counted in output. The headless disk/BASIC throughput is not directly
-comparable with the full Verilator CAMERA.PRG benchmark.
+This is **not yet a cycle-exact or fully qualified emulator**. The current
+published functional device set, including autonomous geometry, is
+implemented. Unimplemented/reserved MMIO accesses are counted in output.
+The headless disk/BASIC throughput is not directly comparable with the
+full Verilator CAMERA.PRG benchmark.
 
-Next: REU geometry and automatic scene submission, then differential regression.
+Next: cross-engine differential regression with the same firmware/SD,
+then integrate the emulator and RTL/FPGA work into main. FPGA-specific
+feature closure, synthesis and board qualification remain separate.
 
 Devices advance by instruction time rather than toggling RTL clocks.
 CPU bus accesses are ordered but dummy cycles, exact intra-instruction
@@ -245,7 +262,10 @@ master-clock phases per byte; the relevant VRAM phase takes priority
 over blitter/GDC and yields to the CPU. Direct GDC progresses per
 master-clock candidate pixel while yielding visible writes to the
 higher-priority port owners; exact arbitration still requires RTL
-comparison. RAM DMA advances the peripherals without executing CPU
+comparison. Geometry calculates with host integer arithmetic and
+publishes output in vertex/face/record chunks using RTL-derived
+master-clock latency estimates; exact intermediate bytes on reset and
+simultaneous ownership timing may differ. RAM DMA advances the peripherals without executing CPU
 instructions, in bounded chunks of at most 256 master clocks. Rendering samples VRAM
 at presentation time, not per scanline. Sprite collisions advance with
 the next-line raster schedule, grouped into four-clock sprite slots;

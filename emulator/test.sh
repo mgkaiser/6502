@@ -48,6 +48,18 @@ lit = sum(any(data[i:i+3]) for i in range(0, len(data), 3))
 assert lit > 1000, f"Cube too few nonblack pixels: {lit}"
 print(f"Saved CUBELIVE framebuffer: PASS ({lit} nonblack pixels)")
 PY_CUBE
+    build/emulator/mgk1-emu-headless --cycles 12000000 \
+        --script emulator/camera-workload.txt --ppm build/emulator/camera.ppm
+    python3 - <<'PY_CAMERA'
+from pathlib import Path
+from collections import Counter
+header, data = Path("build/emulator/camera.ppm").read_bytes().split(b"255\n", 1)
+assert header == b"P6\n256 240\n" and len(data) == 256 * 240 * 3
+colors = Counter(zip(data[::3], data[1::3], data[2::3]))
+lit = 256 * 240 - colors[(0,0,0)]
+assert lit > 1000 and len(colors) >= 3, colors
+print(f"Saved CAMERA framebuffer: PASS ({lit} nonblack pixels, {len(colors)-1} nonblack colors)")
+PY_CAMERA
     build/emulator/mgk1-emu-headless --cycles 30000000 \
         --script emulator/sprite-workload.txt --ppm build/emulator/sprites.ppm
     python3 - <<'PY_SPRITES'
@@ -88,6 +100,12 @@ PY_DMA
             --ppm build/emulator/cube-sdl.ppm
         cmp build/emulator/cube.ppm build/emulator/cube-sdl.ppm
         echo "SDL CUBELIVE framebuffer agrees with headless: PASS"
+        echo "SDL CAMERA workload:"
+        SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
+            --cycles 12000000 --script emulator/camera-workload.txt \
+            --ppm build/emulator/camera-sdl.ppm
+        cmp build/emulator/camera.ppm build/emulator/camera-sdl.ppm
+        echo "SDL CAMERA framebuffer agrees with headless: PASS"
         echo "SDL active sprite workload:"
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
             --cycles 30000000 --script emulator/sprite-workload.txt \
@@ -115,6 +133,9 @@ grep -q '^Published KERNAL MATH_EXEC/TRIG, signed wide quotient/remainder and er
 grep -q '^Unmodified GRAPHICS/GEOTEST.PRG: PASS all 8 CPU-side geometry stages' build/results.txt
 grep -q '^Unmodified GRAPHICS/MATHBEN.PRG: PASS multiply/divide/trig benchmark' build/results.txt
 grep -q '^Unmodified GRAPHICS/CUBELIVE.PRG: PASS math-driven 3D animation and Escape exit' build/results.txt
+grep -q '^REU geometry: .*: PASS' build/results.txt
+grep -q '^Unmodified GRAPHICS/CAMERA.PRG: PASS automatic scene render, scheduled flip, pause/zoom/reset and Escape exit' build/results.txt
+grep -q '^Saved CAMERA framebuffer: PASS' build/results.txt
 grep -q '^Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS' build/results.txt
 grep -q '^Saved bitmap framebuffer: PASS' build/results.txt
 grep -q '^Unmodified TESTS/LIST.BAS: PASS 5  FAIL 0' build/results.txt
@@ -131,6 +152,7 @@ grep -q '^Saved REU slideshow framebuffer: PASS' build/results.txt
 if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
     grep -q '^SDL GDC list framebuffer agrees with headless: PASS' build/results.txt
     grep -q '^SDL CUBELIVE framebuffer agrees with headless: PASS' build/results.txt
+    grep -q '^SDL CAMERA framebuffer agrees with headless: PASS' build/results.txt
     grep -q '^SDL sprite framebuffer agrees with headless: PASS' build/results.txt
     grep -q '^SDL REU slideshow framebuffer agrees with headless: PASS' build/results.txt
     grep -Eq '^SDL status updates: [1-9][0-9]*$' build/results.txt
@@ -148,6 +170,10 @@ cube = log.split("SDL CUBELIVE workload:", 1)[1].split("SDL CUBELIVE framebuffer
 rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", cube)
 assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "CUBELIVE pacing"
 print(f"SDL CUBELIVE pacing: PASS ({rate[1]}% CPU speed, {rate[2]} FPS)")
+camera = log.split("SDL CAMERA workload:", 1)[1].split("SDL CAMERA framebuffer agrees", 1)[0]
+rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", camera)
+assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "CAMERA pacing"
+print(f"SDL CAMERA pacing: PASS ({rate[1]}% CPU speed, {rate[2]} FPS)")
 sprite = log.split("SDL active sprite workload:", 1)[1].split("SDL sprite framebuffer agrees", 1)[0]
 rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", sprite)
 assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "active sprite pacing"

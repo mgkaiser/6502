@@ -25,6 +25,7 @@ SOURCES = (
     "cpu_speed.v",
     "emulator/cpu.cpp",
     "emulator/cpu.hpp",
+    "emulator/geometry.cpp",
     "emulator/machine.cpp",
     "emulator/machine.hpp",
     "emulator/main.cpp",
@@ -61,6 +62,7 @@ SOURCES = (
     "video_chip.v",
     "video_chip_fpga.v",
     "viewport_clip.v",
+    "viewport_edge.v",
     "vram.v",
     "vram_fpga.v",
 )

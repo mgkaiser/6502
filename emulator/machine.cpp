@@ -32,7 +32,7 @@ void Machine::mount_sd(const std::filesystem::path& root,const std::filesystem::
     spi.card.mount(root/"sd_tests_init.vh",image);
 }
 void Machine::reset(){
-    spi.reset();blit={};gdc={};reu={};math={};
+    spi.reset();blit={};gdc={};reu={};geometry={};math={};
     sprite_enabled=sprite_collisions=0;sprite_owner.fill(0xff);
     ram.fill(0);vram.fill(0);video.fill(0);unsupported_reads.fill(0);unsupported_writes.fill(0);
     video[7]=4;video[10]=8;video[13]=12;video[16]=16;video[19]=24;video[25]=32;video[26]=30;
@@ -116,7 +116,7 @@ void Machine::write(u16 at,u8 v){
     case 0xfa:if(v&2)keys.clear();break;
     case 0xfb:spi.send(v);break;case 0xfc:spi.control(v);break;
     case 0xfd:bank=v;break;
-    case 0xff:if(!flip_pending){if((v&128)&&(v&3)!=3){target_page=v&3;flip_pending=true;flip_done=false;}else if(v&64){flip_override=false;flip_done=false;}}break;
+    case 0xff:if(!flip_pending&&geometry.stage!=Geometry::Stage::Raster&&geometry.stage!=Geometry::Stage::Present){if((v&128)&&(v&3)!=3){target_page=v&3;flip_pending=true;flip_done=false;}else if(v&64){flip_override=false;flip_done=false;}}break;
     default:++unsupported_writes[r];break;
     }
 }
@@ -222,6 +222,7 @@ void Machine::advance_blit(unsigned elapsed){
     while(blit.busy&&available--)blit_pixel();
 }
 void Machine::command_gdc(u8 value){
+    if(geometry.stage==Geometry::Stage::Raster)return; // automatic rasterizer owns command/status
     if(value&2)gdc.done=false;
     if(value&4)gdc.error=false;
     if(!(value&1))return;
@@ -461,7 +462,7 @@ void Machine::Math::advance(unsigned elapsed){
 }
 u8 Machine::read_reu(unsigned reg)const{
     switch(reg){
-    case 0:return u8((reu.busy?1:0)|(reu.done?2:0)|(reu.error?4:0));
+    case 0:return u8((reu_busy()?1:0)|(reu.done?2:0)|(reu.error?4:0));
     case 1:return 0;
     case 2:return u8(reu.host_cfg);case 3:return u8(reu.host_cfg>>8);
     case 4:return u8(reu.offset_cfg);case 5:return u8(reu.offset_cfg>>8);
@@ -477,7 +478,7 @@ void Machine::finish_reu(bool error){
     if(reu.irq_enable)pending|=1u<<3;
 }
 void Machine::write_reu(unsigned reg,u8 v){
-    if(reu.busy)return; // includes status/ack, command and geometry writes
+    if(reu_busy())return; // includes status/ack, command and geometry writes
     switch(reg){
     case 0:if(v&2)reu.done=false;if(v&4)reu.error=false;break;
     case 1:if(v&128){
@@ -505,11 +506,12 @@ void Machine::write_reu(unsigned reg,u8 v){
     case 9:reu.video_hi=v&3;break;
     case 10:reu.irq_enable=v&1;break;
     case 11:reu.fill=v;break;
-    case 15:if(v&128){
-        // Geometry is not yet implemented. Fail explicitly (the RTL
-        // geometry status shares BFC0, but does not raise DMA IRQ3).
-        ++unsupported_writes[0xcf];reu.done=false;reu.error=true;
-    }break;
+    case 13:reu.geometry_ptr=(reu.geometry_ptr&0x3ff00)|v;break;
+    case 14:reu.geometry_ptr=(reu.geometry_ptr&0x300ff)|(u32(v)<<8);break;
+    case 15:
+        reu.geometry_ptr=(reu.geometry_ptr&0xffff)|(u32(v&3)<<16);
+        if(v&128)start_geometry(v);
+        break;
     default:break;
     }
 }
@@ -546,7 +548,8 @@ void Machine::advance_devices(unsigned elapsed,bool defer_reu){
     for(unsigned i=0;i<elapsed&&(blit.busy||gdc.busy||(!defer_reu&&reu.busy));++i){
         bool dma_owned=!defer_reu&&reu_video_request()&&i>=rh;
         bool blit_owned=blit.busy;
-        bool list_available=!reu.busy;
+        bool list_available=!reu_busy()||geometry.stage==Geometry::Stage::Raster||
+            geometry.stage==Geometry::Stage::Present;
         if(!defer_reu&&reu.busy)reu_cycle(i>=rh);
         if(blit_owned&&!dma_owned&&i>=bh)blit_pixel();
         if(gdc.busy)gdc_cycle(!dma_owned&&!blit_owned&&i>=gh,list_available);
@@ -555,10 +558,12 @@ void Machine::advance_devices(unsigned elapsed,bool defer_reu){
 void Machine::advance(unsigned elapsed,bool defer_reu,bool defer_math){
     cycles+=elapsed;
     if(spi.remaining)spi.advance(elapsed);
+    if(!defer_reu&&geometry.stage==Geometry::Stage::Generate)advance_geometry(elapsed);
     if(!defer_math&&math.remaining)math.advance(elapsed);
     if(gdc.busy||(!defer_reu&&reu.busy))advance_devices(elapsed,defer_reu);
     else if(blit.busy)advance_blit(elapsed);
     advance_raster(elapsed);
+    if(geometry.busy()&&!defer_reu)service_geometry();
     // Collision is a level source, independent of the PIC enable mask.
     if(elapsed&&(video[0x25]&2)&&sprite_collisions)pending|=1u<<7;
     // Timers run at master frequency, even when CPU speed is reduced.
@@ -578,11 +583,11 @@ void Machine::step(){
         return;
     }
     auto previous_speed=speed;
-    bool reu_was_busy=reu.busy,math_was_busy=math.remaining!=0;
+    bool reu_was_busy=reu_busy(),math_was_busy=math.remaining!=0;
     bool nmi=nmi_pending;nmi_pending=false;
     auto cost=cpu.step(irq_global&&(pending&enabled),nmi);
     // A CPU command write is modeled at the end of the instruction.
-    ++instructions;advance(cost*(8/previous_speed),!reu_was_busy&&reu.busy,!math_was_busy&&math.remaining);
+    ++instructions;advance(cost*(8/previous_speed),!reu_was_busy&&reu_busy(),!math_was_busy&&math.remaining);
 }
 void Machine::run_until(u64 target){while(cycles<target&&!cpu.stopped)step();}
 std::array<u32,Machine::width*Machine::height> Machine::render()const{

@@ -435,8 +435,9 @@ rectangle/triangle/shared-edge/concave/clipping cases, independently
 check exact rational polygon coverage, and verify malformed lists,
 IRQ, budget and REU contention. The existing TESTS/LIST.BAS passes 5/5;
 KERNAL SUBMIT/WAIT/STATUS and GRAPHICS/GDCLIST.BAS are tested.
-Automatic scene submission from the geometry accelerator remains
-unavailable. Direct polygon opcodes 4/5 are invalid.
+Automatic scene submission uses the same list rasterizer, preserving
+manual GDC configuration and latching the existing GDC IRQ enable.
+Direct polygon opcodes 4/5 are invalid.
 
 Page flip: write $80|page (0–2) to $BFFF to queue bitmap base
 $00000/$10000/$20000; wait for complete rendering first. Read pending
@@ -525,8 +526,8 @@ a hardware initialization guarantee. Instructions and their MMIO writes
 are modeled at instruction boundaries, with RAM-DMA stalls advanced in
 bounded master-cycle chunks (up to 256). Exact bus-phase and simultaneous
 raster/VRAM timing remain approximate. Geometry start ($BFCF bit7)
-explicitly returns error until implemented, rather than hanging or
-silently succeeding.
+uses the same busy/status ownership but never requests CPU RAM or the
+DMA VRAM port and does not assert DMA IRQ3.
 
 Published BASIC TESTS/REU.BAS passes all ten assertions; KERNAL DMA
 START/WAIT/STATUS/SIZE and VRAM round trip are also tested. The original
@@ -559,7 +560,42 @@ descriptor layout, record formats, clipping and algorithm limits.
 Do not confuse this with the CPU-side K_GEO descriptor below.
 Serialize geometry, DMA, list reads and automatic raster/presentation;
 keep descriptors, inputs and output allocations disjoint as required.
-Native emulator does not yet implement this engine.
+**Emulator availability:** all the above modes are implemented,
+including signed checked matrix MAC (floor once before translation),
+projection (truncate quotient toward zero, then checked signed center
+addition), near and viewport clipping (truncated delta from the lower
+coordinate endpoint), negative-winding culling and the 17–21-vertex
+two-polygon list split. Bulk supports zero count and exact in-place
+operation; invalid partial overlap fails before output. Single polygon
+input is buffered and may overlap output. Scene source/output must be
+disjoint. Sorted object-local records now use the correct 122-byte
+stride in both passes of the shared RTL and emulator; unsorted and
+98-byte scenes are unchanged. Stable far-to-near sorting uses the maximum
+untranslated camera Z dot product; lighting follows the original world
+normal L1 rule. The emulator computes integer results on the host, then
+schedules output chunks with RTL-derived master-clock work estimates.
+Bulk writes commit by vertex, polygon/list by record or face; partially
+completed writes can differ on reset versus RTL. It is not cycle exact.
+Geometry busy blocks other REU commands and ordinary list reads until
+automatic rasterization; CPU instructions/timers and independent video
+work continue. Automatic rendering waits for GDC idle and no pending
+flip, reserves GDC command/status writes during rasterization, and
+retains REU busy until raster completion or scheduled VBlank
+presentation. GDC IRQ4 follows its normal enable; geometry completion
+latches done/error only. An active target page is rejected at automatic
+submission. Invalid generated surface can cause GDC error even after
+list construction. No per-pixel depth buffer. No physical FPGA timing
+claim.
+
+Shared RTL fixture values, overflow/overlap/zero cases, clipped/cull/split,
+scene sort/lighting/object record modes, manual/automatic render equality,
+interrupt ownership, page-flip waits and reset are regression-tested.
+Original GRAPHICS/CAMERA.PRG renders with no firmware changes and
+passes pause/zoom/reset/Escape checks. Displayed scene frames are
+distinct from host FPS; 99 actual page flips in 16M virtual cycles
+(49.5 scene FPS with interval 2 at the emulator's 8 MHz master clock)
+were observed. Its original color 160 is black in the default palette;
+the test counts indexed drawing pixels independently of RGB output.
 
 ## 7. Math accelerator
 
@@ -715,8 +751,8 @@ reserve this memory from future BASIC allocation. BRUN invokes entry
 immediately; RTS returns through interpreter; preserve BASIC state.
 Destructive full-RAM execution is a separate future implementation,
 not permission to overwrite resident BASIC and return. The original
-checked-in GRAPHICS/CAMERA.PRG has been BLOAD-tested in the emulator,
-not executed there.
+checked-in GRAPHICS/CAMERA.PRG passes BLOAD and BRUN execution
+regressions in the emulator.
 
 The native emulator and updated native Verilator SDL front end default
 to the same persistent **4 MiB raw image `build/sdcard.img`**.
@@ -732,8 +768,8 @@ Actual cross-engine handoff still needs the Verilator host test.
 ## 10. BASIC and native application development
 
 See [BASIC.md](BASIC.md) for language syntax, tokenized program commands,
-graphics, sprites, storage and examples. Some BASIC commands wrap hardware
-not yet available in the functional emulator. The normal boot reports
+graphics, sprites, storage and examples. See the compatibility table
+for remaining timing and qualification gaps. The normal boot reports
 47,103 free bytes. To run graphics demos, first enter the GRAPHICS
 directory (they are not stored in root):
 
@@ -750,8 +786,10 @@ with REU DMA. It takes several virtual seconds to generate its four
 images; it overwrites REU/bitmap storage but no SD files. The existing
 `CHDIR "GRAPHICS"`, `LOAD "GDCLIST.BAS"`, `RUN` command-list demo also works.
 The original CPU-side math-driven `CHDIR "GRAPHICS"`, `BRUN "CUBELIVE.PRG"`
-demo works; Escape returns to BASIC. Accelerated 3D demos requiring
-autonomous REU geometry are not yet supported. To run the
+demo works; Escape returns to BASIC. The original autonomous camera
+demo, `CHDIR "GRAPHICS"`, `BRUN "CAMERA.PRG"`, also works.
+Keys: +/- speed, 0 pause, W/S elevation, Z/X distance, R reset,
+Q/Escape exit. To run the
 existing general BASIC regression from root:
 
 ```basic
@@ -854,7 +892,7 @@ Rebuilding firmware is a separate procedure in the root README.
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons | Implemented; LIST.BAS 5/5, KERNAL and rectangle/triangle demo tested | Implemented |
 | Math accelerator (integer, Q8.8, trig) | Implemented; all 8 commands, 256 trig phases, original BASIC hardware tests 6/6 and 5/5, KERNAL wrappers | Implemented |
-| REU geometry (including automatic scene submit) | Not implemented | Implemented |
+| REU geometry (including automatic scene submit/present) | Implemented; bulk, polygon, scene, object, lighting, sorted and auto modes; CAMERA.PRG tested; timing approximate | Implemented; sorted-object stride corrected; qualification pending |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
 
 User-confirmed XQuartz output works in text/tile modes 1 and 2.
@@ -923,8 +961,9 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `cpu_speed.v` | `7a059631986e8900556ee960b7afe311eb62e29e` |
 | `emulator/cpu.cpp` | `8547977bb91d751c93f5e1b0ed72e77fe8d8543b` |
 | `emulator/cpu.hpp` | `b33c14a79da4e1b7598ab8c5f746b9e92458b760` |
-| `emulator/machine.cpp` | `9d7f382e6cdf99c028a163d57b5e6982fabcc9f7` |
-| `emulator/machine.hpp` | `6ba591ad01d183edeff8f4ef42066e125c04d293` |
+| `emulator/geometry.cpp` | `8efd43888f548e8efe48b1863d0a303bf9372a68` |
+| `emulator/machine.cpp` | `68740e86bc2019be855537daa111369e447f6e91` |
+| `emulator/machine.hpp` | `13d2f2f6653bd2b0f38ece410e5f30900ba13387` |
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |
@@ -951,7 +990,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `native/sd_backing.hpp` | `7b4caa0f572177ddc49d1fa34b3c77ecd135f83b` |
 | `native/sdl.cpp` | `fcb834fec49d1d5145015da412b57c7d2737b509` |
 | `ram.v` | `300bfd5ed89907635e4ad978e47d58ebad819332` |
-| `reu.v` | `a3084e90913b3ee85da89f0a8d895874c01808b5` |
+| `reu.v` | `4e75e31fcca9a46dbcd188bb9cf2f181a2704af7` |
 | `rom.v` | `583303c1bc0cd6fd3b86d69fe057bb45be73dfe2` |
 | `sd_card_sim.v` | `7968895f12f391c7320267416ab188514fa1f72f` |
 | `spi_controller.v` | `9326992c93c255fc41ca59ec18790351d86cc1ef` |
@@ -959,6 +998,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `video_chip.v` | `cc5a4ab27c7be1e22d7cd9b77979d19636a95d60` |
 | `video_chip_fpga.v` | `bd83cdf23c3b5c745bdd0a532c4c55945826547f` |
 | `viewport_clip.v` | `155711abea032368003c85d22f6fde4e874d45b8` |
+| `viewport_edge.v` | `c5c2eb9e78e966f9f72479533bf28a1e224e9949` |
 | `vram.v` | `54e148c1f1ca4308efcb22d726e19e94950ac917` |
 | `vram_fpga.v` | `798846ea04ad69e43047e29d4bb1759da3092b85` |
 <!-- audited-sources:end -->

@@ -328,7 +328,7 @@ always @(posedge clk) begin
      sort_key={{8{sort_px[31]}},sort_px}+{{8{sort_py[31]}},sort_py}+{{8{sort_pz[31]}},sort_pz};
      sort_next=(sort_vertex==0||sort_key>sort_max)?sort_key:sort_max;
      sort_max<=sort_next;if(sort_vertex==scene_n-1)begin sort_depth[sort_face[7:0]]<=sort_next;geom_cfg_state<=21;end else sort_vertex<=sort_vertex+1'b1;end
-   21:if(sort_face+9'd1==geom_desc[48+:16])begin sort_pass<=0;gdc_index<=0;geom_cfg_state<=14;end else begin sort_face<=sort_face+1'b1;scene_src<=scene_src+24'd98;geom_cfg_state<=15;end
+   21:if(sort_face+9'd1==geom_desc[48+:16])begin sort_pass<=0;gdc_index<=0;geom_cfg_state<=14;end else begin sort_face<=sort_face+1'b1;scene_src<=scene_src+face_stride;geom_cfg_state<=15;end
    22:begin
     if(!sort_used[sort_scan[7:0]]&&(!sort_found||sort_depth[sort_scan[7:0]]>sort_best_depth))begin sort_found<=1;sort_best<=sort_scan[7:0];sort_best_depth<=sort_depth[sort_scan[7:0]];end
     if(sort_scan+9'd1==geom_desc[48+:16])geom_cfg_state<=23;else sort_scan<=sort_scan+1'b1;

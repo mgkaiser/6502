@@ -282,14 +282,169 @@ void reu_tests(){
     m.advance(1);CHECK(m.vram[0x10005]==0x30&&m.vram[0x10006]==0&&m.gdc.busy);
     m.advance(1);CHECK(m.vram[0x10006]==0x70&&!m.gdc.busy);
     m.advance(1);CHECK(m.vram[0x10006]==0x31&&status()==2);
-    // Reset cancels DMA but preserves expansion memory. Geometry fails
-    // explicitly and does not pretend to execute or raise DMA IRQ.
+    // Reset cancels DMA but preserves expansion memory. A geometry descriptor
+    // crossing physical memory fails without a DMA IRQ.
     config(0,0,10,9);start(2);m.advance(2);m.reset();
     CHECK(status()==0&&m.reu_memory[0]==9&&m.reu_memory.back()==0xa5);
-    m.write(0xbfca,1);m.write(0xbfcf,0x80);
-    CHECK(status()==4&&!(m.pending&8)&&m.unsupported_writes[0xcf]==1);
+    m.write(0xbfca,1);m.write(0xbfcd,0xff);m.write(0xbfce,0xff);m.write(0xbfcf,0x83);
+    CHECK(status()==4&&!(m.pending&8)&&m.unsupported_writes[0xcf]==0);
     m.write(0xbfc0,4);CHECK(status()==0);
     std::cout<<"REU DMA 5 commands, 64 KiB, bounds, CPU stall, IRQ, VRAM priority/reset: PASS\n";
+}
+void geometry_tests(){
+    Machine m;m.reset();
+    auto& mem=m.reu_memory;
+    constexpr u32 d=0x300,src=0x400,dst=0x800;
+    auto put16=[&](u32 a,int v){mem[a]=u8(v);mem[a+1]=u8(u16(v)>>8);};
+    auto put24=[&](u32 a,u32 v){put16(a,int(v));mem[a+2]=u8(v>>16);};
+    auto get16=[&](u32 a){return u16(mem[a]|(u16(mem[a+1])<<8));};
+    auto xyz=[&](u32 a,int x,int y,int z){put16(a,x);put16(a+2,y);put16(a+4,z);};
+    auto getxyz=[&](u32 a){return std::array<u16,3>{get16(a),get16(a+2),get16(a+4)};};
+    auto identity=[&](u32 a){
+        std::fill_n(mem.begin()+a,24,0);
+        put16(a,256);put16(a+8,256);put16(a+16,256);
+    };
+    auto desc=[&](u32 source,u32 dest,unsigned count){
+        std::fill_n(mem.begin()+d,44,0);
+        put24(d,source);put24(d+3,dest);put16(d+6,int(count));identity(d+8);
+        put16(d+32,100);put16(d+34,256);put16(d+36,128);put16(d+38,120);
+        mem[d+40]=7;put24(d+41,0x10000);
+    };
+    auto status=[&](){return m.read(0xbfc0);};
+    auto start=[&](u8 cmd,u32 ptr=0x300){
+        m.write(0xbfcd,u8(ptr));m.write(0xbfce,u8(ptr>>8));m.write(0xbfcf,u8(cmd|(ptr>>16)));
+    };
+    auto wait=[&](unsigned expected){
+        auto deadline=m.cycles+2000000;
+        while(status()&1){CHECK(m.cycles<deadline);m.advance(64);}
+        CHECK(status()==expected);
+    };
+    // Shared reu_tb.v projection fixture, actual DMA descriptors and payload.
+    desc(src,dst,2);xyz(src,256,128,512);xyz(src+6,-512,-256,512);
+    auto dma=[&](u16 host,u32 offset,unsigned size,u8 op){
+        m.write(0xbfc2,u8(host));m.write(0xbfc3,u8(host>>8));m.write(0xbfc4,u8(offset));
+        m.write(0xbfc5,u8(offset>>8));m.write(0xbfc6,u8(offset>>16));
+        m.write(0xbfc7,u8(size));m.write(0xbfc8,u8(size>>8));m.write(0xbfc1,u8(128|op));wait(2);
+    };
+    std::copy_n(mem.begin()+d,44,m.ram.begin()+0x3000);
+    std::copy_n(mem.begin()+src,12,m.ram.begin()+0x3100);
+    std::fill_n(mem.begin()+d,44,0);std::fill_n(mem.begin()+src,12,0);
+    dma(0x3000,d,40,0);dma(0x3100,src,12,0);
+    m.write(0xbfca,1);m.pending=0;start(0xc0);
+    CHECK(status()==1&&!m.reu.busy&&m.read(0xbfcd)==255&&m.read(0xbfcf)==255);
+    m.write(0xbfc1,0x82);m.write(0xbfc0,6);m.write(0xbfce,255);
+    // No RAM bus stall; timer, CPU and other devices continue.
+    m.cpu.pc=0x200;m.ram[0x200]=0xea;auto ins=m.instructions;m.step();
+    CHECK(m.instructions==ins+1&&m.cpu.pc==0x201&&status()==1);
+    wait(2);CHECK(!(m.pending&8));
+    dma(0x3200,dst,12,1);
+    CHECK(getxyz(dst)==(std::array<u16,3>{178,145,512}));
+    CHECK(getxyz(dst+6)==(std::array<u16,3>{28,70,512}));
+    CHECK(std::equal(mem.begin()+dst,mem.begin()+dst+12,m.ram.begin()+0x3200));
+    m.write(0xbf88,8);m.write(0xbfc0,2);CHECK(status()==0);
+    // In-place transform: one negative fractional product must floor.
+    desc(src,src,2);put16(d+8,128);xyz(src,-3,10,512);xyz(src+6,3,20,256);
+    put16(d+26,1);start(0x80);wait(2);
+    CHECK(getxyz(src)==(std::array<u16,3>{65535,10,512}));
+    CHECK(getxyz(src+6)==(std::array<u16,3>{2,20,256}));
+    desc(src,src+1,2);start(0x80);wait(4);
+    desc(src,dst,2);xyz(src,2,3,4);xyz(src+6,32767,3,4);put16(d+26,1);
+    std::fill_n(mem.begin()+dst,12,0xa5);start(0x80);wait(4);
+    CHECK(getxyz(dst)==(std::array<u16,3>{3,3,4})&&mem[dst+6]==0xa5);
+    desc(0xffffff,0xffffff,0);start(0x80);wait(2);
+    desc(Machine::reu_capacity-5,dst,1);start(0x80);wait(4);
+    desc(src,dst,1);xyz(src,-3,2,256);put16(d+34,0);start(0xc0);wait(2);
+    CHECK(getxyz(dst)==(std::array<u16,3>{127,120,256}));
+    xyz(src,0,0,0);start(0xc0);wait(4);
+    xyz(src,32767,0,1);put16(d+32,65535);start(0xc0);wait(4);
+    start(0xc0,Machine::reu_capacity-32);CHECK(status()==4);
+    // Convex near-plane clipping, shared RTL triangle fixture.
+    desc(src,dst,3);xyz(src,0,0,0);xyz(src+6,512,0,512);xyz(src+12,0,512,512);
+    std::fill_n(mem.begin()+dst,127,0xa5);start(0xa0);wait(2);
+    CHECK(mem[dst]==4&&getxyz(dst+1)==(std::array<u16,3>{128,220,256}));
+    CHECK(getxyz(dst+7)==(std::array<u16,3>{228,120,256}));
+    CHECK(mem[dst+25]==0xa5);start(0xb0);wait(2);CHECK(mem[dst]==0);
+    put16(d+36,220);start(0xa8);wait(2);CHECK(mem[dst]==4);
+    for(unsigned i=0;i<4;++i)CHECK(get16(dst+1+i*6)<=255&&get16(dst+3+i*6)<=239);
+    start(0xac);wait(2);
+    CHECK(mem[dst]==5&&mem[dst+1]==4&&mem[dst+5]==7&&mem[dst+8]==1&&mem[dst+17]==255);
+    start(0xbc);wait(2);CHECK(mem[dst]==255);
+    // Entirely behind, and exact near-plane points not duplicated.
+    desc(src,dst,3);xyz(src,0,0,256);xyz(src+6,512,0,512);xyz(src+12,0,512,0);
+    start(0xa0);wait(2);CHECK(mem[dst]==3);
+    xyz(src,0,0,0);xyz(src+6,512,0,0);start(0xa0);wait(2);CHECK(mem[dst]==0);
+    // A convex sixteen-gon with one vertex behind near depth -> 17 vertices,
+    // split into 16 + fan triangle, sharing vertex zero and vertex 15.
+    desc(src,dst,16);put16(d+32,60);
+    for(unsigned i=0;i<16;++i){
+        double a=2*std::acos(-1.0)*i/16;
+        xyz(src+6*i,int(std::lround(240*std::cos(a))),int(std::lround(240*std::sin(a))),i?512:128);
+    }
+    start(0xac);wait(2);CHECK(mem[dst]==5&&mem[dst+1]==16&&mem[dst+41]==5&&mem[dst+42]==3);
+    CHECK(mem[dst+9]==mem[dst+50]&&mem[dst+10]==mem[dst+51]&&mem[dst+39]==mem[dst+52]&&mem[dst+40]==mem[dst+53]&&mem[dst+56]==255);
+    // Flat and object-local scenes, stable sorting, world lighting.
+    constexpr u32 scene=0x1000,list=0x2000;
+    auto face=[&](u32 at,int z,u8 color,bool reverse=false){
+        mem[at]=3;mem[at+1]=color;
+        xyz(at+2,-256,-256,z);xyz(at+8,reverse?-256:256,reverse?256:-256,z);
+        xyz(at+14,reverse?256:-256,reverse?-256:256,z);
+    };
+    desc(scene,list,2);face(scene,512,9);face(scene+98,512,10);
+    start(0xec);wait(2);
+    CHECK(mem[list]==2&&mem[list+5]==7&&mem[list+9]==5&&mem[list+14]==9&&mem[list+29]==10&&mem[list+39]==255);
+    face(scene+98,768,10);start(0xec);wait(2);CHECK(mem[list+14]==10);
+    start(0xe4);wait(2);CHECK(mem[list+14]==9);
+    mem[d+43]=0x81;face(scene,512,9,true);start(0xe4);wait(2);
+    CHECK(mem[list+14]==11&&mem[list+29]==8&&mem[list+8]==1);
+    mem[d+43]=0x41;face(scene,512,9);identity(scene+98);
+    face(scene+122,512,10);identity(scene+122+98);
+    put16(scene+122+120,256);
+    start(0xec);wait(2);CHECK(mem[list+14]==10&&mem[list+29]==9);
+    start(0xe4);wait(2);CHECK(mem[list+14]==9);
+    // Reject an invalid unsorted face only after valid prior output; sorted
+    // prepass fails before emitting clear. Reject scene overlap and bounds.
+    mem[scene+122]=2;start(0xe4);wait(4);CHECK(mem[list]==2&&mem[list+24]==255);
+    mem[list]=0xa5;start(0xec);wait(4);CHECK(mem[list]==0xa5);
+    desc(scene,scene+2,1);start(0xe4);wait(4);
+    desc(scene,list,257);start(0xe4);wait(4);
+    // 256 faces is the inclusive maximum; ties remain in submission order.
+    desc(0x4000,0x10000,256);
+    for(unsigned i=0;i<256;++i)face(0x4000+98*i,512,u8(i));
+    start(0xec);wait(2);
+    for(unsigned i=0;i<256;++i)CHECK(mem[0x10000+9+15*i]==5&&mem[0x10000+14+15*i]==u8(i));
+    CHECK(mem[0x10000+9+15*256]==255);
+    desc(scene,list,1);mem[d+43]=0x11;start(0xe4);wait(4); // present without render
+    // Test auto raster and page flip, compare to manual GDC list replay.
+    desc(scene,list,1);face(scene,512,9);mem[d+40]=2;mem[d+43]=0x21;
+    m.write(0xbf37,0x5a);m.write(0xbf3f,1);m.pending=0;
+    start(0xe4);
+    while(m.geometry.stage!=Machine::Geometry::Stage::Raster){CHECK(status()==1);m.advance(64);}
+    CHECK(m.gdc.busy&&m.read(0xbf37)==0x5a);
+    m.write(0xbf36,1);m.write(0xbfc1,0x82);m.write(0xbfc0,6);CHECK(status()==1);
+    wait(2);CHECK((m.pending&16)&&!(m.pending&8)&&m.read(0xbf36)==2&&m.active_page==0);
+    CHECK(m.vram[0x10000]==2&&m.vram[0x10000+80*256+88]==9);
+    // Repeat same list to a different page manually and compare byte-for-byte.
+    mem[d+43]=2;start(0xe4);wait(2);
+    m.write(0xbf37,u8(list));m.write(0xbf38,u8(list>>8));m.write(0xbf39,0);
+    m.write(0xbf3a,25);m.write(0xbf3b,0);m.write(0xbf36,0x19);
+    while(m.gdc.busy)m.advance(64);
+    CHECK(m.read(0xbf36)==2);
+    CHECK(std::equal(m.vram.begin()+0x10000,m.vram.begin()+0x1f000,m.vram.begin()+0x20000));
+    mem[d+43]=0x32;m.write(0xbf40,2);start(0xe4);
+    while(m.geometry.stage!=Machine::Geometry::Stage::Present){CHECK(status()==1);m.advance(16);}
+    CHECK(m.flip_pending&&m.active_page==0&&status()==1&&!m.gdc.busy);
+    m.write(0xbfff,0x81);CHECK(m.target_page==2);wait(2);
+    CHECK(m.active_page==2&&m.flip_done&&m.flip_override&&!m.flip_pending);
+    start(0xe4);wait(4); // active page rejected, no flip
+    CHECK(m.active_page==2&&!m.flip_pending);
+    // A legal geometry allocation that would draw over the reserved
+    // sprite/palette area is rejected by the automatic GDC stage.
+    put24(d+41,0x230a00);m.pending=0;start(0xe4);wait(4);
+    CHECK(m.read(0xbf36)==4&&(m.pending&16)&&!(m.pending&8)&&m.active_page==2);
+    // Reset cancels in-flight geometry while preserving previously written REU.
+    desc(src,dst,1);xyz(src,42,1,2);start(0x80);CHECK(status()==1);m.reset();
+    CHECK(status()==0&&get16(src)==42&&!m.geometry.busy()&&m.unsupported_writes[0xcf]==0);
+    std::cout<<"REU geometry: bulk/project, near/viewport clipping, cull/split, sorted/object/light scenes, auto render/flip, DMA/IRQ isolation: PASS\n";
 }
 void gdc_tests(){
     Machine m;m.reset();constexpr u32 base=0x10000;
@@ -650,6 +805,44 @@ void firmware_math_tests(const std::filesystem::path& root){
     CHECK(m.mode==1&&m.console().find("BRUN \"CUBELIVE.PRG\"\n\nOK")!=std::string::npos);
     std::cout<<"Unmodified GRAPHICS/CUBELIVE.PRG: PASS math-driven 3D animation and Escape exit\n";
 }
+void firmware_camera_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);command_ok(m,"CHDIR \"GRAPHICS\"");
+    command(m,"BRUN \"CAMERA.PRG\"",6000000);
+    CHECK(m.mode==0&&m.flip_override&&m.active_page!=0&&m.interval==2);
+    auto frame=m.render();
+    auto lit=[](const auto& image){return std::count_if(image.begin(),image.end(),[](u32 v){return v!=0xff000000;});};
+    CHECK(lit(frame)>1000);
+    // Observe actual page flips, not the status bar's VBlank/presentation FPS.
+    // The stock palette entry 160 is black: indexed output distinguishes
+    // that original demo color from a missing face or interrupted raster.
+    unsigned flips=0;auto page=m.active_page;
+    auto end=m.cycles+16000000;
+    while(m.cycles<end){
+        m.run_until(m.cycles+4096);
+        if(m.active_page!=page){
+            page=m.active_page;++flips;
+            auto begin=m.vram.begin()+u32(page)*65536;
+            CHECK(page==1||page==2);
+            CHECK(std::count_if(begin,begin+61440,[](u8 p){return p!=0;})>1000);
+        }
+    }
+    CHECK(flips>=40&&m.mode==0&&m.render()!=frame);
+    std::cout<<"CAMERA.PRG scheduled presentations over two virtual seconds: "<<flips<<" ("<<flips/2.0<<" scene FPS)\n";
+    // Pause camera rotation (frames still present), then zoom toward cube
+    // while paused. Test actual keyboard controls, not only a framebuffer.
+    CHECK(m.key('0'));m.run_until(m.cycles+1000000);
+    auto paused=m.render();m.run_until(m.cycles+1000000);
+    CHECK(m.render()==paused&&m.active_page!=0);
+    CHECK(m.key('Z'));m.run_until(m.cycles+1000000);
+    auto zoomed=m.render();CHECK(zoomed!=paused&&lit(zoomed)>lit(paused));
+    CHECK(m.key('R'));m.run_until(m.cycles+1000000);
+    CHECK(m.render()!=zoomed&&m.active_page!=0);
+    CHECK(m.key(27));m.run_until(m.cycles+3000000);
+    CHECK(m.mode==1&&!m.flip_override&&!m.geometry.busy()&&m.interval==1);
+    CHECK(m.console().find("BRUN \"CAMERA.PRG\"\n\nOK")!=std::string::npos);
+    CHECK(m.unsupported_writes[0xcf]==0);
+    std::cout<<"Unmodified GRAPHICS/CAMERA.PRG: PASS automatic scene render, scheduled flip, pause/zoom/reset and Escape exit\n";
+}
 void firmware_bitmap_tests(const std::filesystem::path& root){
     Machine m;boot(m,root);
     // Verify real firmware mode switch and direct PLOT before invoking LINE.
@@ -828,7 +1021,7 @@ void firmware_disk_tests(const std::filesystem::path& root){
     m.reset();m.run_until(1000000);
     command_ok(m,"CHDIR \"GRAPHICS\"");auto reads=m.spi.card.sectors_read();
     command_ok(m,"BLOAD \"CAMERA.PRG\"");CHECK(m.spi.card.sectors_read()>reads);
-    std::cout<<"GRAPHICS directory and CAMERA.PRG BLOAD: PASS (not executed)\n";
+    std::cout<<"GRAPHICS directory and CAMERA.PRG BLOAD: PASS (disk-only check)\n";
     // A unique scratch card guarantees that the user's real persistent image
     // is never opened, changed or removed by these tests.
     auto tmp=std::filesystem::temp_directory_path()/("mgk-sd-test-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
@@ -885,7 +1078,7 @@ int main(int argc,char** argv){
         status_tests();
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
-        blitter_tests();sprite_tests();reu_tests();gdc_tests();gdc_list_tests();math_tests();
+        blitter_tests();sprite_tests();reu_tests();geometry_tests();gdc_tests();gdc_list_tests();math_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);
@@ -894,7 +1087,7 @@ int main(int argc,char** argv){
             for(char ch:std::string("FOR I=1 TO 3:PRINT I:NEXT\r")){CHECK(m.key(ch));m.run_until(m.cycles+10000);}
             m.run_until(3000000);screen=m.console();CHECK(screen.find(" 1\n 2\n 3\n")!=std::string::npos);
             std::cout<<"Published firmware BASIC boot, arithmetic and FOR/NEXT: PASS\n";
-            firmware_math_tests(argv[1]);firmware_bitmap_tests(argv[1]);firmware_gdc_list_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
+            firmware_math_tests(argv[1]);firmware_camera_tests(argv[1]);firmware_bitmap_tests(argv[1]);firmware_gdc_list_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}
