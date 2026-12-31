@@ -1,96 +1,155 @@
-# MGK-1 native functional emulator — first milestone
+# MGK-1 native functional emulator
 
 A separate C++17 implementation of the guest-visible MGK-1 machine. No
 Verilator dependency, no changes to the RTL or firmware. The development
-baseline is feature/native-verilator-current at 094ca9a. Run from the
-repository root with the exact same generated ROM initialization files as
-the RTL simulator (rom_init.vh and rom_banks_init.vh).
+baseline is feature/native-verilator-current at 094ca9a. The emulator
+uses the same generated ROM initialization and SD preload files as the
+RTL simulator (rom_init.vh, rom_banks_init.vh, sd_tests_init.vh).
 
-## Build and run
+## Build and play
 
-On Ubuntu: sudo apt install build-essential pkg-config libsdl2-dev
-(SDL2 is only needed for the interactive target).
+On Ubuntu: `sudo apt install build-essential pkg-config libsdl2-dev`.
+
+From the repository root:
 
 ```sh
 make -C emulator -j4
-./build/emulator/mgk1-emu --cycles 8000000 --type 'PRINT 2+2'
+./build/emulator/mgk1-emu
+```
+
+**The default executable is now windowed.** It opens a 768×720 resizable
+SDL2 window with a software renderer (no OpenGL/EGL requirement), and
+runs until you close it. Normal mode paces the virtual master clock
+at 8 MHz; `--uncapped` removes the throttle. The old
+`mgk1-emu-sdl` name remains an alias for the same executable.
+
+When using XQuartz, reconnect with SSH X11 forwarding (e.g. `ssh -Y`)
+if the forwarded display becomes stale. On Linux, with DISPLAY set
+and no WAYLAND_DISPLAY, the emulator selects SDL's X11 driver unless
+the user explicitly selects another one. To force X11:
+
+```sh
+echo "$DISPLAY"
+SDL_VIDEODRIVER=x11 ./build/emulator/mgk1-emu
+```
+
+A successful GUI launch reports its SDL driver and software renderer;
+a missing/failed display reports a readable error with environment
+details rather than silently falling back to headless execution.
+The interactive target was compiled against SDL2 and verified with
+the explicitly selected dummy video backend, including frame
+presentation and typed BASIC input; actual XQuartz forwarding still
+needs a user's host test.
+
+Ctrl+backslash triggers RESTORE. Ctrl+C in the window is passed to BASIC;
+Ctrl+C in the terminal requests a clean simulator exit.
+
+## SD card
+
+The default interactive image is `build/sdcard.img`, **shared with the native Verilator simulator** (`build/native/mgk1-sdl`) on this branch.
+On first launch it is seeded from the exact RTL FAT16 preload
+(TESTS and GRAPHICS, including CAMERA.PRG). Subsequent launches open
+the existing image and preserve changes. Alternate cards can be
+selected with `--sd-image /path/to/card.img`. Use `--volatile-sd`
+for a fresh, in-memory copy that never changes a persistent card.
+
+The byte-level SPI HC model handles firmware's actual sector access,
+not a mapping from BASIC filenames to host files. Existing images
+must be exactly 4 MiB; incorrectly sized images are rejected without
+overwrite. A complete block write is committed after its CRC bytes
+(the RTL writes bytes as they arrive). The host backing file is
+atomically replaced on clean exit and after a half-second of quiet
+interactive writes. The Verilator harness checkpoints periodically and on
+normal exit. Both hold an exclusive advisory lock on the image; close
+one before opening the other. Abrupt termination may lose recent writes;
+keep backups of important programs.
+A persistent card preserves files rather than automatically being
+reseeded when the repository's preload changes. Select a new image
+filename or use --volatile-sd if you want the latest preload.
+
+## Tests and benchmarks
+
+```sh
 bash emulator/test.sh
+# Headless-only variant (no SDL2 dev dependency):
+HEADLESS_ONLY=1 bash emulator/test.sh
+# Or invoke headless directly:
+./build/emulator/mgk1-emu --headless --cycles 8000000 --type 'PRINT 2+2'
+./build/emulator/mgk1-emu-headless --cycles 65000000 --script emulator/disk-workload.txt
 ```
 
 The test script writes **build/results.txt**, retaining the previous SCP
-path, and a rendered final frame at build/emulator/screen.ppm. The default
-scripted key delay is now 10,000 **virtual master cycles** (1.25 ms at 8 MHz),
-with FIFO backpressure. Override with --key-delay N; --type-at N controls
-when typing starts (default 1,000,000 cycles). Use --trace for instruction
-boundary state; trace logging is deliberately not part of performance runs.
-Headless execution stops at the first whole-instruction boundary at or
-after the requested budget. It does not render every frame.
+path, and a rendered final frame at build/emulator/screen.ppm.
+Tests always use volatile or temporary isolated media, never the user's
+interactive card. Headless mode defaults to volatile SD media and an
+8M-cycle budget. The separate `make -C emulator headless` target
+requires only C++17 and make (no SDL dependency).
+Bounded or scripted GUI runs also default to volatile media; pass
+--sd-image explicitly to use the shared card in a scripted run.
+The GUI also accepts --headless/--benchmark to select uncapped headless
+execution. --benchmark implies --headless.
 
-### Interactive SDL
-
-```sh
-make -C emulator sdl
-./build/emulator/mgk1-emu-sdl
-# Optional: run as fast as the host can render/execute
-./build/emulator/mgk1-emu-sdl --uncapped
-# If X11 forwarding is in use and SDL chooses another backend:
-SDL_VIDEODRIVER=x11 ./build/emulator/mgk1-emu-sdl
-```
-
-Normal SDL mode limits virtual master time to 8 MHz; --uncapped removes
-that throttle. Keyboard mapping matches the existing native harness;
-Ctrl+backslash triggers RESTORE. The existing X11 forwarding/session
-requirements still apply. SDL2 development headers were unavailable in the
-initial validation environment, so the SDL target is source-only until
-built and exercised on the user's host.
+Both launch modes accept scripts in the same virtual-cycle/command
+format as native/graphics-workload.txt, including @ESC. The default
+key delay is 10,000 virtual master cycles (1.25 ms at 8 MHz), with
+FIFO backpressure. --key-delay N and --type-at N override the typing
+schedule. --trace logs CPU boundary state; do not use for benchmarking.
+Headless execution stops on the first whole-instruction boundary at
+or after the requested budget and does not render every frame.
 
 ## Implemented and tested
 
-- Instruction-level CMOS 6502 core, including decimal arithmetic, CMOS
-  addressing, interrupts and the documented common opcodes. Rockwell bit
-  instructions, WAI/STP and reserved NOP handling are included but not
-  qualified against the MGK RTL. A full independent opcode suite and
-  differential tests are still required. The current RTL disables its
-  corrected BCD flag option, so differences must be investigated rather
-  than blindly forcing architectural agreement.
-- Unbanked RAM, fifteen selectable ROM banks, fixed ROM, I/O decode and
-  invalid bank behavior. Existing sparse Verilog ROM initialization
-  assignments are parsed; unassigned bytes use the RTL's EA fill.
-- VRAM pointer read/write/advance/wrap, palette, tile and bitmap background
-  rendering, scrolling, split modes, page flip registers, frame snapshots,
-  keyboard FIFO/RESTORE, IRQ controller, timers, CPU speed control and
-  benchmark counter. Coverage varies; synthetic tests are smoke tests.
-- Virtual raster: 309 master clocks per line, 262 lines per frame, 240
-  visible lines, matching the current native RTL clock/raster settings.
-  This implies ~98.8 virtual frames/sec at the current 8 MHz reference;
-  it is not a claim about the eventual physical 60 Hz FPGA output.
-- Verified actual published firmware 1.261216203137 boot, 47103 bytes free,
-  PRINT 2+2 = 4, and FOR I=1 TO 3:PRINT I:NEXT. Synthetic tests cover
-  representative CPU, memory map, pointer, IRQ/timer, keyboard and rendering.
-  A 65M-master-cycle idle/typing smoke run completed in about 0.30s on the
-  development executor. This is intentionally not the CAMERA.PRG workload
-  and cannot be compared directly with the full-RTL graphics benchmark.
+- Existing firmware boots to BASIC, reports 47103 bytes free, and
+  executes arithmetic and FOR/NEXT.
+- Unmodified TESTS/ALL.BAS loaded through SPI/FAT16 and reports
+  **PASS 17 / FAIL 0**. BASIC MKDIR, CHDIR, CATALOG, SAVE, LOAD, RUN,
+  DELETE and RMDIR tested, including saved-program persistence after
+  opening a separate machine against the same image.
+- GRAPHICS/CAMERA.PRG successfully BLOADs from the existing disk image.
+  It is not executed yet; its graphics and geometry accelerators remain
+  unimplemented. Always CHDIR "GRAPHICS" before running graphics demos.
+- Blitter now supports asynchronous forward copy/fill, 18-bit wrap,
+  row strides, busy state and instruction-boundary CPU-port arbitration.
+  The real firmware's console scrolling now works, including long
+  BASIC regression output and disk catalogs.
+- SPI controller implements busy, select, clock-speed and data registers;
+  SDHC init, single-block read/write, bounds and persistent backing.
+- Instruction-level CMOS 6502, RAM/ROM banks, established MMIO, VRAM
+  pointer, palette, tile/bitmap backgrounds, scrolling, split modes,
+  page flips, keyboard/RESTORE, IRQ, timers, CPU speed and benchmark
+  counter. Full independent opcode/differential qualification still
+  pending. Rockwell, WAI/STP and reserved NOP behavior are not qualified
+  against the RTL; its corrected BCD flag option is currently disabled.
+- Virtual raster: 309 cycles/line, 262 lines/frame, 240 visible lines.
+  This implies ~98.8 frames/sec at the current native 8 MHz reference;
+  it is not a claim about eventual 60 Hz FPGA output.
+- The common backing-image layer and the native simulator adapter were
+  tested against an emulated RTL byte array including contention between
+  the two writers. The real Verilator build/runtime handoff remains to be
+  qualified on a machine with Verilator installed. Run
+  `bash native/shared-sd-test.sh` after rebuilding it.
 
 ## Known gaps and next priorities
 
-This is **not yet a fully compatible emulator**. No SD SPI/FAT16, REU,
-VRAM DMA, GDC, blitter, sprites/collision, or math/geometry accelerators
-are implemented yet. Unimplemented/reserved MMIO accesses are counted
-in headless output; collision/blitter behavior is explicitly stubbed.
-Do not run graphics/storage regression suites and interpret failures as
-firmware bugs. First add storage (byte-level SPI SDHC, existing preload,
-persistent image), then complete graphics and accelerators. Always issue
-CHDIR "GRAPHICS" before running a graphics demo from the SD image.
+This is **not yet a fully compatible emulator**. Sprites/collision,
+REU, VRAM DMA, GDC, math and geometry accelerators are still missing.
+Unimplemented/reserved MMIO accesses are counted in output; collision
+behavior is stubbed. The headless disk/BASIC throughput is not directly
+comparable with the full Verilator CAMERA.PRG benchmark.
 
-Devices are advanced by instruction time, not by toggling RTL clocks.
-CPU accesses execute in program order, but dummy bus cycles, precise
-intra-instruction timing and simultaneous event/ACK arbitration are not
-modeled. Rendering currently samples VRAM at presentation time, not
-on each scanline, so changes during a visible frame are not reproduced
-exactly. Interrupts and device deadlines are approximated at instruction
-boundaries. All of these are tracked parity work, not reasons to modify
-the reference hardware.
+Next: sprites and collision, then REU/DMA, GDC/math/geometry and
+differential regression.
 
-Retain the Verilator target for cycle/reference validation and FPGA
-bring-up. More Verilator performance optimization is backlog.
-Physical FPGA synthesis/timing closure remains unverified.
+Devices advance by instruction time rather than toggling RTL clocks.
+CPU bus accesses are ordered but dummy cycles, exact intra-instruction
+timing and simultaneous arbitration are not represented. SPI deadlines
+use 16 or 256 master cycles per byte; card responses follow the RTL
+command subset (no CRC validation or physical SD signal modeling).
+Blitter advances one byte per available master cycle, subtracting
+CPU VRAM accesses at instruction boundaries. Rendering samples VRAM
+at presentation time, not per scanline. These are tracked parity work,
+not reasons to modify the reference hardware.
+
+Retain Verilator for reference validation and FPGA bring-up. Further
+Verilator performance optimization is backlog; physical FPGA
+synthesis and timing closure remain unverified.

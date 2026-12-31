@@ -6,7 +6,7 @@ The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independe
 
 ## Getting started
 
-Native functional emulator (new, first milestone): [build and usage](emulator/README.md). It is independent of Verilator and already boots BASIC; hardware peripheral parity remains in progress. The Verilator instructions below remain valid for the RTL reference.
+Native functional emulator: [build and usage](emulator/README.md). It runs BASIC including the existing 17-test regression, defaults to an interactive SDL window, and shares the persistent SD card at `build/sdcard.img` with the updated native Verilator SDL simulator. Hardware peripheral parity remains in progress. The Verilator instructions below remain valid for the RTL reference.
 
 ## New machine setup (Ubuntu 24.04 / WSL2)
 
@@ -17,7 +17,7 @@ sudo apt update
 sudo apt install -y git build-essential cmake ninja-build libsdl2-dev pkg-config cc65 python3 autoconf flex bison help2man libfl-dev zlib1g-dev valgrind
 mkdir -p ~/src
 cd ~/src
-git clone -b feature/native-verilator-current https://github.com/mgkaiser/6502.git
+git clone -b feature/native-emulator https://github.com/mgkaiser/6502.git
 ```
 
 Build the benchmark reference version of Verilator (5.054-62-ge4c94116f):
@@ -51,7 +51,7 @@ ctest --test-dir build/native --output-on-failure
 ./build/native/mgk1-sdl
 ```
 
-Run executables from the repository root so relative ROM and SD preload paths resolve. SDL requires a graphical session (WSLg on WSL2). The smoke test checks bounded execution, not functional correctness. The SD image remains volatile; persistence is planned. All diagnostic subsystem switches default to ON.
+Run executables from the repository root so relative ROM and SD preload paths resolve. SDL requires a graphical session (WSLg on WSL2). The smoke test checks bounded execution, not functional correctness. Interactive SDL defaults to the shared persistent `build/sdcard.img`; headless and bounded/scripted runs use a fresh volatile card unless `--sd-image` is specified. All diagnostic subsystem switches default to ON.
 
 For subsystem benchmarks, run `bash native/benchmark-isolation.sh` or `bash native/benchmark-geometry.sh`. Record the Verilator version and machine alongside results.
 

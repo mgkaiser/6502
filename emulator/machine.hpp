@@ -1,5 +1,6 @@
 #pragma once
 #include "cpu.hpp"
+#include "sd.hpp"
 #include <array>
 #include <deque>
 #include <filesystem>
@@ -16,6 +17,7 @@ struct Machine : Bus {
     std::array<u8,0x36> video{};
     std::array<u64,256> unsupported_reads{},unsupported_writes{};
     Cpu cpu{*this};
+    SpiController spi;
     u64 cycles=0, instructions=0, frames=0;
     u8 bank=0,speed=8,mode=0,increment=1,raster_compare=0,legacy_arm=0;
     u32 pointer=0,pending=0,enabled=0;
@@ -28,7 +30,15 @@ struct Machine : Bus {
     u8 interval=1,phase=0,active_page=0,target_page=0;
     bool flip_pending=false,flip_done=false,flip_override=false;
     unsigned line=0,line_position=0;
+    struct Blitter {
+        bool busy=false,fill=false;
+        u32 source=0,dest=0;
+        u16 width=0,height=0,source_stride=0,dest_stride=0,x=0,y=0;
+        u8 value=0;
+        unsigned hold=0;
+    } blit;
     void load_rom(const std::filesystem::path& root);
+    void mount_sd(const std::filesystem::path& root,const std::filesystem::path& image={});
     void reset();
     u8 read(u16 address) override;
     void write(u16 address,u8 value) override;
@@ -44,5 +54,7 @@ private:
     void vwrite(u32 address,u8 v){vram[address&vram_mask]=v;}
     void increment_pointer(){pointer=(pointer+(increment?increment:256))&vram_mask;}
     void on_line();
+    void start_blit(u8 value);
+    void advance_blit(unsigned elapsed);
 };
 }

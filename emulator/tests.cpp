@@ -1,5 +1,9 @@
 #include "machine.hpp"
+#include "../native/sd_backing.hpp"
 #include <iostream>
+#include <algorithm>
+#include <chrono>
+#include <fstream>
 #include <stdexcept>
 
 using namespace mgk;
@@ -58,10 +62,136 @@ void machine_tests(){
     m.write(0xbfff,0x40);m.write(0xbff5,1);m.vram[0]=1;m.vram[0x400]=4;m.vram[0x408]=0;
     m.vram[0x1808]=128;CHECK(m.render()[0]==0xff563412);CHECK(m.render()[1]!=0xff563412);
 }
+void blitter_tests(){
+    Machine m;m.reset();
+    auto put16=[&](u16 a,u16 v){m.write(a,u8(v));m.write(a+1,u8(v>>8));};
+    auto put18=[&](u16 a,u32 v){put16(a,u16(v));m.write(a+2,u8(v>>16));};
+    put18(0xbf27,0x100);put18(0xbf2a,0x3ffff);
+    put16(0xbf2d,3);put16(0xbf2f,2);put16(0xbf31,4);put16(0xbf33,5);
+    m.vram[0x100]=1;m.vram[0x101]=2;m.vram[0x102]=3;
+    m.vram[0x104]=4;m.vram[0x105]=5;m.vram[0x106]=6;
+    m.write(0xbf26,1);CHECK(m.read(0xbf26)==1);m.advance(1);CHECK(m.vram[0x3ffff]==0);
+    m.advance(2);CHECK(m.read(0xbf26)==1&&m.vram[0x3ffff]==1&&m.vram[0]==2);
+    // Busy start is ignored; register writes do not change latched parameters.
+    m.write(0xbf35,99);m.write(0xbf26,3);m.advance(4);
+    CHECK(m.read(0xbf26)==0&&m.vram[1]==3&&m.vram[4]==4&&m.vram[5]==5&&m.vram[6]==6);
+    put18(0xbf2a,0x200);put16(0xbf2d,2);put16(0xbf2f,1);m.write(0xbf35,0xaa);
+    m.write(0xbf26,3);m.advance(1);
+    // CPU VRAM port steals one master cycle; the blit must remain busy.
+    m.write(0xbff3,0x33);m.advance(1);CHECK(m.read(0xbf26)==1&&m.vram[0x200]==0);
+    m.advance(2);CHECK(m.read(0xbf26)==0&&m.vram[0x200]==0xaa&&m.vram[0x201]==0xaa);
+    put16(0xbf2d,0);m.write(0xbf26,3);CHECK(m.read(0xbf26)==0);
+    std::cout<<"Blitter copy/fill, wrap, stride, busy, CPU-port priority: PASS\n";
+}
+void spi_tests(const std::filesystem::path& root){
+    Machine m;m.mount_sd(root);m.reset();
+    auto select=[&](u8 v){m.write(0xbffc,v);CHECK(m.read(0xbffc)==v);};
+    auto byte=[&](u8 v=0xff){m.write(0xbffb,v);auto slow=m.read(0xbffc)&2;
+        CHECK(m.read(0xbffc)&128);m.advance(slow?255:15);CHECK(m.read(0xbffc)&128);
+        m.advance(1);CHECK(!(m.read(0xbffc)&128));return m.read(0xbffb);};
+    auto cmd=[&](u8 command,u32 arg=0){
+        CHECK(byte(0x40|command)==0xff);byte(u8(arg>>24));byte(u8(arg>>16));byte(u8(arg>>8));byte(u8(arg));byte(0x95);return byte();
+    };
+    select(2);CHECK(byte()==0xff);select(3);CHECK(cmd(0)==1);
+    CHECK(cmd(8,0x1aa)==1);CHECK(byte()==0);CHECK(byte()==0);CHECK(byte()==1);CHECK(byte()==0xaa);
+    CHECK(cmd(55)==1);select(2);select(3);CHECK(cmd(41,0x40000000)==0);
+    CHECK(cmd(58)==0);CHECK(byte()==0xc0);CHECK(byte()==0xff);CHECK(byte()==0x80);CHECK(byte()==0);
+    select(1);CHECK(cmd(17)==0);CHECK(byte()==0xfe);
+    std::array<u8,512> boot{};for(auto& v:boot)v=byte();byte();byte();
+    CHECK(boot[0]==0xeb&&boot[510]==0x55&&boot[511]==0xaa);
+    CHECK(cmd(17,8192)==0x20);
+    CHECK(cmd(24,8191)==0);byte(0xfe);
+    for(unsigned i=0;i<512;++i)byte(u8(i^0x65));
+    byte();byte();CHECK(byte()==5);CHECK(m.spi.card.sectors_written()==1);
+    // An incomplete block is not committed on deselect.
+    CHECK(cmd(24,8191)==0);byte(0xfe);byte(0);select(0);select(1);
+    CHECK(cmd(17,8191)==0);CHECK(byte()==0xfe);
+    for(unsigned i=0;i<512;++i){CHECK(byte()==u8(i^0x65));}byte();byte();
+    CHECK(m.spi.card.sectors_written()==1);
+    std::cout<<"SPI init, busy clocks, read/write, bounds, incomplete-block handling: PASS\n";
+}
+static void command(Machine& m,const std::string& text,u64 settle=3000000){
+    for(unsigned char ch:text+"\r"){
+        CHECK(m.key(ch));m.run_until(m.cycles+10000);
+    }
+    m.run_until(m.cycles+settle);
+}
+static void command_ok(Machine& m,const std::string& text){
+    command(m,text);auto screen=m.console();
+    if(screen.find(text+"\n\nOK\n")==std::string::npos)
+        throw std::runtime_error("BASIC command did not complete: "+text+"\n"+screen);
+}
+static void boot(Machine& m,const std::filesystem::path& root,const std::filesystem::path& image={}){
+    m.load_rom(root);m.mount_sd(root,image);m.reset();m.run_until(1000000);
+    CHECK(m.console().find("MGK BASIC")!=std::string::npos);
+}
+void firmware_disk_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);
+    command(m,"CATALOG");CHECK(m.console().find("TESTS   .   /")!=std::string::npos);
+    CHECK(m.console().find("GRAPHICS.   /")!=std::string::npos);
+    command_ok(m,"CHDIR \"TESTS\"");command_ok(m,"LOAD \"ALL.BAS\"");command(m,"RUN");
+    auto screen=m.console();CHECK(screen.find("PASS 17  FAIL 0")!=std::string::npos);
+    std::cout<<"Unmodified TESTS/ALL.BAS: PASS 17  FAIL 0\n";
+    m.reset();m.run_until(1000000);
+    command_ok(m,"CHDIR \"GRAPHICS\"");auto reads=m.spi.card.sectors_read();
+    command_ok(m,"BLOAD \"CAMERA.PRG\"");CHECK(m.spi.card.sectors_read()>reads);
+    std::cout<<"GRAPHICS directory and CAMERA.PRG BLOAD: PASS (not executed)\n";
+    // A unique scratch card guarantees that the user's real persistent image
+    // is never opened, changed or removed by these tests.
+    auto tmp=std::filesystem::temp_directory_path()/("mgk-sd-test-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    CHECK(std::filesystem::create_directory(tmp));
+    struct Cleanup {std::filesystem::path dir;~Cleanup(){std::error_code ec;std::filesystem::remove_all(dir,ec);}} cleanup{tmp};
+    auto image=tmp/"test.img";
+    {
+        Machine writer;boot(writer,root,image);
+        command_ok(writer,"MKDIR \"NATIVE\"");command_ok(writer,"CHDIR \"NATIVE\"");
+        command(writer,"10 PRINT \"PERSISTENCE OK\"");command_ok(writer,"SAVE \"CHECK.BAS\"");
+        CHECK(writer.spi.card.sectors_written()>0);writer.spi.card.flush();
+    }
+    {
+        Machine reader;boot(reader,root,image);
+        command_ok(reader,"CHDIR \"NATIVE\"");command_ok(reader,"LOAD \"CHECK.BAS\"");command(reader,"RUN");
+        CHECK(reader.console().find("RUN\nPERSISTENCE OK\n")!=std::string::npos);
+        command_ok(reader,"DELETE \"CHECK.BAS\"");command_ok(reader,"CHDIR \"..\"");command_ok(reader,"RMDIR \"NATIVE\"");
+        reader.spi.card.flush();
+    }
+    {
+        Machine reader;boot(reader,root,image);command(reader,"CATALOG");
+        CHECK(reader.console().find("NATIVE  .   /")==std::string::npos);
+    }
+    CHECK(std::filesystem::file_size(image)==SdCard::image_size);
+    {
+        std::vector<u8> rtl_storage(SdCard::image_size);
+        RtlSdBacking rtl(rtl_storage);rtl.open(image);
+        CHECK(rtl_storage[0]==0xeb&&rtl_storage[510]==0x55);
+        bool locked=false;try{Machine contender;contender.mount_sd(root,image);}catch(const std::exception& e){locked=std::string(e.what()).find("in use")!=std::string::npos;}
+        CHECK(locked);rtl_storage.back()=0x65;rtl.flush();
+    }
+    {
+        Machine m;boot(m,root,image);
+        // Native adapter must also reject this card while the emulator holds it.
+        std::vector<u8> rtl_storage(SdCard::image_size);
+        bool locked=false;try{RtlSdBacking rtl(rtl_storage);rtl.open(image);}catch(const std::exception& e){locked=std::string(e.what()).find("in use")!=std::string::npos;}
+        CHECK(locked);
+        auto& card=m.spi.card;card.select(true);
+        auto cmd=[&](u8 c,u32 a=0){card.exchange(0x40|c);card.exchange(u8(a>>24));card.exchange(u8(a>>16));card.exchange(u8(a>>8));card.exchange(u8(a));card.exchange(0xff);return card.exchange(0xff);};
+        CHECK(cmd(0)==1);CHECK(cmd(55)==1);CHECK(cmd(41)==0);
+        CHECK(cmd(17,8191)==0);CHECK(card.exchange(255)==0xfe);
+        u8 last=0;for(unsigned i=0;i<512;++i)last=card.exchange(255);
+        CHECK(last==0x65);
+    }
+    std::cout<<"Shared image adapter: emulator/RTL-byte-array round trip and exclusive writer lock: PASS\n";
+    // Reject a malformed existing image rather than overwrite it.
+    auto bad=tmp/"bad.img";{std::ofstream out(bad);out<<"bad";}
+    bool rejected=false;try{Machine invalid;invalid.mount_sd(root,bad);}catch(const std::exception&){rejected=true;}
+    CHECK(rejected&&std::filesystem::file_size(bad)==3);
+    std::cout<<"BASIC MKDIR/CHDIR/SAVE/LOAD/RUN/DELETE/RMDIR and cross-session persistence: PASS\n";
+}
 int main(int argc,char** argv){
     try{
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
+        blitter_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);
@@ -70,6 +200,7 @@ int main(int argc,char** argv){
             for(char ch:std::string("FOR I=1 TO 3:PRINT I:NEXT\r")){CHECK(m.key(ch));m.run_until(m.cycles+10000);}
             m.run_until(3000000);screen=m.console();CHECK(screen.find(" 1\n 2\n 3\n")!=std::string::npos);
             std::cout<<"Published firmware BASIC boot, arithmetic and FOR/NEXT: PASS\n";
+            spi_tests(argv[1]);firmware_disk_tests(argv[1]);
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

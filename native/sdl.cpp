@@ -3,6 +3,7 @@
 #include "Vtop.h"
 #include "Vtop___024root.h"
 #include "verilated.h"
+#include "sd_backing.hpp"
 #include <array>
 #include <deque>
 #include <cstdint>
@@ -15,11 +16,20 @@
 #include <utility>
 
 int main(int argc, char** argv) {
-    std::uint64_t limit=0;
+    std::uint64_t limit=0,key_delay=100000;
+    std::filesystem::path sd_image;
+    bool volatile_sd=false,allow_text=false;
     std::vector<std::pair<std::uint64_t,std::string>> schedule;
     for(int i=1;i<argc;++i) {
         std::string arg=argv[i];
         if(arg=="--cycles" && i+1<argc) limit=std::stoull(argv[++i]);
+        else if(arg=="--sd-image"&&i+1<argc)sd_image=argv[++i];
+        else if(arg=="--volatile-sd")volatile_sd=true;
+        else if(arg=="--allow-text")allow_text=true;
+        else if(arg=="--key-delay"&&i+1<argc)key_delay=std::stoull(argv[++i]);
+        else if(arg=="--help"){
+            std::cout<<"mgk1-sdl [--cycles N] [--script FILE] [--key-delay N] [--allow-text] [--sd-image FILE|--volatile-sd]\n";return 0;
+        }
         else if(arg=="--script" && i+1<argc) {
             std::ifstream in(argv[++i]);
             if(!in) { std::cerr<<"Cannot open input script\n"; return 2; }
@@ -32,8 +42,10 @@ int main(int argc, char** argv) {
                    (!schedule.empty() && at<schedule.back().first)) return 2;
                 schedule.emplace_back(at,command);
             }
-        }
+        }else if(arg.rfind("--",0)==0){std::cerr<<"Unknown or incomplete option: "<<arg<<'\n';return 2;}
     }
+    if(volatile_sd&&!sd_image.empty()){std::cerr<<"Use only one of --sd-image or --volatile-sd\n";return 2;}
+    if(!volatile_sd&&!limit&&schedule.empty()&&sd_image.empty())sd_image=mgk::default_sd_image;
     SDL_SetMainReady();
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS) != 0) {
         std::cerr << SDL_GetError() << '\n'; return 1;
@@ -62,10 +74,16 @@ int main(int argc, char** argv) {
     };
     machine.keycode = 0; machine.reset = 1;
     for (int i=0; i<100; ++i) tick();
+    mgk::RtlSdBacking sd(machine.rootp->top__DOT__card__DOT__storage);
+    try{sd.open(sd_image);}catch(const std::exception& e){
+        std::cerr<<e.what()<<'\n';machine.final();SDL_StopTextInput();
+        SDL_DestroyTexture(texture);SDL_DestroyRenderer(renderer);SDL_DestroyWindow(window);SDL_Quit();return 2;
+    }
     machine.reset = 0;
     std::array<std::uint32_t, 256*240> pixels{};
     std::deque<unsigned char> keys;
     bool running = true, active = false, release = false;
+    bool sd_error=false;
     SDL_SetTextureBlendMode(texture, SDL_BLENDMODE_NONE);
     int previous_y = -1;
     unsigned frame_count = 0;
@@ -110,7 +128,7 @@ int main(int argc, char** argv) {
             tick(); ++completed;
             if (active && machine.keystrobe) {
                 keys.pop_front(); active=false; release=true;
-                next_key_cycle=completed+100000;
+                next_key_cycle=completed+key_delay;
             }
             const unsigned x = machine.rootp->top__DOT__native_x;
             const unsigned y = machine.rootp->top__DOT__native_y;
@@ -152,8 +170,10 @@ int main(int argc, char** argv) {
             }
             previous_y = y;
         }
+        try{sd.checkpoint();}catch(const std::exception& e){std::cerr<<e.what()<<'\n';sd_error=true;running=false;}
     }
     const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+    try{sd.flush();}catch(const std::exception& e){std::cerr<<e.what()<<'\n';sd_error=true;}
     machine.final();
     std::cout<<"Master cycles: "<<completed<<"\nSeconds: "<<seconds
              <<"\nMaster cycles/s: "<<completed/seconds<<"\nPresented frames: "<<presented
@@ -161,5 +181,6 @@ int main(int argc, char** argv) {
              <<"\nBitmap frames: "<<bitmap_frames<<"\nFinal frame hash: "<<previous_hash<<"\nScript events: "<<next_event<<"/"<<schedule.size()<<"\n";
     SDL_StopTextInput();
     SDL_DestroyTexture(texture); SDL_DestroyRenderer(renderer); SDL_DestroyWindow(window);
-    SDL_Quit(); return (limit && (completed!=limit || next_event!=schedule.size() || !keys.empty() || (!schedule.empty() && bitmap_frames==0))) ? 1 : 0;
+    SDL_Quit(); return (sd_error || (limit && (completed!=limit || next_event!=schedule.size() || !keys.empty() || (!allow_text && !schedule.empty() && bitmap_frames==0)))) ? 1 : 0;
 }
+

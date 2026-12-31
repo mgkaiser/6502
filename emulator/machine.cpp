@@ -27,7 +27,11 @@ static void load_init(const std::filesystem::path& file,std::array<u8,0x20000>& 
 void Machine::load_rom(const std::filesystem::path& root){
     rom.fill(0xea);load_init(root/"rom_init.vh",rom,false);load_init(root/"rom_banks_init.vh",rom,true);
 }
+void Machine::mount_sd(const std::filesystem::path& root,const std::filesystem::path& image){
+    spi.card.mount(root/"sd_tests_init.vh",image);
+}
 void Machine::reset(){
+    spi.reset();blit={};
     ram.fill(0);vram.fill(0);video.fill(0);unsupported_reads.fill(0);unsupported_writes.fill(0);
     video[7]=4;video[10]=8;video[13]=12;video[16]=16;video[19]=24;video[25]=32;video[26]=30;
     bank=mode=raster_compare=legacy_arm=0;speed=8;increment=1;pointer=pending=enabled=0;
@@ -44,7 +48,7 @@ u8 Machine::read(u16 at){
     u8 r=u8(at);
     if(r<0x36){
         if(r>=0x1d&&r<=0x24)return 0; // collision engine not implemented
-        if(r==0x26)return 0; // blitter not implemented; starts are reported
+        if(r==0x26)return blit.busy?1:0;
         return video[r];
     }
     if(r>=0x80&&r<=0x8d){
@@ -63,11 +67,11 @@ u8 Machine::read(u16 at){
     case 0x40:return interval;case 0x41:return phase;
     case 0xec:return 1;case 0xed:return speed;
     case 0xf0:return u8(pointer);case 0xf1:return u8(pointer>>8);case 0xf2:return u8(pointer>>16);
-    case 0xf3:{auto v=vread(pointer);increment_pointer();return v;}
+    case 0xf3:{if(blit.busy)++blit.hold;auto v=vread(pointer);increment_pointer();return v;}
     case 0xf4:return increment;case 0xf5:return mode;case 0xf6:return legacy_arm;case 0xf7:return raster_compare;
     case 0xf8:{if(keys.empty())return 0;auto v=keys.front();keys.pop_front();return v;}
     case 0xf9:return keys.empty()?0:((keys.front()==3||keys.front()==27)?3:1);
-    case 0xfa:return 0;case 0xfd:return bank;
+    case 0xfa:return 0;case 0xfb:return spi.result;case 0xfc:return spi.status();case 0xfd:return bank;
     case 0xff:return u8((flip_pending?128:0)|(flip_done?64:0)|(flip_override?32:0)|active_page);
     default:++unsupported_reads[r];return 0xff;
     }
@@ -75,7 +79,7 @@ u8 Machine::read(u16 at){
 void Machine::write(u16 at,u8 v){
     if(at<0xbf00){ram[at]=v;return;}if(at>=0xc000)return;
     u8 r=u8(at);
-    if(r<0x36){video[r]=v;if((r==0x26&&(v&1))||(r==0x25&&(v&2)))++unsupported_writes[r];return;}
+    if(r<0x36){video[r]=v;if(r==0x26&&(v&1))start_blit(v);if(r==0x25&&(v&2))++unsupported_writes[r];return;}
     if(r>=0x84&&r<=0x87){unsigned shift=(r-0x84)*8;enabled=(enabled&~(u32(255)<<shift))|(u32(v)<<shift);return;}
     if(r>=0x88&&r<=0x8b){pending&=~(u32(v)<<((r-0x88)*8));return;}
     if(r==0x8d){irq_global=v&1;return;}
@@ -90,10 +94,11 @@ void Machine::write(u16 at,u8 v){
     case 0xf0:pointer=(pointer&0x3ff00)|v;break;
     case 0xf1:pointer=(pointer&0x300ff)|(u32(v)<<8);break;
     case 0xf2:pointer=(pointer&0xffff)|(u32(v&3)<<16);break;
-    case 0xf3:vwrite(pointer,v);increment_pointer();break;
+    case 0xf3:if(blit.busy)++blit.hold;vwrite(pointer,v);increment_pointer();break;
     case 0xf4:increment=v;break;case 0xf5:mode=v&3;break;
     case 0xf6:legacy_arm=v&3;break;case 0xf7:raster_compare=v;break;
     case 0xfa:if(v&2)keys.clear();break;
+    case 0xfb:spi.send(v);break;case 0xfc:spi.control(v);break;
     case 0xfd:bank=v;break;
     case 0xff:if(!flip_pending){if((v&128)&&(v&3)!=3){target_page=v&3;flip_pending=true;flip_done=false;}else if(v&64){flip_override=false;flip_done=false;}}break;
     default:++unsupported_writes[r];break;
@@ -116,8 +121,29 @@ void Machine::on_line(){
     }
     if(line<height&&line==raster_compare){pending|=2;legacy_arm&=~2;}
 }
+void Machine::start_blit(u8 value){
+    if(blit.busy)return;
+    auto reg16=[this](unsigned at){return u16(video[at]|(video[at+1]<<8));};
+    auto w=reg16(0x2d),h=reg16(0x2f);if(!w||!h)return; // RTL ignores zero sizes
+    blit={true,bool(value&2),base(0x27),base(0x2a),w,h,
+          reg16(0x31),reg16(0x33),0,0,video[0x35],1};
+}
+void Machine::advance_blit(unsigned elapsed){
+    auto available=elapsed-std::min(elapsed,blit.hold);blit.hold=0;
+    while(blit.busy&&available--){
+        // Forward byte ordering preserves overlapping copies, as in RTL.
+        vwrite(blit.dest+blit.x,blit.fill?blit.value:vread(blit.source+blit.x));
+        if(++blit.x==blit.width){
+            blit.x=0;blit.source=(blit.source+blit.source_stride)&vram_mask;
+            blit.dest=(blit.dest+blit.dest_stride)&vram_mask;
+            if(++blit.y==blit.height)blit.busy=false;
+        }
+    }
+}
 void Machine::advance(unsigned elapsed){
     cycles+=elapsed;
+    if(spi.remaining)spi.advance(elapsed);
+    if(blit.busy)advance_blit(elapsed);
     line_position+=elapsed;
     while(line_position>=line_cycles){line_position-=line_cycles;line=(line+1)%lines;on_line();}
     // Timers run at master frequency, even when CPU speed is reduced.

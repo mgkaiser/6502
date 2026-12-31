@@ -24,7 +24,7 @@ cmake -S native -B "$dir" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++ -D
 cmake --build "$dir" --target "$target" -j "$jobs" > "$dir/train-build.log" 2>&1
 if [[ "$mode" == sdl ]]; then
   echo "Train with BASIC and graphics demos; close the SDL window normally to save profiles."
-  "${runner[@]}" "$dir/$target"
+  "${runner[@]}" "$dir/$target" --volatile-sd
 else
   "${runner[@]}" "$dir/$target" --headless --cycles "$cycles"
 fi
@@ -41,3 +41,4 @@ echo "Optimized executable: $dir/$target"
 if [[ "$mode" == headless ]]; then
   "${runner[@]}" "$dir/$target" --headless --benchmark --cycles "$cycles"
 fi
+
