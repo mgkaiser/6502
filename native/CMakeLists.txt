@@ -47,3 +47,15 @@ if(SDL2_FOUND)
     TOP_MODULE top PREFIX Vtop INCLUDE_DIRS "${RTL}"
     VERILATOR_ARGS -Wno-fatal --threads ${MGK1_THREADS} ${MGK1_DEFINES} ${MGK1_VERILATOR_OPT})
 endif()
+
+option(MGK1_DIFFERENTIAL "Build headless cross-engine regression" OFF)
+if(MGK1_DIFFERENTIAL)
+  add_executable(mgk1-differential differential.cpp
+    ../emulator/cpu.cpp ../emulator/machine.cpp ../emulator/geometry.cpp ../emulator/sd.cpp)
+  target_compile_features(mgk1-differential PRIVATE cxx_std_17)
+  verilate(mgk1-differential SOURCES "${RTL}/6502_simulator.v"
+    TOP_MODULE top PREFIX Vtop INCLUDE_DIRS "${RTL}"
+    VERILATOR_ARGS -Wno-fatal --threads 1 --public-flat-rw)
+  add_test(NAME cross_engine COMMAND mgk1-differential)
+  set_tests_properties(cross_engine PROPERTIES WORKING_DIRECTORY "${RTL}")
+endif()

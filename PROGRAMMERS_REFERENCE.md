@@ -878,6 +878,25 @@ The emulator consumes committed prebuilt ROM and SD initialization
 files; no Verilator or firmware toolchain is required to build it.
 Rebuilding firmware is a separate procedure in the root README.
 
+### Cross-engine guest regression
+
+With CMake and Verilator installed (on macOS: `brew install cmake verilator`),
+run from the repository root:
+
+```sh
+bash native/differential-test.sh
+```
+
+This headless test executes the original SD-resident BASIC regressions and
+GRAPHICS demos on both engines; compares indexed VRAM, REU command data,
+GDC completion status and isolated FAT image bytes, and reopens each
+engine's saved card in the other. CAMERA is paused at its initial pose
+before comparing the first two presented pages. It does not assert exact
+cycle timing, host FPS, or physical FPGA acceptance. The test uses temporary
+cards, never the interactive shared image, and writes `build/results.txt`.
+The emulator-only harness has passed; full RTL comparison is a separate
+CI gate and remains pending until that gate succeeds.
+
 ## 12. Compatibility and maintenance
 
 | Feature | Functional emulator | Native RTL reference |

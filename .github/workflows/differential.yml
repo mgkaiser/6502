@@ -1,0 +1,23 @@
+name: Cross-engine differential regression
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  differential:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verilator and CMake
+        run: sudo apt-get update && sudo apt-get install -y verilator cmake
+      - name: Compare emulator and RTL against committed firmware
+        run: bash native/differential-test.sh
+      - name: Upload stable results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: differential-results
+          path: build/results.txt
