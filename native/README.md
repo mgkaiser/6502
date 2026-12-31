@@ -2,13 +2,71 @@
 
 Verilator compiles the MGK-1 RTL into a native headless simulator and SDL graphical runtime. 8-bit Studio is no longer a supported target on this branch. FPGA synthesis compatibility remains a design requirement.
 
+## macOS setup (Apple Silicon or Intel)
+
+Install the native compiler tools if required (`xcode-select --install`),
+then install dependencies with Homebrew:
+
+```sh
+brew install cmake ninja pkg-config sdl2 verilator icarus-verilog cc65
+```
+
+From the existing repository root on the same branch as the emulator:
+
+```sh
+git switch feature/native-emulator
+git pull --ff-only
+export VERILATOR_ROOT="$(brew --prefix verilator)/share/verilator"
+cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release -DMGK1_THREADS=1 \
+  -DCMAKE_PREFIX_PATH="$(brew --prefix verilator);$(brew --prefix sdl2)"
+cmake --build build/native -j"$(sysctl -n hw.ncpu)"
+ctest --test-dir build/native --output-on-failure
+./build/native/mgk1 --headless --benchmark --cycles 10000000
+./build/native/mgk1-sdl
+```
+
+This graphical native runtime compiles `6502_simulator.v` (the shared RTL
+reference), not the separate board-facing `top_fpga`. It does not require
+FPGA toolchains or an X server on macOS. The Homebrew version need not
+match the pinned Ubuntu benchmark version; record the version with
+performance results.
+
+### Shared RTL and board-facing FPGA tests
+
+```sh
+bash native/rtl-test.sh
+```
+
+The script runs the checked-in Icarus functional regressions, the clocked
+FPGA-top smoke, and an FPGA-video/REU/GDC integration test using actual
+DMA and list handshakes; it also compiles and Verilator-lints both tops.
+It writes `build/results.txt` (same retrieval location, replaces the
+previous test log) and uses no persistent SD media. New FPGA tests are
+also wired into RTL CI. They require an actual Icarus/Verilator
+installation; the emulator-only build host has not executed them.
+
+For only the two FPGA simulations:
+
+```sh
+mkdir -p build/rtl
+iverilog -g2012 -I. -s fpga_top_tb -o build/rtl/fpga_top tests/fpga_top_tb.v
+vvp build/rtl/fpga_top
+iverilog -g2012 -I. -s fpga_gdc_tb -o build/rtl/fpga_gdc tests/fpga_gdc_tb.v
+vvp build/rtl/fpga_gdc
+```
+
+The board-facing top still lacks several extended video features and
+keyboard input. FPGA testbench success is not proof of synthesis,
+timing closure, full BASIC boot or physical-board acceptance.
+See the [programmer's reference](../PROGRAMMERS_REFERENCE.md) for parity gaps.
+
 ## New machine setup (Ubuntu 24.04 / WSL2)
 
 Install build dependencies:
 
 ```sh
 sudo apt update
-sudo apt install -y git build-essential cmake ninja-build libsdl2-dev pkg-config cc65 python3 autoconf flex bison help2man libfl-dev zlib1g-dev valgrind
+sudo apt install -y git build-essential cmake ninja-build libsdl2-dev pkg-config iverilog cc65 python3 autoconf flex bison help2man libfl-dev zlib1g-dev valgrind
 mkdir -p ~/src
 cd ~/src
 git clone -b feature/native-emulator https://github.com/mgkaiser/6502.git

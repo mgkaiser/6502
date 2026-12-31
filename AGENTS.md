@@ -23,3 +23,8 @@
   path `build/results.txt` so the existing SCP command continues to work.
   Run graphics demos after CHDIR "GRAPHICS". Test against volatile or
   isolated SD media; never overwrite the user's persistent shared card.
+- Keep the board-facing FPGA and shared native RTL interfaces in the parity
+  audit. Run `bash native/rtl-test.sh` when Icarus/Verilator are installed;
+  the FPGA top and FPGA-specific video/REU/list tests are distinct from
+  the emulator regression. Record known differences and untested hardware
+  features explicitly; never infer FPGA acceptance from emulator tests.

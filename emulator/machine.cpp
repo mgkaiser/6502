@@ -1,5 +1,6 @@
 #include "machine.hpp"
 #include <algorithm>
+#include <cstdlib>
 #include <fstream>
 #include <regex>
 #include <stdexcept>
@@ -224,54 +225,164 @@ void Machine::command_gdc(u8 value){
     if(!(value&1))return;
     if(gdc.busy){gdc.error=true;return;}
     gdc.busy=true;gdc.done=gdc.error=false;gdc.active_irq=gdc.irq_enable;
-    gdc.op=(value>>3)&7;gdc.starting=true;gdc.setup=true;gdc.hold=0;
+    gdc.op=(value>>3)&7;gdc.starting=true;gdc.hold=0;
+    gdc.list_mode=gdc.op==3;gdc.fetch_latched=false;gdc.field=0;
+    gdc.stage=gdc.list_mode?Gdc::Stage::Fetch:Gdc::Stage::Setup;
+    if(gdc.list_mode){
+        gdc.pc=u32(gdc.cfg[0])|(u32(gdc.cfg[1])<<8)|(u32(gdc.cfg[2])<<16);
+        gdc.remaining=unsigned(gdc.cfg[3])|(unsigned(gdc.cfg[4])<<8);
+    }
 }
 void Machine::finish_gdc(bool error){
     gdc.busy=false;
     if(error)gdc.error=true;else gdc.done=true;
     if(gdc.active_irq)pending|=1u<<4;
 }
-void Machine::gdc_cycle(bool grant){
-    if(gdc.starting){gdc.starting=false;return;}
-    if(gdc.setup){
-        gdc.setup=false;
-        const auto& cfg=gdc.cfg;
-        // The hardware's list path reads REU memory. Reject it explicitly
-        // until its list protocol exists, rather than returning $FF
-        // (perpetually busy) or pretending that a list has executed.
-        if(gdc.op==3){++unsupported_writes[0x36];finish_gdc(true);return;}
-        gdc.base=u32(cfg[5])|(u32(cfg[6])<<8)|(u32(cfg[7])<<16);
-        if(gdc.op==4||gdc.op==5||gdc.op==7||
-           cfg[7]>3||gdc.base+width*height>0x3f900){
-            finish_gdc(true);return;
-        }
-        gdc.color=cfg[4];gdc.tx=cfg[2];gdc.ty=cfg[3];
-        gdc.left=std::min(cfg[0],cfg[2]);gdc.right=std::max(cfg[0],cfg[2]);
-        gdc.top=std::min(cfg[1],cfg[3]);gdc.bottom=std::max(cfg[1],cfg[3]);
-        gdc.x=gdc.op==0?cfg[0]:gdc.left;gdc.y=gdc.op==0?cfg[1]:gdc.top;
-        gdc.dx=gdc.right-gdc.left;gdc.dy=gdc.bottom-gdc.top;
-        gdc.major=std::max(gdc.dx,gdc.dy);gdc.ax=gdc.ay=gdc.major/2;
-        if(gdc.op==6){
-            gdc.x=gdc.y=gdc.left=gdc.top=0;
-            gdc.right=width-1;gdc.bottom=height-1;
-        }
+void Machine::gdc_record_done(){
+    if(gdc.list_mode){gdc.field=0;gdc.stage=Gdc::Stage::Fetch;}
+    else finish_gdc(false);
+}
+void Machine::gdc_line(int x1,int y1,int x2,int y2){
+    gdc.x=x1;gdc.y=y1;gdc.tx=x2;gdc.ty=y2;
+    gdc.dx=std::abs(x2-x1);gdc.dy=std::abs(y2-y1);
+    gdc.major=std::max(gdc.dx,gdc.dy);gdc.ax=gdc.ay=gdc.major/2;
+}
+void Machine::gdc_fetch(bool list_available){
+    using Stage=Gdc::Stage;
+    // The REU's registered request/valid port takes two clocks per byte.
+    // Once the byte is latched it can be consumed even if DMA just started.
+    if(!gdc.remaining||gdc.pc>=reu_capacity){finish_gdc(true);return;}
+    if(!gdc.fetch_latched){
+        if(list_available){gdc.fetch_byte=reu_memory[gdc.pc];gdc.fetch_latched=true;}
         return;
     }
-    // The RTL scans the entire bounding box for rectangles, even outline
-    // interiors and clipped rows. Only actual visible pixels need a grant.
+    auto byte=gdc.fetch_byte;gdc.fetch_latched=false;++gdc.pc;--gdc.remaining;
+    if(gdc.stage==Stage::PolyFetch){
+        if(!gdc.field){
+            gdc.vx[gdc.vi]=byte;gdc.field=1;
+            gdc.scan_left=std::min(gdc.scan_left,int(byte));gdc.scan_right=std::max(gdc.scan_right,int(byte));
+        }else{
+            gdc.vy[gdc.vi]=byte;gdc.field=0;
+            gdc.scan_min=std::min(gdc.scan_min,int(byte));gdc.scan_max=std::max(gdc.scan_max,int(byte));
+            if(++gdc.vi==gdc.vertices){gdc.ei=0;gdc.stage=Stage::PolyEdge;}
+        }
+    }else if(!gdc.field){
+        if(byte==0xff){finish_gdc(false);return;}
+        if(byte>6||byte==3){finish_gdc(true);return;}
+        gdc.op=byte;gdc.field=1;
+    }else{
+        gdc.args[gdc.field-1]=byte;
+        if(gdc.field==8){gdc.field=0;gdc.stage=Stage::Setup;}
+        else ++gdc.field;
+    }
+}
+void Machine::gdc_setup(){
+    using Stage=Gdc::Stage;
+    const auto& cfg=gdc.list_mode?gdc.args:gdc.cfg;
+    gdc.base=u32(cfg[5])|(u32(cfg[6])<<8)|(u32(cfg[7])<<16);
+    if(gdc.op==3||gdc.op==7||cfg[7]>3||gdc.base+width*height>0x3f900){
+        finish_gdc(true);return;
+    }
+    gdc.color=cfg[4];
+    if(gdc.op==4||gdc.op==5){
+        if(!gdc.list_mode||cfg[0]<3||cfg[0]>16){finish_gdc(true);return;}
+        gdc.vertices=cfg[0];gdc.vi=gdc.field=0;
+        gdc.scan_min=gdc.scan_left=255;gdc.scan_max=gdc.scan_right=0;
+        gdc.stage=Stage::PolyFetch;return;
+    }
+    gdc_line(cfg[0],cfg[1],cfg[2],cfg[3]);
+    gdc.left=std::min(cfg[0],cfg[2]);gdc.right=std::max(cfg[0],cfg[2]);
+    gdc.top=std::min(cfg[1],cfg[3]);gdc.bottom=std::max(cfg[1],cfg[3]);
+    if(gdc.op!=0){gdc.x=gdc.left;gdc.y=gdc.top;}
+    if(gdc.op==6){
+        gdc.x=gdc.y=gdc.left=gdc.top=0;
+        gdc.right=width-1;gdc.bottom=height-1;
+    }
+    gdc.stage=Stage::Draw;
+}
+void Machine::gdc_polygon(bool grant){
+    using Stage=Gdc::Stage;
+    if(gdc.stage==Stage::Scan){
+        // Half-open even-odd fill, as in the RTL: toggle at the crossing
+        // before deciding whether to draw. The lower and right endpoints
+        // are excluded, so adjacent triangles share an edge without overlap.
+        bool inside=gdc.parity!=gdc.crossings.test(gdc.x);
+        if(inside&&!grant)return;
+        if(inside)vwrite(gdc.base+unsigned(gdc.y)*width+unsigned(gdc.x),gdc.color);
+        gdc.parity=inside;
+        if(gdc.x==gdc.scan_right){
+            if(gdc.y+1==gdc.scan_max||gdc.y==int(height)-1)gdc_record_done();
+            else{
+                ++gdc.y;gdc.ei=0;gdc.crossings.reset();gdc.stage=Stage::PolyTest;
+            }
+        }else ++gdc.x;
+        return;
+    }
+    auto e0=gdc.ei,e1=(e0+1)%gdc.vertices;
+    bool forward=gdc.vy[e0]<=gdc.vy[e1];
+    auto lo=forward?e0:e1,hi=forward?e1:e0;
+    int lx=gdc.vx[lo],ly=gdc.vy[lo],hx=gdc.vx[hi],hy=gdc.vy[hi];
+    auto next_edge=[&](){
+        if(gdc.ei+1==gdc.vertices){gdc.x=gdc.scan_left;gdc.parity=false;gdc.stage=Stage::Scan;}
+        else{++gdc.ei;gdc.stage=Stage::PolyTest;}
+    };
+    switch(gdc.stage){
+    case Stage::PolyEdge:
+        if(gdc.op==4){
+            gdc_line(gdc.vx[e0],gdc.vy[e0],gdc.vx[e1],gdc.vy[e1]);
+            gdc.stage=Stage::Draw;
+        }else{
+            gdc.edge_x[e0]=lx;gdc.edge_rem[e0]=0;
+            if(gdc.ei+1==gdc.vertices){
+                if(gdc.scan_min>=int(height)||gdc.scan_min==gdc.scan_max)gdc_record_done();
+                else{gdc.y=gdc.scan_min;gdc.ei=0;gdc.crossings.reset();gdc.stage=Stage::PolyTest;}
+            }else ++gdc.ei;
+        }
+        break;
+    case Stage::PolyTest:
+        if(gdc.y>=ly&&gdc.y<hy){
+            int intersection=gdc.edge_x[e0]+(hx>=lx&&gdc.edge_rem[e0]!=0?1:0);
+            gdc.crossings.flip(unsigned(intersection));
+            gdc.accum=gdc.edge_rem[e0]+std::abs(hx-lx);
+            gdc.next_x=gdc.edge_x[e0];gdc.stage=Stage::Divide;
+        }else next_edge();
+        break;
+    case Stage::Divide:
+        // Keep the RTL's incremental quotient/remainder timing: one
+        // subtraction per master clock, not host division or a pixel shortcut.
+        if(gdc.accum>=hy-ly){
+            gdc.accum-=hy-ly;gdc.next_x+=hx>=lx?1:-1;
+        }else{
+            gdc.edge_x[e0]=gdc.next_x;gdc.edge_rem[e0]=gdc.accum;next_edge();
+        }
+        break;
+    default:break;
+    }
+}
+void Machine::gdc_cycle(bool grant,bool list_available){
+    using Stage=Gdc::Stage;
+    if(gdc.starting){gdc.starting=false;return;}
+    if(gdc.stage==Stage::Fetch||gdc.stage==Stage::PolyFetch){gdc_fetch(list_available);return;}
+    if(gdc.stage==Stage::Setup){gdc_setup();return;}
+    if(gdc.stage!=Stage::Draw){gdc_polygon(grant);return;}
+    // Rectangles scan the full bounds; outline interiors and clipped rows
+    // advance without a VRAM grant, just like visible polygon edge clipping.
     bool edge=gdc.x==gdc.left||gdc.x==gdc.right||gdc.y==gdc.top||gdc.y==gdc.bottom;
     bool draw=gdc.y<int(height)&&(gdc.op!=1||edge);
     if(draw&&!grant)return;
     if(draw)vwrite(gdc.base+unsigned(gdc.y)*width+unsigned(gdc.x),gdc.color);
-    if(gdc.op==0){
-        if(gdc.x==gdc.tx&&gdc.y==gdc.ty){finish_gdc(false);return;}
-        // Match the RTL's two unsigned accumulators and half-major
-        // initial bias, including reverse-direction tie behavior.
+    if(gdc.op==0||gdc.op==4){
+        if(gdc.x==gdc.tx&&gdc.y==gdc.ty){
+            if(gdc.op==4&&gdc.ei+1<gdc.vertices){++gdc.ei;gdc.stage=Stage::PolyEdge;}
+            else gdc_record_done();
+            return;
+        }
+        // Match both unsigned half-major accumulators and tie behavior.
         gdc.ax+=gdc.dx;gdc.ay+=gdc.dy;
         if(gdc.ax>=gdc.major){gdc.ax-=gdc.major;gdc.x+=gdc.x<gdc.tx?1:-1;}
         if(gdc.ay>=gdc.major){gdc.ay-=gdc.major;gdc.y+=gdc.y<gdc.ty?1:-1;}
     }else{
-        if(gdc.x==gdc.right&&gdc.y==gdc.bottom){finish_gdc(false);return;}
+        if(gdc.x==gdc.right&&gdc.y==gdc.bottom){gdc_record_done();return;}
         if(gdc.x==gdc.right){gdc.x=gdc.left;++gdc.y;}else ++gdc.x;
     }
 }
@@ -362,9 +473,10 @@ void Machine::advance_devices(unsigned elapsed,bool defer_reu){
     for(unsigned i=0;i<elapsed&&(blit.busy||gdc.busy||(!defer_reu&&reu.busy));++i){
         bool dma_owned=!defer_reu&&reu_video_request()&&i>=rh;
         bool blit_owned=blit.busy;
+        bool list_available=!reu.busy;
         if(!defer_reu&&reu.busy)reu_cycle(i>=rh);
         if(blit_owned&&!dma_owned&&i>=bh)blit_pixel();
-        if(gdc.busy)gdc_cycle(!dma_owned&&!blit_owned&&i>=gh);
+        if(gdc.busy)gdc_cycle(!dma_owned&&!blit_owned&&i>=gh,list_available);
     }
 }
 void Machine::advance(unsigned elapsed,bool defer_reu){

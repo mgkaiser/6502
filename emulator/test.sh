@@ -27,6 +27,17 @@ lit = sum(any(data[i:i+3]) for i in range(0, len(data), 3))
 assert lit > 10000, f"Bitmap regression too few nonblack pixels: {lit}"
 print(f"Saved bitmap framebuffer: PASS ({lit} nonblack pixels)")
 PY_BITMAP
+    build/emulator/mgk1-emu-headless --cycles 15000000 \
+        --script emulator/list-workload.txt --ppm build/emulator/list.ppm
+    python3 - <<'PY_LIST'
+from pathlib import Path
+from collections import Counter
+header, data = Path("build/emulator/list.ppm").read_bytes().split(b"255\n", 1)
+assert header == b"P6\n256 240\n" and len(data) == 256 * 240 * 3
+colors = Counter(zip(data[::3], data[1::3], data[2::3]))
+assert sorted(colors.values()) == [15548, 18240, 27652] and colors[(0,0,0)] == 18240, colors
+print("Saved GDC list framebuffer: PASS (43200 nonblack pixels, 15548 triangle pixels)")
+PY_LIST
     build/emulator/mgk1-emu-headless --cycles 30000000 \
         --script emulator/sprite-workload.txt --ppm build/emulator/sprites.ppm
     python3 - <<'PY_SPRITES'
@@ -55,6 +66,12 @@ PY_DMA
             --cycles 6000000 --type 'PRINT 2+2'
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
             --cycles 8000000 --type 'POKE 49133,4'
+        echo "SDL GDC list workload:"
+        SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
+            --cycles 15000000 --script emulator/list-workload.txt \
+            --ppm build/emulator/list-sdl.ppm
+        cmp build/emulator/list.ppm build/emulator/list-sdl.ppm
+        echo "SDL GDC list framebuffer agrees with headless: PASS"
         echo "SDL active sprite workload:"
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
             --cycles 30000000 --script emulator/sprite-workload.txt \
@@ -77,6 +94,10 @@ PY_DMA
 grep -q '^PASS 17  FAIL 0$' build/results.txt
 grep -q '^Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS' build/results.txt
 grep -q '^Saved bitmap framebuffer: PASS' build/results.txt
+grep -q '^Unmodified TESTS/LIST.BAS: PASS 5  FAIL 0' build/results.txt
+grep -q '^Published KERNAL GDC SUBMIT/WAIT/STATUS list: PASS' build/results.txt
+grep -q '^Unmodified GRAPHICS/GDCLIST.BAS rectangle/triangle render and key exit: PASS' build/results.txt
+grep -q '^Saved GDC list framebuffer: PASS' build/results.txt
 grep -q '^Unmodified GRAPHICS/SPACE.BAS movement, animation, pixel render and key exit: PASS' build/results.txt
 grep -q '^Saved sprite framebuffer: PASS' build/results.txt
 grep -q '^Unmodified TESTS/REU.BAS: PASS 10  FAIL 0' build/results.txt
@@ -84,6 +105,7 @@ grep -q '^Published KERNAL DMA START/WAIT/STATUS/SIZE, VRAM round trip: PASS' bu
 grep -q '^Unmodified GRAPHICS/DMASHOW.BAS four REU pages, playback, key exit, palette restore: PASS' build/results.txt
 grep -q '^Saved REU slideshow framebuffer: PASS' build/results.txt
 if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
+    grep -q '^SDL GDC list framebuffer agrees with headless: PASS' build/results.txt
     grep -q '^SDL sprite framebuffer agrees with headless: PASS' build/results.txt
     grep -q '^SDL REU slideshow framebuffer agrees with headless: PASS' build/results.txt
     grep -Eq '^SDL status updates: [1-9][0-9]*$' build/results.txt
@@ -93,6 +115,10 @@ if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
 from pathlib import Path
 import re
 log = Path("build/results.txt").read_text()
+gdc = log.split("SDL GDC list workload:", 1)[1].split("SDL GDC list framebuffer agrees", 1)[0]
+rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", gdc)
+assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "GDC list pacing"
+print(f"SDL GDC list pacing: PASS ({rate[1]}% CPU speed, {rate[2]} FPS)")
 sprite = log.split("SDL active sprite workload:", 1)[1].split("SDL sprite framebuffer agrees", 1)[0]
 rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", sprite)
 assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "active sprite pacing"

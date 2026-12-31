@@ -406,19 +406,37 @@ clip to visible rows. For list start, set $BF37–39 to REU address and
 $BF3A–3B to a nonzero byte budget; keep contents stable until complete.
 Records 0/1/2/6: opcode then X1,Y1,X2,Y2,color,base LMH. Polygon list
 records 4/5: opcode, count (3–16), three reserved bytes, color, base LMH,
-then count XY pairs. FF terminates. Filled polygons use even-odd scanline
-coverage; do not assume a particular edge pixel from an old rasterizer.
-Opcode 3 is a submission operation, not a nested list record.
+then count XY pairs. FF terminates. The list budget includes the terminator.
+Opcode 3 is a submission operation, not a nested list record. Invalid
+opcodes, truncated or unterminated lists, invalid vertex count/surface
+and REU out-of-range fetches terminate with error. Earlier completed
+records are not rolled back. One completion IRQ per whole list (or error),
+not per record, with IRQ enable latched on submission. The REU reader
+takes two master clocks per byte without contention and waits for DMA
+ownership to end before fetching the next byte.
 
-**Emulator availability:** Direct GDC commands 0, 1, 2 and 6 are
-implemented, including the RTL half-major line accumulator, inclusive
-coordinates, scan clipping, full-surface validation, status W1C,
-busy-start sticky error and optional PIC source 4 completion. Active
-drawing advances on master clocks; CPU-port timing is still aggregated
-at instruction boundaries. REU lists (opcode 3) explicitly finish with
-error in the emulator until the REU list reader is implemented, rather than hanging
-forever on an unsupported register. List polygons and automatic scene
-submission remain unavailable. Direct polygon opcodes 4/5 are invalid.
+Outline polygons draw closed inclusive Bresenham edges. Filled polygons
+use the current RTL's half-open even-odd scan conversion: horizontal
+edges are skipped, a crossing is active for y in [lowY, highY), and the
+intersection is rounded up to an integer pixel X. Crossing parity
+toggles before drawing that pixel. This excludes the right/bottom
+boundary of an axis-aligned polygon, partitions shared triangle edges
+without gaps/overlap, and supports concave polygons; filled zero-height
+polygons draw nothing. Only y=0..239 is visible. Do not assume edge
+pixels from an older rasterizer.
+
+**Emulator availability:** Direct GDC commands 0, 1, 2 and 6 and
+REU command lists (3) are implemented, including polygon records 4/5.
+The emulator advances the registered list reader, setup, edge
+quotient/remainder stepping and pixel writes on master clocks, yielding
+to CPU/REU/blitter priority. CPU-port accesses still aggregate at
+instruction boundaries. Unit tests reproduce the shared RTL
+rectangle/triangle/shared-edge/concave/clipping cases, independently
+check exact rational polygon coverage, and verify malformed lists,
+IRQ, budget and REU contention. The existing TESTS/LIST.BAS passes 5/5;
+KERNAL SUBMIT/WAIT/STATUS and GRAPHICS/GDCLIST.BAS are tested.
+Automatic scene submission from the geometry accelerator remains
+unavailable. Direct polygon opcodes 4/5 are invalid.
 
 Page flip: write $80|page (0–2) to $BFFF to queue bitmap base
 $00000/$10000/$20000; wait for complete rendering first. Read pending
@@ -713,8 +731,9 @@ This original radial-line demo works in the functional emulator and
 the RTL; press any key to return to text. The original
 `CHDIR "GRAPHICS"`, `LOAD "DMASHOW.BAS"`, `RUN` slideshow also works
 with REU DMA. It takes several virtual seconds to generate its four
-images; it overwrites REU/bitmap storage but no SD files. REU-backed list
-and 3D demos still require the missing accelerators. To run the
+images; it overwrites REU/bitmap storage but no SD files. The existing
+`CHDIR "GRAPHICS"`, `LOAD "GDCLIST.BAS"`, `RUN` command-list demo also works.
+Accelerated 3D demos still require missing math/geometry features. To run the
 existing general BASIC regression from root:
 
 ```basic
@@ -794,7 +813,8 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 Results always go to **`build/results.txt`**, preserving the existing
 SCP retrieval command. Final test images:
 `build/emulator/screen.ppm` (text), `build/emulator/bitmap.ppm` (GDC demo),
-`build/emulator/sprites.ppm` (SPACE.BAS), `build/emulator/dma.ppm` (DMASHOW.BAS). Tests are isolated from the persistent
+`build/emulator/sprites.ppm` (SPACE.BAS), `build/emulator/dma.ppm` (DMASHOW.BAS),
+`build/emulator/list.ppm` (GDCLIST.BAS). Tests are isolated from the persistent
 interactive card. See [emulator/README.md](emulator/README.md) for
 details and [native/README.md](native/README.md) for the RTL simulator.
 The emulator consumes committed prebuilt ROM and SD initialization
@@ -814,7 +834,8 @@ Rebuilding firmware is a separate procedure in the root README.
 | Sprites and collision | Implemented (64 slots, level IRQ, SPACE.BAS tested); sub-scanline timing approximate | Implemented |
 | REU + VRAM DMA | Implemented, 5 commands; BASIC 10/10, KERNAL and four-page slideshow tested; arbitration approximate | Implemented |
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
-| GDC REU lists/polygons, math accelerator and geometry | Not implemented | Implemented |
+| GDC REU lists/polygons | Implemented; LIST.BAS 5/5, KERNAL and rectangle/triangle demo tested | Implemented |
+| Math accelerator and geometry (including automatic scene submit) | Not implemented | Implemented |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
 
 User-confirmed XQuartz output works in text/tile modes 1 and 2.
@@ -822,6 +843,24 @@ Direct mode 0 GDC rendering is headless-tested; real window GDC acceptance
 and physical FPGA qualification remain pending. The independent emulator uses instruction-boundary
 device deadlines rather than cycle-exact timing. Do not conclude
 unimplemented hardware is working from BASIC startup alone.
+
+**Board-facing FPGA RTL:** `6502_fpga.v` instantiates the shared CPU,
+REU, math, GDC, timer and PIC modules. Its distinct
+`video_chip_fpga.v`/`vram_fpga.v` backend is not yet at full parity:
+legacy mode/map addresses are fixed (bitmap base $00000 unless page
+override, fixed tile/color/glyph maps); extended video controls,
+programmable scroll/split, blitter and collision IRQ are missing;
+sprite flips/behind-foreground and keyboard input also remain gaps.
+Physical SD uses SPI pins rather than a host card model. Board-facing
+clocking uses PIXEL_DIV=4, unlike the native 8 MHz reference.
+Shared GDC/REU behavior is intended to agree, but FPGA-specific
+integration, synthesis, BRAM inference, renderer deadlines and timing
+closure require independent validation. Run `bash native/rtl-test.sh` for
+the shared RTL tests, clocked FPGA top smoke and FPGA-specific
+video/REU/GDC list test, as well as compile/lint of both tops. The
+new FPGA tests are not yet executed on the development host (Icarus and
+Verilator unavailable); they are wired into RTL CI. This is not a claim
+of physical board acceptance or complete FPGA firmware boot support.
 
 Maintenance rule: **every change that affects guest-visible addresses,
 bit meanings, ABI, memory ownership, file formats, timing or emulator
@@ -840,6 +879,7 @@ refreshing. This cannot prove every
 semantic assertion; regression and code review remain essential.
 
 Primary implementation sources: [top-level decode](6502_simulator.v),
+[FPGA top](6502_fpga.v), [FPGA video](video_chip_fpga.v), [FPGA VRAM](vram_fpga.v),
 [ROM](rom.v), [video](video_chip.v), [VRAM](vram.v), [GDC](gdc.v),
 [REU](reu.v), [math](math_accel.v), [PIC](irq_controller.v),
 [timers](timers.v), [console](firmware/console.s), [BASIC extensions](firmware/basic/extensions.s),
@@ -853,6 +893,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 
 | Source | Audited blob |
 |---|---|
+| `6502_fpga.v` | `6ebdf6f749f96707483140f6722be33a601320f7` |
 | `6502_simulator.v` | `6307d6377e75c4ab364fc51f816f6f1da4cb8b19` |
 | `ALU.v` | `8d05fc03b0f982a556e5fb8ef9b22d0b8de1ee5a` |
 | `build_basic.py` | `70268e47db7c70a81b784cb46237063a90895f58` |
@@ -863,8 +904,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `cpu_speed.v` | `7a059631986e8900556ee960b7afe311eb62e29e` |
 | `emulator/cpu.cpp` | `8547977bb91d751c93f5e1b0ed72e77fe8d8543b` |
 | `emulator/cpu.hpp` | `b33c14a79da4e1b7598ab8c5f746b9e92458b760` |
-| `emulator/machine.cpp` | `654ec2aa836fd6f974a43ad049a31257fc274fcf` |
-| `emulator/machine.hpp` | `9268cd187c9f51aa56b38fe6b6e88d946d0418b5` |
+| `emulator/machine.cpp` | `034db7b4ac1a084e2beba175646dc860144f46b2` |
+| `emulator/machine.hpp` | `bc88a4be272d717f895249a16732be5afaafcbde` |
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |
@@ -883,6 +924,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `geometry_clip.v` | `d4df6dbea2999c847ff9875eb188ddcadb7e9f8d` |
 | `geometry_polygon.v` | `5be410db27a8cf5d5bc7dd5dfe1a7e79c47809c1` |
 | `geometry_project.v` | `b173bb89367b62a2e6eb6273bfbfe2ab0d294297` |
+| `hvsync_generator.v` | `40c04e7a76b4d6f3e9af0d235475c16ba47bf4d2` |
 | `irq_controller.v` | `f3ae93fb8d7e668efdab1ab97747452d920302c3` |
 | `keyboard.v` | `daa750a2c96049421881936e85e1d3761bbca2ff` |
 | `math_accel.v` | `7b1c54cc51bd5b23875533d859b655195bffe5bc` |
@@ -896,6 +938,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `spi_controller.v` | `9326992c93c255fc41ca59ec18790351d86cc1ef` |
 | `timers.v` | `297c8f561637561c7a495b937b89d75ae8d15be6` |
 | `video_chip.v` | `cc5a4ab27c7be1e22d7cd9b77979d19636a95d60` |
+| `video_chip_fpga.v` | `bd83cdf23c3b5c745bdd0a532c4c55945826547f` |
 | `viewport_clip.v` | `155711abea032368003c85d22f6fde4e874d45b8` |
 | `vram.v` | `54e148c1f1ca4308efcb22d726e19e94950ac917` |
+| `vram_fpga.v` | `798846ea04ad69e43047e29d4bb1759da3092b85` |
 <!-- audited-sources:end -->

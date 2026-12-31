@@ -10,13 +10,22 @@ The [programmer's reference](PROGRAMMERS_REFERENCE.md) is the canonical CPU, zer
 
 Native functional emulator: [build and usage](emulator/README.md). It runs BASIC including the existing 17-test regression, defaults to an interactive SDL window, and shares the persistent SD card at `build/sdcard.img` with the updated native Verilator SDL simulator. Hardware peripheral parity remains in progress. The Verilator instructions below remain valid for the RTL reference.
 
+## macOS setup and FPGA RTL simulation
+
+See the [native runtime instructions](native/README.md#macos-setup-apple-silicon-or-intel)
+for Homebrew dependencies, building and running the graphical Verilator
+reference on macOS. After installing Icarus and Verilator, run
+`bash native/rtl-test.sh` to test the shared RTL and the board-facing FPGA
+top separately. The current FPGA-specific video limitations are tracked
+in the [programmer's reference](PROGRAMMERS_REFERENCE.md#12-compatibility-and-maintenance).
+
 ## New machine setup (Ubuntu 24.04 / WSL2)
 
 Install build dependencies:
 
 ```sh
 sudo apt update
-sudo apt install -y git build-essential cmake ninja-build libsdl2-dev pkg-config cc65 python3 autoconf flex bison help2man libfl-dev zlib1g-dev valgrind
+sudo apt install -y git build-essential cmake ninja-build libsdl2-dev pkg-config iverilog cc65 python3 autoconf flex bison help2man libfl-dev zlib1g-dev valgrind
 mkdir -p ~/src
 cd ~/src
 git clone -b feature/native-emulator https://github.com/mgkaiser/6502.git

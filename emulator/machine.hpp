@@ -2,6 +2,7 @@
 #include "cpu.hpp"
 #include "sd.hpp"
 #include <array>
+#include <bitset>
 #include <deque>
 #include <filesystem>
 #include <string>
@@ -50,11 +51,20 @@ struct Machine : Bus {
         u32 host=0,offset=0,remaining=0;
         unsigned hold=0;
     } reu;
-    // Direct GDC commands 0,1,2,6. REU-backed command lists follow later.
+    // Direct GDC and REU-backed command lists share the same rasterizer.
     struct Gdc {
-        std::array<u8,8> cfg{};
+        enum class Stage {Setup,Draw,Fetch,PolyFetch,PolyEdge,PolyTest,Divide,Scan};
+        std::array<u8,8> cfg{},args{};
         bool busy=false,done=false,error=false,irq_enable=false,active_irq=false;
-        bool starting=false,setup=false;
+        bool starting=false,list_mode=false,fetch_latched=false;
+        Stage stage=Stage::Setup;
+        u32 pc=0;
+        unsigned remaining=0,field=0,vertices=0,vi=0,ei=0;
+        u8 fetch_byte=0;
+        std::array<int,16> vx{},vy{},edge_x{},edge_rem{};
+        std::bitset<width> crossings{};
+        int scan_min=0,scan_max=0,scan_left=0,scan_right=0,accum=0,next_x=0;
+        bool parity=false;
         u8 op=0,color=0;
         u32 base=0;
         int x=0,y=0,tx=0,ty=0,left=0,right=0,top=0,bottom=0;
@@ -89,7 +99,12 @@ private:
     void blit_pixel();
     void command_gdc(u8 value);
     void finish_gdc(bool error);
-    void gdc_cycle(bool grant);
+    void gdc_cycle(bool grant,bool list_available);
+    void gdc_fetch(bool list_available);
+    void gdc_setup();
+    void gdc_line(int x1,int y1,int x2,int y2);
+    void gdc_record_done();
+    void gdc_polygon(bool grant);
     u8 read_reu(unsigned reg)const;
     void write_reu(unsigned reg,u8 value);
     void reu_cycle(bool grant);

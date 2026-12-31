@@ -105,9 +105,10 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 ```
 
 The test script writes **build/results.txt**, retaining the previous SCP
-path, a rendered text frame at build/emulator/screen.ppm and a bitmap
-frame at build/emulator/bitmap.ppm and a sprite frame at
-build/emulator/sprites.ppm and the REU slideshow at build/emulator/dma.ppm.
+path and rendered frames at build/emulator/screen.ppm (text),
+build/emulator/bitmap.ppm (bitmap), build/emulator/sprites.ppm (sprites),
+build/emulator/dma.ppm (REU slideshow) and build/emulator/list.ppm
+(command-list demo).
 Tests always use volatile or temporary isolated media, never the user's
 interactive card. Headless mode defaults to volatile SD media and an
 8M-cycle budget. The separate `make -C emulator headless` target
@@ -142,6 +143,21 @@ stall-chunk boundary at or after the requested budget and does not render every 
   ```sh
   ./build/emulator/mgk1-emu --volatile-sd --script emulator/bitmap-workload.txt
   ```
+- REU-backed GDC command lists implement all existing record types,
+  including outline and filled polygons (3–16 vertices), half-open
+  even-odd scan conversion, clipping and two-clock REU fetch handshake.
+  The list byte budget includes its FF terminator. Unit tests mirror
+  the RTL's shared-edge and concave cases and exercise malformed lists,
+  bounds, IRQ, contention and independent rational polygon coverage.
+  Original TESTS/LIST.BAS passes 5/5 and the published KERNAL GDC
+  SUBMIT/WAIT/STATUS calls work. The original GRAPHICS/GDCLIST.BAS
+  renders its rectangle and triangle and returns to text on a key. SDL
+  dummy matches the headless framebuffer byte-for-byte (43,200 nonblack
+  pixels) at 100% 8 MHz pacing and 99.8 FPS on the test host.
+  To run it:
+  ```sh
+  ./build/emulator/mgk1-emu --volatile-sd --script emulator/list-workload.txt
+  ```
 - All 64 hardware sprites are implemented: 1bpp/2bpp, independent
   expansion and flips, palette colors, transparency, clipping, sprite
   priority and behind-foreground behavior in all three background modes.
@@ -170,7 +186,7 @@ stall-chunk boundary at or after the requested budget and does not render every 
   ./build/emulator/mgk1-emu --volatile-sd --script emulator/dma-workload.txt
   ```
 - GRAPHICS/CAMERA.PRG successfully BLOADs from the existing disk image.
-  It is not executed yet; REU-backed GDC lists, math and geometry remain
+  It is not executed yet; math and geometry/autonomous submission remain
   unimplemented. Always CHDIR "GRAPHICS" before running graphics demos.
 - Blitter now supports asynchronous forward copy/fill, 18-bit wrap,
   row strides, busy state and instruction-boundary CPU-port arbitration.
@@ -195,14 +211,13 @@ stall-chunk boundary at or after the requested budget and does not render every 
 
 ## Known gaps and next priorities
 
-This is **not yet a fully compatible emulator**. GDC lists/polygons, math and
-geometry accelerators are still missing.
-REU list commands fail with GDC error and geometry starts fail with REU
-error instead of hanging.
+This is **not yet a fully compatible emulator**. Math and geometry accelerators
+(including automatic scene submission) are still missing. Geometry starts
+fail with REU error instead of hanging.
 Unimplemented/reserved MMIO accesses are counted in output. The headless disk/BASIC throughput is not directly
 comparable with the full Verilator CAMERA.PRG benchmark.
 
-Next: GDC lists/polygons, then math/geometry and
+Next: math/geometry and
 differential regression.
 
 Devices advance by instruction time rather than toggling RTL clocks.
@@ -224,6 +239,8 @@ mid-group edits and exact simultaneous VRAM accesses remain approximate.
 These are tracked parity work,
 not reasons to modify the reference hardware.
 
-Retain Verilator for reference validation and FPGA bring-up. Further
+Retain Verilator for reference validation and FPGA bring-up. Use
+`bash native/rtl-test.sh` for separate shared RTL and FPGA-specific
+regressions; see the programmer reference for FPGA compatibility gaps. Further
 Verilator performance optimization is backlog; physical FPGA
 synthesis and timing closure remain unverified.

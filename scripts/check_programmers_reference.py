@@ -14,6 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "PROGRAMMERS_REFERENCE.md"
 SOURCES = (
+    "6502_fpga.v",
     "6502_simulator.v",
     "ALU.v",
     "build_basic.py",
@@ -44,6 +45,7 @@ SOURCES = (
     "geometry_clip.v",
     "geometry_polygon.v",
     "geometry_project.v",
+    "hvsync_generator.v",
     "irq_controller.v",
     "keyboard.v",
     "math_accel.v",
@@ -57,8 +59,10 @@ SOURCES = (
     "spi_controller.v",
     "timers.v",
     "video_chip.v",
+    "video_chip_fpga.v",
     "viewport_clip.v",
     "vram.v",
+    "vram_fpga.v",
 )
 TABLE_RANGE = re.compile(r"^\|\s*\$([0-9A-Fa-f]{2,4})(?:[–-]\$([0-9A-Fa-f]{2,4}))?\s*\|")
 START = "<!-- audited-sources:start -->"

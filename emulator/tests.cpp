@@ -341,15 +341,155 @@ void gdc_tests(){
     configure(0,0,0,0,26,0x30901);m.write(0xbf3f,1);start(0);m.advance(2);
     CHECK(m.read(0xbf36)==4&&(m.pending&(1u<<4)));
     configure(0,0,0,0,26,0x40000);start(0);m.advance(2);CHECK(m.read(0xbf36)==4);
-    // REU list mode is explicitly rejected (not a permanently busy stub).
-    configure(0,0,0,0,26);start(3);m.advance(2);CHECK(m.read(0xbf36)==4&&m.unsupported_writes[0x36]==1);
+    // Polygons are list-only; reserved direct opcode 7 is invalid.
+    for(auto op:{4,5,7}){
+        configure(0,0,0,0,26);start(u8(op));m.advance(2);CHECK(m.read(0xbf36)==4);
+    }
     // Clear only the addressed bitmap, not adjacent pages.
     m.vram[base-1]=0x42;m.vram[base+256*240]=0x43;
     configure(99,99,99,99,27);start(6);m.advance(2+256*240-1);
     CHECK(m.read(0xbf36)==1);m.advance(1);expect_done();
     CHECK(std::all_of(m.vram.begin()+base,m.vram.begin()+base+256*240,[](u8 v){return v==27;}));
     CHECK(m.vram[base-1]==0x42&&m.vram[base+256*240]==0x43);
-    std::cout<<"GDC direct line/rect/fill/clear, clipping, busy/W1C/IRQ, arbitration, invalid/list rejection: PASS\n";
+    std::cout<<"GDC direct line/rect/fill/clear, clipping, busy/W1C/IRQ, arbitration, invalid direct op rejection: PASS\n";
+}
+void gdc_list_tests(){
+    Machine m;m.reset();
+    constexpr u32 surface=0x10000;
+    auto pixel=[&](int x,int y){return m.vram[surface+y*256+x];};
+    auto clear=[&](){std::fill_n(m.vram.begin()+surface,256*240,u8(0));};
+    auto submit=[&](u32 addr,unsigned length){
+        m.write(0xbf37,u8(addr));m.write(0xbf38,u8(addr>>8));m.write(0xbf39,u8(addr>>16));
+        m.write(0xbf3a,u8(length));m.write(0xbf3b,u8(length>>8));m.write(0xbf36,25);
+        CHECK(m.read(0xbf36)==1);
+    };
+    auto wait=[&](u8 expected=2){
+        auto deadline=m.cycles+2000000;
+        while(m.gdc.busy&&m.cycles<deadline)m.advance(1);
+        CHECK(m.read(0xbf36)==expected);
+    };
+    auto load=[&](std::initializer_list<u8> bytes,u32 at=0){
+        std::copy(bytes.begin(),bytes.end(),m.reu_memory.begin()+at);submit(at,bytes.size());
+    };
+    auto polygon=[&](std::initializer_list<std::array<int,2>> points,u8 color=99,u8 op=5){
+        std::vector<u8> bytes{op,u8(points.size()),0,0,0,color,0,0,1};
+        for(auto p:points){bytes.push_back(u8(p[0]));bytes.push_back(u8(p[1]));}
+        bytes.push_back(255);
+        std::copy(bytes.begin(),bytes.end(),m.reu_memory.begin());submit(0,bytes.size());wait();
+    };
+    // Same rectangle/triangle/shared-edge/concave cases as the RTL
+    // tests/gdc_list_tb.v, checked against every pixel in the affected area.
+    m.write(0xbf3f,1);
+    load({2,2,3,4,5,77,0,0,1,5,3,0,0,0,99,0,0,1,10,10,20,10,10,20,255});
+    m.advance(1+18+1+9);CHECK(!(m.pending&16)&&m.gdc.busy&&pixel(4,5)==77);
+    // Changes to cfg/IRQ while busy cannot redirect a submitted list.
+    m.write(0xbf37,0xff);m.write(0xbf38,0xff);m.write(0xbf39,0xff);m.write(0xbf3f,0);
+    wait();CHECK(m.pending&16);m.write(0xbf88,16);
+    for(int y=0;y<240;++y)for(int x=0;x<256;++x){
+        u8 expected=0;
+        if(x>=2&&x<=4&&y>=3&&y<=5)expected=77;
+        if(x>=10&&y>=10&&x+y<30)expected=99;
+        CHECK(pixel(x,y)==expected);
+    }
+    clear();polygon({{10,10},{20,10},{10,20}},11);
+    polygon({{20,20},{20,10},{10,20}},22);
+    for(int y=9;y<=21;++y)for(int x=9;x<=21;++x){
+        u8 expected=x>=10&&x<20&&y>=10&&y<20?(x+y<30?11:22):0;
+        CHECK(pixel(x,y)==expected);
+    }
+    CHECK(!(m.pending&16));
+    clear();polygon({{10,230},{20,230},{20,235},{15,235},{15,245},{10,245}},33);
+    for(int y=229;y<=246;++y)for(int x=9;x<=21;++x){
+        u8 expected=y>=230&&y<240&&x>=10&&(x<15||(x<20&&y<235))?33:0;
+        CHECK(pixel(x,y)==expected);
+    }
+    // Compare irregular, negative-slope, self-intersecting and 16-vertex
+    // polygons with an independent exact-rational crossing oracle.
+    const std::vector<std::vector<std::array<int,2>>> shapes{
+        {{230,15},{250,118},{30,239},{0,71}},
+        {{10,10},{100,87},{12,87},{100,10}},
+        {{255,238},{0,239},{255,240}},
+        {{10,20},{60,20},{20,20}},
+        {{0,240},{255,240},{0,255}},
+        {{0,0},{30,8},{60,0},{90,15},{120,0},{150,20},{180,0},{255,30},
+         {230,200},{210,180},{180,239},{150,160},{120,239},{90,200},{60,239},{0,200}}
+    };
+    for(const auto& points:shapes){
+        clear();
+        std::vector<u8> bytes{5,u8(points.size()),0,0,0,42,0,0,1};
+        for(auto p:points){bytes.push_back(u8(p[0]));bytes.push_back(u8(p[1]));}
+        bytes.push_back(255);std::copy(bytes.begin(),bytes.end(),m.reu_memory.begin());
+        submit(0,bytes.size());wait();
+        for(int y=0;y<240;++y){
+            std::array<bool,256> crossings{};
+            for(unsigned n=0;n<points.size();++n){
+                auto a=points[n],b=points[(n+1)%points.size()];
+                if(a[1]>b[1])std::swap(a,b);
+                if(y<a[1]||y>=b[1])continue;
+                auto dy=b[1]-a[1];
+                int intersection=(a[0]*dy+(b[0]-a[0])*(y-a[1])+dy-1)/dy;
+                crossings[intersection]=!crossings[intersection];
+            }
+            bool inside=false;
+            for(int x=0;x<256;++x){
+                inside=inside!=crossings[x];CHECK(pixel(x,y)==(inside?42:0));
+            }
+        }
+    }
+    // Outline polygons close their last edge. The clipped bottom is never written.
+    clear();polygon({{4,235},{10,235},{10,245},{4,245}},73,4);
+    for(int y=234;y<=246;++y)for(int x=3;x<=11;++x){
+        bool set=y>=235&&y<240&&x>=4&&x<=10&&(y==235||x==4||x==10);
+        CHECK(pixel(x,y)==(set?73:0));
+    }
+    // Lists can clear then overlay a line, outline and filled rectangles,
+    // crossing a REU 64 KiB boundary. No IRQ per record.
+    m.vram[surface-1]=7;m.vram[surface+61440]=8;
+    load({6,0,0,0,0,3,0,0,1,0,1,1,3,1,4,0,0,1,
+          1,5,5,7,7,5,0,0,1,2,8,8,9,9,6,0,0,1,255},0xfff0);
+    wait();CHECK(pixel(1,1)==4&&pixel(3,1)==4&&pixel(4,1)==3);
+    CHECK(pixel(5,5)==5&&pixel(6,6)==3&&pixel(9,9)==6);
+    CHECK(m.vram[surface-1]==7&&m.vram[surface+61440]==8);
+    // Reject zero budget, invalid/nested opcodes, truncated header/vertices,
+    // out-of-range base or count, and missing terminator, preserving pixels
+    // of earlier completed records.
+    submit(0,0);wait(4);
+    load({3,255});wait(4);
+    load({7,255});wait(4);
+    load({2,0,0});wait(4);
+    load({5,2,0,0,0,9,0,0,1,255});wait(4);
+    load({4,17,0,0,0,9,0,0,1,255});wait(4);
+    load({5,3,0,0,0,9,0,0,1,1,2,3,4});wait(4);
+    load({0,0,0,0,0,9,0x01,0x09,3,255});wait(4);
+    load({0,0,0,0,0,9,0,0,4,255});wait(4);
+    load({0,3,3,3,3,8,0,0,1});wait(4);CHECK(pixel(3,3)==8);
+    // An FF at the final valid REU address succeeds; an unterminated
+    // record crossing out of memory fails even with budget remaining.
+    load({255},Machine::reu_capacity-1);wait();
+    m.reu_memory.back()=0;submit(Machine::reu_capacity-1,5);wait(4);
+    submit(Machine::reu_capacity,1);wait(4);
+    // List requests wait behind active REU DMA, using the actual byte
+    // written by DMA. A busy GDC start sets a sticky error, not a restart.
+    m.reu_memory[0x300]=0;
+    m.write(0xbfc4,0);m.write(0xbfc5,3);m.write(0xbfc6,0);
+    m.write(0xbfc7,8);m.write(0xbfc8,0);m.write(0xbfcb,255);m.write(0xbfc1,0x82);
+    m.write(0xbf3f,1);submit(0x300,1);m.advance(8);
+    CHECK(m.gdc.busy&&m.reu.busy&&m.gdc.remaining==1&&!m.gdc.fetch_latched);
+    m.write(0xbf36,25);CHECK(m.read(0xbf36)==5);
+    m.advance(8);CHECK(m.gdc.busy&&!m.reu.busy);
+    m.advance(1);CHECK(m.gdc.fetch_latched&&m.gdc.busy);
+    m.advance(1);CHECK(m.read(0xbf36)==6&&(m.pending&16));
+    m.write(0xbf36,6);m.write(0xbf88,16);CHECK(m.read(0xbf36)==0&&!(m.pending&16));
+    // A visible polygon scan pixel must wait for higher-priority CPU access,
+    // while a non-drawing scan pixel may still advance.
+    clear();load({5,3,0,0,0,50,0,0,1,1,1,6,1,1,6,255});
+    auto deadline=m.cycles+10000;
+    while(m.gdc.stage!=Machine::Gdc::Stage::Scan&&m.cycles<deadline)m.advance(1);
+    CHECK(m.gdc.stage==Machine::Gdc::Stage::Scan&&m.gdc.x==1&&m.gdc.y==1);
+    m.write(0xbff0,0);m.write(0xbff1,0);m.write(0xbff2,0);m.write(0xbff3,0x22);
+    m.advance(1);CHECK(pixel(1,1)==0&&m.gdc.x==1);
+    m.advance(1);CHECK(pixel(1,1)==50&&m.gdc.x==2);wait();
+    std::cout<<"GDC REU lists, all record types, exact half-open polygons, budget/range/IRQ/arbitration: PASS\n";
 }
 void spi_tests(const std::filesystem::path& root){
     Machine m;m.mount_sd(root);m.reset();
@@ -416,6 +556,42 @@ void firmware_bitmap_tests(const std::filesystem::path& root){
     CHECK(m.key('X'));m.run_until(m.cycles+3000000);
     CHECK(m.mode==1&&m.console().find("OK")!=std::string::npos);
     std::cout<<"Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS ("<<lit<<" nonblack pixels)\n";
+}
+void firmware_gdc_list_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);
+    command_ok(m,"CHDIR \"TESTS\"");command_ok(m,"LOAD \"LIST.BAS\"");command(m,"RUN",5000000);
+    auto console=m.console();
+    if(console.find("LIST PASS 5  FAIL 0")==std::string::npos)
+        throw std::runtime_error("LIST.BAS regression did not pass:\n"+console);
+    std::cout<<"Unmodified TESTS/LIST.BAS: PASS 5  FAIL 0\n";
+    // Test the published fixed-ROM GDC API, not just direct MMIO.
+    std::array<u8,10> records{0,2,3,4,3,91,0,0,2,255};
+    std::copy(records.begin(),records.end(),m.reu_memory.begin()+0x1000);
+    std::array<u8,9> descriptor{0,0x10,0,u8(records.size()),0,0,0,0,0};
+    std::copy(descriptor.begin(),descriptor.end(),m.ram.begin()+0x8100);
+    auto call=[&](u16 entry){
+        m.cpu.pc=0x8000;m.ram[0x8000]=0x20;m.ram[0x8001]=u8(entry);m.ram[0x8002]=u8(entry>>8);
+        auto deadline=m.cycles+1000000;
+        while(m.cpu.pc!=0x8003&&m.cycles<deadline&&!m.cpu.stopped)m.step();
+        CHECK(m.cpu.pc==0x8003);
+    };
+    m.cpu.p|=Cpu::I;auto zp6=m.ram[6],zp7=m.ram[7];
+    m.cpu.a=3;m.cpu.x=0;m.cpu.y=0x81;call(0xf027);
+    CHECK(!(m.cpu.p&Cpu::C)&&m.ram[6]==zp6&&m.ram[7]==zp7);
+    call(0xf021);CHECK(m.cpu.a==2&&!(m.cpu.p&Cpu::C));
+    call(0xf024);CHECK(m.cpu.a==2&&m.vram[0x20000+3*256+2]==91&&m.vram[0x20000+3*256+4]==91);
+    std::cout<<"Published KERNAL GDC SUBMIT/WAIT/STATUS list: PASS\n";
+    m.reset();m.run_until(1000000);
+    command_ok(m,"CHDIR \"GRAPHICS\"");command_ok(m,"LOAD \"GDCLIST.BAS\"");command(m,"RUN",3000000);
+    CHECK(m.mode==0&&m.read(0xbf36)==2&&m.unsupported_writes[0x36]==0);
+    CHECK(m.vram[0x10000+20*256+20]==40&&m.vram[0x10000+100*256+128]==200);
+    CHECK(m.vram[0x10000+219*256+235]==40&&m.vram[0x10000+200*256+128]==40);
+    CHECK(m.vram[0x10000+30*256+128]==40);
+    auto pixels=m.render();
+    CHECK(std::count_if(pixels.begin(),pixels.end(),[](u32 c){return c!=0xff000000;})>40000);
+    CHECK(m.key('X'));m.run_until(m.cycles+3000000);
+    CHECK(m.mode==1&&m.console().find("OK")!=std::string::npos);
+    std::cout<<"Unmodified GRAPHICS/GDCLIST.BAS rectangle/triangle render and key exit: PASS\n";
 }
 void firmware_sprite_tests(const std::filesystem::path& root){
     Machine m;boot(m,root);
@@ -592,7 +768,7 @@ int main(int argc,char** argv){
         status_tests();
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
-        blitter_tests();sprite_tests();reu_tests();gdc_tests();
+        blitter_tests();sprite_tests();reu_tests();gdc_tests();gdc_list_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);
@@ -601,7 +777,7 @@ int main(int argc,char** argv){
             for(char ch:std::string("FOR I=1 TO 3:PRINT I:NEXT\r")){CHECK(m.key(ch));m.run_until(m.cycles+10000);}
             m.run_until(3000000);screen=m.console();CHECK(screen.find(" 1\n 2\n 3\n")!=std::string::npos);
             std::cout<<"Published firmware BASIC boot, arithmetic and FOR/NEXT: PASS\n";
-            firmware_bitmap_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
+            firmware_bitmap_tests(argv[1]);firmware_gdc_list_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

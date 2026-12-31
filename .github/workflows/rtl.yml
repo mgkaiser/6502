@@ -93,3 +93,12 @@ jobs:
         run: |
           iverilog -g2012 -I. -s gdc_list_tb -o /tmp/gdc_list tests/gdc_list_tb.v
           vvp /tmp/gdc_list
+
+      - name: FPGA clocked top smoke
+        run: |
+          iverilog -g2012 -I. -s fpga_top_tb -o /tmp/fpga_top tests/fpga_top_tb.v
+          vvp /tmp/fpga_top
+      - name: FPGA video, REU and GDC list regression
+        run: |
+          iverilog -g2012 -I. -s fpga_gdc_tb -o /tmp/fpga_gdc tests/fpga_gdc_tb.v
+          vvp /tmp/fpga_gdc
