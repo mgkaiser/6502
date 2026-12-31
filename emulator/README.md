@@ -36,6 +36,16 @@ guest selects 1, 2 or 4 MHz; above 100% is possible with `--uncapped`.
 Effective MHz is selected MHz times master-clock pacing, not an
 instruction-throughput or DMA-stall measurement. FPS counts distinct guest
 frames presented, not simulated VBLANK events or host-only redraws.
+With SSH/XQuartz, a slow SDL presentation may lower FPS. CPU pacing
+is independent of presentation: after a blocked draw the emulator advances
+toward its wall-clock deadline and displays the newest guest frame, skipping
+older visual frames. A 62 ms dummy-driver presentation delay is tested in
+the regression (about 15 FPS while maintaining 8 MHz pacing). SDL exit
+diagnostics include skipped guest frames. Guest time never jumps to reduce
+backlog; after a suspension or more than one second of wall-clock debt,
+the pacing epoch is rebased. Uncapped mode also skips frames to avoid
+frontend presentation throttling. This does not guarantee full speed if
+the actual host cannot emulate the required cycles.
 The bar is host-only; guest VRAM, screenshots and headless rendering
 remain unchanged. No font or extra SDL dependency is required.
 

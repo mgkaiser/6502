@@ -37,6 +37,14 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
     auto driver=std::string(SDL_GetCurrentVideoDriver()?SDL_GetCurrentVideoDriver():"unknown");
     if(!explicit_driver&&(driver=="dummy"||driver=="offscreen"))
         throw std::runtime_error("SDL selected an invisible video backend ("+driver+"). Check DISPLAY and XQuartz forwarding, or use --headless.");
+    // Regression-only latency injection: reproduce a slow forwarded display
+    // using the dummy backend without changing real interactive behavior.
+    unsigned test_present_delay=0;
+    if(driver=="dummy"&&*env("MGK1_TEST_PRESENT_DELAY_MS")){
+        auto delay=std::stoul(env("MGK1_TEST_PRESENT_DELAY_MS"));
+        if(delay>1000)throw std::runtime_error("Test presentation delay must be <= 1000 ms");
+        test_present_delay=unsigned(delay);
+    }
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"0");
     auto* window=SDL_CreateWindow("MGK-1 native emulator",SDL_WINDOWPOS_CENTERED,
         SDL_WINDOWPOS_CENTERED,768,3*(Machine::height+status_height),SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
@@ -70,13 +78,14 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
     SDL_ShowWindow(window);SDL_RaiseWindow(window);
     std::cout<<"SDL window opened: driver="<<SDL_GetCurrentVideoDriver()
              <<" DISPLAY="<<env("DISPLAY")<<" renderer=software"<<'\n'<<std::flush;
+    if(test_present_delay)std::cout<<"SDL simulated present delay: "<<test_present_delay<<" ms\n";
     SDL_StartTextInput();
     struct TextInput {~TextInput(){SDL_StopTextInput();}} input;
     std::deque<u8> keys;
     using clock=std::chrono::steady_clock;
     auto epoch=clock::now();
     u64 epoch_cycles=m.cycles,displayed=m.frames,presented=0;
-    u64 guest_presented=0,sampled_presented=0,sampled_cycles=m.cycles,status_refreshes=0;
+    u64 guest_presented=0,skipped_guest_frames=0,sampled_presented=0,sampled_cycles=m.cycles,status_refreshes=0;
     auto sampled_at=epoch;
     unsigned sampled_speed=m.speed;
     u64 last_writes=0,flushed_writes=0;auto last_write=epoch;
@@ -88,7 +97,10 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
            SDL_RenderCopy(renderer,status_texture,nullptr,&status_rect)!=0)
             throw display_error("SDL frame presentation failed");
         SDL_RenderPresent(renderer);
-        if(displayed!=m.frames)++guest_presented;
+        if(test_present_delay)std::this_thread::sleep_for(std::chrono::milliseconds(test_present_delay));
+        if(m.frames>displayed){
+            ++guest_presented;skipped_guest_frames+=m.frames-displayed-1;
+        }
         displayed=m.frames;++presented;
     };
     present();
@@ -117,16 +129,31 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
         }
         if(!running)break;
         auto now=clock::now();auto elapsed=std::chrono::duration<double>(now-epoch).count();
-        auto target=options.uncapped?m.cycles+80000:epoch_cycles+u64(elapsed*Machine::master_hz);
-        // Do not run seconds of backlog after the host window is suspended.
-        if(!options.uncapped&&target>m.cycles+800000){epoch=now;epoch_cycles=m.cycles;target=m.cycles+80000;}
-        target=std::min(target,m.cycles+80000);
+        // Run towards the wall-clock deadline independently of frontend FPS.
+        // A slow SDL_RenderPresent (notably SSH/XQuartz) can block for several
+        // guest frame periods. Catch up the CPU/devices and show only the
+        // latest completed frame, rather than limiting each loop to 80K
+        // cycles and losing roughly 5/6 of CPU time on a 16 FPS connection.
+        constexpr u64 max_batch=Machine::master_hz/4; // 250 ms of guest time
+        auto wall_target=epoch_cycles+u64(elapsed*Machine::master_hz);
+        if(!options.uncapped&&wall_target>m.cycles+Machine::master_hz){
+            // Host suspend or >1s debt: rebase without jumping guest time.
+            epoch=now;epoch_cycles=m.cycles;wall_target=m.cycles;
+        }
+        auto target=options.uncapped?m.cycles+max_batch:std::min(wall_target,m.cycles+max_batch);
         if(options.limit)target=std::min(target,options.limit);
+        // Also cap real CPU time between event polls on slower hosts. Most
+        // cycles are inexpensive; amortize wall-clock checks over instructions.
+        auto cpu_deadline=now+std::chrono::milliseconds(20);
+        unsigned work=0;
         while(m.cycles<target&&!m.cpu.stopped&&!interrupted){
             if(!keys.empty()&&m.key(keys.front()))keys.pop_front();
             if(!schedule.complete())schedule.feed(m);
             if(options.trace)trace_cpu(m);
             m.step();
+            if(++work==2048){
+                work=0;if(clock::now()>=cpu_deadline)break;
+            }
         }
         // A separate wall-clock sample is independent of the pacing epoch,
         // and does not count expose/status-only redraws as guest FPS.
@@ -148,7 +175,8 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
             ++status_refreshes;status_changed=true;
         }
         if(status_changed)update_status_texture();
-        if(displayed!=m.frames||redraw||status_changed)present();
+        bool needs_present=displayed!=m.frames||redraw||status_changed;
+        if(needs_present)present();
         // Checkpoint persistent media once writes have been quiet for half a
         // second, in addition to the final flush. A dropped X11 connection
         // should not lose an entire interactive session's completed saves.
@@ -159,9 +187,11 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
                 m.spi.card.flush();flushed_writes=writes;
             }
         }
-        if(!options.uncapped)std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        if(!options.uncapped&&!needs_present&&m.cycles>=wall_target)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
     std::cout<<"SDL presented frames: "<<presented<<'\n'
+             <<"SDL skipped guest frames: "<<skipped_guest_frames<<'\n'
              <<"SDL status updates: "<<status_refreshes<<'\n'
              <<"SDL status: "<<status<<'\n';
 }

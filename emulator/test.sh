@@ -33,6 +33,10 @@ PY_BITMAP
             --cycles 6000000 --type 'PRINT 2+2'
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
             --cycles 8000000 --type 'POKE 49133,4'
+        # A 62 ms simulated SDL presentation models the reported ~16 FPS
+        # XQuartz connection. CPU time must catch up; only host frames drop.
+        MGK1_TEST_PRESENT_DELAY_MS=62 SDL_VIDEODRIVER=dummy \
+            build/emulator/mgk1-emu --volatile-sd --cycles 16000000 --type 'PRINT 2+2'
     fi
 } 2>&1 | tee build/results.txt
 # Assert that the unmodified disk-loaded BASIC workload really completed.
@@ -43,4 +47,15 @@ if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
     grep -Eq '^SDL status updates: [1-9][0-9]*$' build/results.txt
     grep -Eq '^SDL status: CPU 8MHZ [0-9]+% .* FPS [0-9]+\.[0-9]+$' build/results.txt
     grep -Eq '^SDL status: CPU 4MHZ [0-9]+% .* FPS [0-9]+\.[0-9]+$' build/results.txt
+    python3 - <<'PY_PACING' | tee -a build/results.txt
+from pathlib import Path
+import re
+slow = Path("build/results.txt").read_text().split("SDL simulated present delay: 62 ms", 1)[1]
+m = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", slow)
+skipped = re.search(r"SDL skipped guest frames: (\d+)", slow)
+assert m and skipped, "slow-display timing diagnostics missing"
+speed, fps, drops = int(m[1]), float(m[2]), int(skipped[1])
+assert 85 <= speed <= 115 and 0 < fps <= 20 and drops > 0, (speed, fps, drops)
+print(f"Slow SDL display pacing: PASS ({speed}% CPU speed, {fps} FPS, {drops} frame drops)")
+PY_PACING
 fi
