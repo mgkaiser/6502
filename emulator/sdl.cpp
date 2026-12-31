@@ -1,6 +1,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "frontend.hpp"
+#include "status.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -38,7 +39,7 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
         throw std::runtime_error("SDL selected an invisible video backend ("+driver+"). Check DISPLAY and XQuartz forwarding, or use --headless.");
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY,"0");
     auto* window=SDL_CreateWindow("MGK-1 native emulator",SDL_WINDOWPOS_CENTERED,
-        SDL_WINDOWPOS_CENTERED,768,720,SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
+        SDL_WINDOWPOS_CENTERED,768,3*(Machine::height+status_height),SDL_WINDOW_SHOWN|SDL_WINDOW_RESIZABLE);
     if(!window)throw display_error("SDL window creation failed");
     struct Window {SDL_Window* p;~Window(){SDL_DestroyWindow(p);}} w{window};
     // 256x240 is inexpensive to draw on the CPU, and this avoids libEGL/DRI
@@ -46,11 +47,26 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
     auto* renderer=SDL_CreateRenderer(window,-1,SDL_RENDERER_SOFTWARE);
     if(!renderer)throw display_error("SDL software renderer creation failed");
     struct Renderer {SDL_Renderer* p;~Renderer(){SDL_DestroyRenderer(p);}} r{renderer};
-    if(SDL_RenderSetLogicalSize(renderer,256,240)!=0)throw display_error("SDL logical size setup failed");
+    if(SDL_RenderSetLogicalSize(renderer,Machine::width,Machine::height+status_height)!=0)throw display_error("SDL logical size setup failed");
     auto* texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ABGR8888,SDL_TEXTUREACCESS_STREAMING,256,240);
     if(!texture)throw display_error("SDL texture creation failed");
     struct Texture {SDL_Texture* p;~Texture(){SDL_DestroyTexture(p);}} t{texture};
     if(SDL_SetTextureBlendMode(texture,SDL_BLENDMODE_NONE)!=0)throw display_error("SDL blend mode setup failed");
+    auto* status_texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_ABGR8888,
+        SDL_TEXTUREACCESS_STREAMING,status_width,status_height);
+    if(!status_texture)throw display_error("SDL status texture creation failed");
+    Texture status_owner{status_texture};
+    if(SDL_SetTextureBlendMode(status_texture,SDL_BLENDMODE_NONE)!=0)
+        throw display_error("SDL status blend mode setup failed");
+    const SDL_Rect guest_rect{0,0,int(Machine::width),int(Machine::height)};
+    const SDL_Rect status_rect{0,int(Machine::height),int(status_width),int(status_height)};
+    std::string status=status_initial(m.speed);
+    auto update_status_texture=[&](){
+        auto pixels=status_pixels(status);
+        if(SDL_UpdateTexture(status_texture,nullptr,pixels.data(),status_width*sizeof(u32))!=0)
+            throw display_error("SDL status texture update failed");
+    };
+    update_status_texture();
     SDL_ShowWindow(window);SDL_RaiseWindow(window);
     std::cout<<"SDL window opened: driver="<<SDL_GetCurrentVideoDriver()
              <<" DISPLAY="<<env("DISPLAY")<<" renderer=software"<<'\n'<<std::flush;
@@ -59,15 +75,21 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
     std::deque<u8> keys;
     using clock=std::chrono::steady_clock;
     auto epoch=clock::now();
-    u64 epoch_cycles=0,displayed=0,presented=0;
+    u64 epoch_cycles=m.cycles,displayed=m.frames,presented=0;
+    u64 guest_presented=0,sampled_presented=0,sampled_cycles=m.cycles,status_refreshes=0;
+    auto sampled_at=epoch;
+    unsigned sampled_speed=m.speed;
     u64 last_writes=0,flushed_writes=0;auto last_write=epoch;
     bool running=true;
     auto present=[&](){
         auto pixels=m.render();
         if(SDL_UpdateTexture(texture,nullptr,pixels.data(),256*sizeof(u32))!=0||
-           SDL_RenderClear(renderer)!=0||SDL_RenderCopy(renderer,texture,nullptr,nullptr)!=0)
+           SDL_RenderClear(renderer)!=0||SDL_RenderCopy(renderer,texture,nullptr,&guest_rect)!=0||
+           SDL_RenderCopy(renderer,status_texture,nullptr,&status_rect)!=0)
             throw display_error("SDL frame presentation failed");
-        SDL_RenderPresent(renderer);displayed=m.frames;++presented;
+        SDL_RenderPresent(renderer);
+        if(displayed!=m.frames)++guest_presented;
+        displayed=m.frames;++presented;
     };
     present();
     while(running&&!m.cpu.stopped&&!interrupted&&(!options.limit||m.cycles<options.limit)){
@@ -106,7 +128,27 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
             if(options.trace)trace_cpu(m);
             m.step();
         }
-        if(displayed!=m.frames||redraw)present();
+        // A separate wall-clock sample is independent of the pacing epoch,
+        // and does not count expose/status-only redraws as guest FPS.
+        auto sample_now=clock::now();
+        double sample_seconds=std::chrono::duration<double>(sample_now-sampled_at).count();
+        bool status_changed=false;
+        if(m.speed!=sampled_speed){
+            // Reset the measurement when the selected MHz changes; don't
+            // assign the previous speed's partial sample to the new setting.
+            sampled_speed=m.speed;sampled_at=sample_now;
+            sampled_cycles=m.cycles;sampled_presented=guest_presented;
+            status=status_initial(sampled_speed);
+            status_changed=true;
+        }else if(sample_seconds>=0.5){
+            auto rate=status_rate(m.cycles-sampled_cycles,guest_presented-sampled_presented,
+                                  sample_seconds,Machine::master_hz,sampled_speed);
+            status=status_text(sampled_speed,rate);
+            sampled_at=sample_now;sampled_cycles=m.cycles;sampled_presented=guest_presented;
+            ++status_refreshes;status_changed=true;
+        }
+        if(status_changed)update_status_texture();
+        if(displayed!=m.frames||redraw||status_changed)present();
         // Checkpoint persistent media once writes have been quiet for half a
         // second, in addition to the final flush. A dropped X11 connection
         // should not lose an entire interactive session's completed saves.
@@ -119,6 +161,8 @@ void run_interactive(Machine& m,const Options& options,InputSchedule& schedule){
         }
         if(!options.uncapped)std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    std::cout<<"SDL presented frames: "<<presented<<'\n';
+    std::cout<<"SDL presented frames: "<<presented<<'\n'
+             <<"SDL status updates: "<<status_refreshes<<'\n'
+             <<"SDL status: "<<status<<'\n';
 }
 }

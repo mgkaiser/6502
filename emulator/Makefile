@@ -5,7 +5,7 @@ BUILD ?= ../build/emulator
 SDL_CFLAGS ?= $(shell pkg-config --cflags sdl2 2>/dev/null)
 SDL_LIBS ?= $(shell pkg-config --libs sdl2 2>/dev/null)
 CORE = cpu.cpp machine.cpp sd.cpp
-HEADERS = cpu.hpp machine.hpp sd.hpp frontend.hpp ../common/sd_image.hpp
+HEADERS = cpu.hpp machine.hpp sd.hpp frontend.hpp status.hpp ../common/sd_image.hpp
 .PHONY: all headless sdl test clean
 all: $(BUILD)/mgk1-emu $(BUILD)/mgk1-emu-headless $(BUILD)/mgk1-emu-sdl
 $(BUILD):

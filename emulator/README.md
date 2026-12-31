@@ -21,11 +21,23 @@ make -C emulator -j4
 ./build/emulator/mgk1-emu
 ```
 
-**The default executable is now windowed.** It opens a 768×720 resizable
+**The default executable is now windowed.** It opens a 768×756 resizable
 SDL2 window with a software renderer (no OpenGL/EGL requirement), and
 runs until you close it. Normal mode paces the virtual master clock
 at 8 MHz; `--uncapped` removes the throttle. The old
 `mgk1-emu-sdl` name remains an alias for the same executable.
+
+The bottom status bar stays outside the 256×240 guest framebuffer.
+For example, `CPU 8MHZ 100% (8.00MHZ) | FPS 98.8` shows the selected
+guest clock ($BFED), achieved real-time speed as a percentage, effective
+MHz estimate and actual new guest frames presented to SDL per second.
+Values refresh every half-second. 100% is real-time speed, even when the
+guest selects 1, 2 or 4 MHz; above 100% is possible with `--uncapped`.
+Effective MHz is selected MHz times master-clock pacing, not an
+instruction-throughput or DMA-stall measurement. FPS counts distinct guest
+frames presented, not simulated VBLANK events or host-only redraws.
+The bar is host-only; guest VRAM, screenshots and headless rendering
+remain unchanged. No font or extra SDL dependency is required.
 
 When using XQuartz, reconnect with SSH X11 forwarding (e.g. `ssh -Y`)
 if the forwarded display becomes stale. On Linux, with DISPLAY set

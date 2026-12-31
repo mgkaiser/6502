@@ -713,6 +713,15 @@ SSH/XQuartz, use a functioning X11-forwarded login and, if necessary,
 the forwarded display becomes stale. Ctrl+backslash in the window is
 RESTORE, Ctrl+C in the window is BREAK. Close window to exit.
 
+A host-only SDL status bar below the guest image reports selected CPU MHz
+($BFED), percent of real-time master-clock pacing, effective MHz estimate
+(selected MHz × real-time ratio), and actual guest frames presented per
+wall-clock second. It refreshes every 0.5 seconds and reports over 100%
+when uncapped. FPS excludes status-only and expose redraws and may be lower
+than virtual VBLANK frequency. This is not an instruction-throughput or
+DMA-stall counter. It does not change the guest raster or VRAM; PPM
+captures and headless execution remain guest-only.
+
 ```sh
 # No SDL development libraries:
 HEADLESS_ONLY=1 bash emulator/test.sh
@@ -800,7 +809,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |
-| `emulator/sdl.cpp` | `0d4ca020e766c04f0d194880e8c702edd7babd2c` |
+| `emulator/sdl.cpp` | `41b49b94e0da658ae54a0e1ede8b1f0a5ecb81f4` |
+| `emulator/status.hpp` | `856490d6ea4b184b4e8e58c49c1eeaea5069583f` |
 | `firmware/bankcall.s` | `c21e1cf94fb5c69cba547cdd0613c264d3add7bf` |
 | `firmware/basic/extensions.s` | `6f5135e020cb4bf63477df4cda7574ef0ba349b5` |
 | `firmware/console.cfg` | `e2f27fe329afe50bb784c230bf56a160f2d91e51` |

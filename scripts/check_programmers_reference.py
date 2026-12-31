@@ -30,6 +30,7 @@ SOURCES = (
     "emulator/sd.cpp",
     "emulator/sd.hpp",
     "emulator/sdl.cpp",
+    "emulator/status.hpp",
     "firmware/bankcall.s",
     "firmware/basic/extensions.s",
     "firmware/console.cfg",

@@ -30,10 +30,17 @@ PY_BITMAP
     if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
         # Explicit test-only backend, independent of the SSH/XQuartz session.
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
-            --cycles 2000000 --type 'PRINT 2+2'
+            --cycles 6000000 --type 'PRINT 2+2'
+        SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
+            --cycles 8000000 --type 'POKE 49133,4'
     fi
 } 2>&1 | tee build/results.txt
 # Assert that the unmodified disk-loaded BASIC workload really completed.
 grep -q '^PASS 17  FAIL 0$' build/results.txt
 grep -q '^Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS' build/results.txt
 grep -q '^Saved bitmap framebuffer: PASS' build/results.txt
+if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
+    grep -Eq '^SDL status updates: [1-9][0-9]*$' build/results.txt
+    grep -Eq '^SDL status: CPU 8MHZ [0-9]+% .* FPS [0-9]+\.[0-9]+$' build/results.txt
+    grep -Eq '^SDL status: CPU 4MHZ [0-9]+% .* FPS [0-9]+\.[0-9]+$' build/results.txt
+fi

@@ -1,4 +1,5 @@
 #include "machine.hpp"
+#include "status.hpp"
 #include "../native/sd_backing.hpp"
 #include <iostream>
 #include <algorithm>
@@ -14,6 +15,28 @@ struct Flat : Bus {
     u8 read(u16 a) override{return mem[a];}
     void write(u16 a,u8 v)override{mem[a]=v;}
 };
+void status_tests(){
+    auto full=status_rate(4000000,49,0.5,Machine::master_hz,8);
+    CHECK(full.percent==100&&full.effective_mhz==8&&full.fps==98);
+    CHECK(status_text(8,full)=="CPU 8MHZ 100% (8.00MHZ) | FPS 98.0");
+    auto slow=status_rate(2000000,25,0.5,Machine::master_hz,4);
+    CHECK(slow.percent==50&&slow.effective_mhz==2&&slow.fps==50);
+    auto fast=status_rate(20000000,240,0.5,Machine::master_hz,2);
+    CHECK(fast.percent==500&&fast.effective_mhz==10&&fast.fps==480);
+    auto zero=status_rate(4000000,49,0,Machine::master_hz,8);CHECK(zero.percent==0&&zero.fps==0);
+    // Test width bounds, glyph visibility, separator and background.
+    auto maximum=status_text(8,{1e7,1e7,1e7});
+    CHECK(maximum.size()*6+3<=status_width);
+    CHECK(std::all_of(maximum.begin(),maximum.end(),[](char c){
+        auto glyph=status_glyph(c);
+        return c==' '||std::any_of(glyph.begin(),glyph.end(),[](unsigned x){return x!=0;});
+    }));
+    auto pixels=status_pixels(status_text(8,full));
+    CHECK(std::all_of(pixels.begin(),pixels.begin()+status_width,[](u32 v){return v==status_border;}));
+    CHECK(pixels[status_width]==status_bg&&std::count(pixels.begin(),pixels.end(),status_fg)>100);
+    CHECK(status_initial(1)=="CPU 1MHZ --% (--MHZ) | FPS --");
+    std::cout<<"Host status bar speed, FPS, limits and glyph raster: PASS\n";
+}
 void cpu_tests(){
     Flat b;Cpu c(b);
     b.mem[0xfffc]=0x00;b.mem[0xfffd]=0x02;c.reset();
@@ -274,6 +297,7 @@ void firmware_disk_tests(const std::filesystem::path& root){
 }
 int main(int argc,char** argv){
     try{
+        status_tests();
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
         blitter_tests();gdc_tests();
