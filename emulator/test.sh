@@ -17,6 +17,16 @@ mkdir -p build
     build/emulator/tests .
     build/emulator/mgk1-emu-headless --headless --benchmark --cycles 65000000 \
         --script emulator/disk-workload.txt --ppm build/emulator/screen.ppm
+    build/emulator/mgk1-emu-headless --cycles 30000000 \
+        --script emulator/bitmap-workload.txt --ppm build/emulator/bitmap.ppm
+    python3 - <<'PY_BITMAP'
+from pathlib import Path
+header, data = Path("build/emulator/bitmap.ppm").read_bytes().split(b"255\n", 1)
+assert header == b"P6\n256 240\n" and len(data) == 256 * 240 * 3
+lit = sum(any(data[i:i+3]) for i in range(0, len(data), 3))
+assert lit > 10000, f"Bitmap regression too few nonblack pixels: {lit}"
+print(f"Saved bitmap framebuffer: PASS ({lit} nonblack pixels)")
+PY_BITMAP
     if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
         # Explicit test-only backend, independent of the SSH/XQuartz session.
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
@@ -25,3 +35,5 @@ mkdir -p build
 } 2>&1 | tee build/results.txt
 # Assert that the unmodified disk-loaded BASIC workload really completed.
 grep -q '^PASS 17  FAIL 0$' build/results.txt
+grep -q '^Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS' build/results.txt
+grep -q '^Saved bitmap framebuffer: PASS' build/results.txt

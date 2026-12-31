@@ -31,7 +31,7 @@ void Machine::mount_sd(const std::filesystem::path& root,const std::filesystem::
     spi.card.mount(root/"sd_tests_init.vh",image);
 }
 void Machine::reset(){
-    spi.reset();blit={};
+    spi.reset();blit={};gdc={};
     ram.fill(0);vram.fill(0);video.fill(0);unsupported_reads.fill(0);unsupported_writes.fill(0);
     video[7]=4;video[10]=8;video[13]=12;video[16]=16;video[19]=24;video[25]=32;video[26]=30;
     bank=mode=raster_compare=legacy_arm=0;speed=8;increment=1;pointer=pending=enabled=0;
@@ -51,6 +51,9 @@ u8 Machine::read(u16 at){
         if(r==0x26)return blit.busy?1:0;
         return video[r];
     }
+    if(r==0x36)return u8((gdc.busy?1:0)|(gdc.done?2:0)|(gdc.error?4:0));
+    if(r>=0x37&&r<=0x3e)return gdc.cfg[r-0x37];
+    if(r==0x3f)return gdc.irq_enable?1:0;
     if(r>=0x80&&r<=0x8d){
         if(r<0x84)return u8(pending>>((r-0x80)*8));
         if(r<0x88)return u8(enabled>>((r-0x84)*8));
@@ -67,7 +70,7 @@ u8 Machine::read(u16 at){
     case 0x40:return interval;case 0x41:return phase;
     case 0xec:return 1;case 0xed:return speed;
     case 0xf0:return u8(pointer);case 0xf1:return u8(pointer>>8);case 0xf2:return u8(pointer>>16);
-    case 0xf3:{if(blit.busy)++blit.hold;auto v=vread(pointer);increment_pointer();return v;}
+    case 0xf3:{if(blit.busy)++blit.hold;if(gdc.busy)++gdc.hold;auto v=vread(pointer);increment_pointer();return v;}
     case 0xf4:return increment;case 0xf5:return mode;case 0xf6:return legacy_arm;case 0xf7:return raster_compare;
     case 0xf8:{if(keys.empty())return 0;auto v=keys.front();keys.pop_front();return v;}
     case 0xf9:return keys.empty()?0:((keys.front()==3||keys.front()==27)?3:1);
@@ -80,6 +83,9 @@ void Machine::write(u16 at,u8 v){
     if(at<0xbf00){ram[at]=v;return;}if(at>=0xc000)return;
     u8 r=u8(at);
     if(r<0x36){video[r]=v;if(r==0x26&&(v&1))start_blit(v);if(r==0x25&&(v&2))++unsupported_writes[r];return;}
+    if(r==0x36){command_gdc(v);return;}
+    if(r>=0x37&&r<=0x3e){gdc.cfg[r-0x37]=v;return;}
+    if(r==0x3f){gdc.irq_enable=v&1;return;}
     if(r>=0x84&&r<=0x87){unsigned shift=(r-0x84)*8;enabled=(enabled&~(u32(255)<<shift))|(u32(v)<<shift);return;}
     if(r>=0x88&&r<=0x8b){pending&=~(u32(v)<<((r-0x88)*8));return;}
     if(r==0x8d){irq_global=v&1;return;}
@@ -94,7 +100,7 @@ void Machine::write(u16 at,u8 v){
     case 0xf0:pointer=(pointer&0x3ff00)|v;break;
     case 0xf1:pointer=(pointer&0x300ff)|(u32(v)<<8);break;
     case 0xf2:pointer=(pointer&0xffff)|(u32(v&3)<<16);break;
-    case 0xf3:if(blit.busy)++blit.hold;vwrite(pointer,v);increment_pointer();break;
+    case 0xf3:if(blit.busy)++blit.hold;if(gdc.busy)++gdc.hold;vwrite(pointer,v);increment_pointer();break;
     case 0xf4:increment=v;break;case 0xf5:mode=v&3;break;
     case 0xf6:legacy_arm=v&3;break;case 0xf7:raster_compare=v;break;
     case 0xfa:if(v&2)keys.clear();break;
@@ -128,22 +134,93 @@ void Machine::start_blit(u8 value){
     blit={true,bool(value&2),base(0x27),base(0x2a),w,h,
           reg16(0x31),reg16(0x33),0,0,video[0x35],1};
 }
+void Machine::blit_pixel(){
+    // Forward byte ordering preserves overlapping copies, as in RTL.
+    vwrite(blit.dest+blit.x,blit.fill?blit.value:vread(blit.source+blit.x));
+    if(++blit.x==blit.width){
+        blit.x=0;blit.source=(blit.source+blit.source_stride)&vram_mask;
+        blit.dest=(blit.dest+blit.dest_stride)&vram_mask;
+        if(++blit.y==blit.height)blit.busy=false;
+    }
+}
 void Machine::advance_blit(unsigned elapsed){
     auto available=elapsed-std::min(elapsed,blit.hold);blit.hold=0;
-    while(blit.busy&&available--){
-        // Forward byte ordering preserves overlapping copies, as in RTL.
-        vwrite(blit.dest+blit.x,blit.fill?blit.value:vread(blit.source+blit.x));
-        if(++blit.x==blit.width){
-            blit.x=0;blit.source=(blit.source+blit.source_stride)&vram_mask;
-            blit.dest=(blit.dest+blit.dest_stride)&vram_mask;
-            if(++blit.y==blit.height)blit.busy=false;
+    while(blit.busy&&available--)blit_pixel();
+}
+void Machine::command_gdc(u8 value){
+    if(value&2)gdc.done=false;
+    if(value&4)gdc.error=false;
+    if(!(value&1))return;
+    if(gdc.busy){gdc.error=true;return;}
+    gdc.busy=true;gdc.done=gdc.error=false;gdc.active_irq=gdc.irq_enable;
+    gdc.op=(value>>3)&7;gdc.starting=true;gdc.setup=true;gdc.hold=0;
+}
+void Machine::finish_gdc(bool error){
+    gdc.busy=false;
+    if(error)gdc.error=true;else gdc.done=true;
+    if(gdc.active_irq)pending|=1u<<4;
+}
+void Machine::gdc_cycle(bool grant){
+    if(gdc.starting){gdc.starting=false;return;}
+    if(gdc.setup){
+        gdc.setup=false;
+        const auto& cfg=gdc.cfg;
+        // The hardware's list path reads REU memory. Reject it explicitly
+        // until that memory and protocol exist, rather than returning $FF
+        // (perpetually busy) or pretending that a list has executed.
+        if(gdc.op==3){++unsupported_writes[0x36];finish_gdc(true);return;}
+        gdc.base=u32(cfg[5])|(u32(cfg[6])<<8)|(u32(cfg[7])<<16);
+        if(gdc.op==4||gdc.op==5||gdc.op==7||
+           cfg[7]>3||gdc.base+width*height>0x3f900){
+            finish_gdc(true);return;
         }
+        gdc.color=cfg[4];gdc.tx=cfg[2];gdc.ty=cfg[3];
+        gdc.left=std::min(cfg[0],cfg[2]);gdc.right=std::max(cfg[0],cfg[2]);
+        gdc.top=std::min(cfg[1],cfg[3]);gdc.bottom=std::max(cfg[1],cfg[3]);
+        gdc.x=gdc.op==0?cfg[0]:gdc.left;gdc.y=gdc.op==0?cfg[1]:gdc.top;
+        gdc.dx=gdc.right-gdc.left;gdc.dy=gdc.bottom-gdc.top;
+        gdc.major=std::max(gdc.dx,gdc.dy);gdc.ax=gdc.ay=gdc.major/2;
+        if(gdc.op==6){
+            gdc.x=gdc.y=gdc.left=gdc.top=0;
+            gdc.right=width-1;gdc.bottom=height-1;
+        }
+        return;
+    }
+    // The RTL scans the entire bounding box for rectangles, even outline
+    // interiors and clipped rows. Only actual visible pixels need a grant.
+    bool edge=gdc.x==gdc.left||gdc.x==gdc.right||gdc.y==gdc.top||gdc.y==gdc.bottom;
+    bool draw=gdc.y<int(height)&&(gdc.op!=1||edge);
+    if(draw&&!grant)return;
+    if(draw)vwrite(gdc.base+unsigned(gdc.y)*width+unsigned(gdc.x),gdc.color);
+    if(gdc.op==0){
+        if(gdc.x==gdc.tx&&gdc.y==gdc.ty){finish_gdc(false);return;}
+        // Match the RTL's two unsigned accumulators and half-major
+        // initial bias, including reverse-direction tie behavior.
+        gdc.ax+=gdc.dx;gdc.ay+=gdc.dy;
+        if(gdc.ax>=gdc.major){gdc.ax-=gdc.major;gdc.x+=gdc.x<gdc.tx?1:-1;}
+        if(gdc.ay>=gdc.major){gdc.ay-=gdc.major;gdc.y+=gdc.y<gdc.ty?1:-1;}
+    }else{
+        if(gdc.x==gdc.right&&gdc.y==gdc.bottom){finish_gdc(false);return;}
+        if(gdc.x==gdc.right){gdc.x=gdc.left;++gdc.y;}else ++gdc.x;
+    }
+}
+void Machine::advance_gdc_and_blit(unsigned elapsed){
+    // Aggregate CPU-port accesses at instruction boundaries as elsewhere in
+    // the functional emulator; keep one candidate GDC step per master clock.
+    // The existing blitter owns the port until it finishes (CPU > blit > GDC).
+    unsigned bh=std::min(elapsed,blit.hold),gh=std::min(elapsed,gdc.hold);
+    blit.hold=gdc.hold=0;
+    for(unsigned i=0;i<elapsed&&(blit.busy||gdc.busy);++i){
+        bool blit_owned=blit.busy;
+        if(blit_owned&&i>=bh)blit_pixel();
+        if(gdc.busy)gdc_cycle(!blit_owned&&i>=gh);
     }
 }
 void Machine::advance(unsigned elapsed){
     cycles+=elapsed;
     if(spi.remaining)spi.advance(elapsed);
-    if(blit.busy)advance_blit(elapsed);
+    if(gdc.busy)advance_gdc_and_blit(elapsed);
+    else if(blit.busy)advance_blit(elapsed);
     line_position+=elapsed;
     while(line_position>=line_cycles){line_position-=line_cycles;line=(line+1)%lines;on_line();}
     // Timers run at master frequency, even when CPU speed is reduced.

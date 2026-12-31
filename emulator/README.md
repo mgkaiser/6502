@@ -42,8 +42,8 @@ a missing/failed display reports a readable error with environment
 details rather than silently falling back to headless execution.
 The interactive target was compiled against SDL2 and verified with
 the explicitly selected dummy video backend, including frame
-presentation and typed BASIC input; actual XQuartz forwarding still
-needs a user's host test.
+presentation and typed BASIC input; user confirmed real XQuartz text/tile output. Direct GDC bitmap output
+is headless-tested; the user's interactive bitmap confirmation is pending.
 
 Ctrl+backslash triggers RESTORE. Ctrl+C in the window is passed to BASIC;
 Ctrl+C in the terminal requests a clean simulator exit.
@@ -83,7 +83,8 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 ```
 
 The test script writes **build/results.txt**, retaining the previous SCP
-path, and a rendered final frame at build/emulator/screen.ppm.
+path, a rendered text frame at build/emulator/screen.ppm and a bitmap
+frame at build/emulator/bitmap.ppm.
 Tests always use volatile or temporary isolated media, never the user's
 interactive card. Headless mode defaults to volatile SD media and an
 8M-cycle budget. The separate `make -C emulator headless` target
@@ -109,8 +110,17 @@ or after the requested budget and does not render every frame.
   **PASS 17 / FAIL 0**. BASIC MKDIR, CHDIR, CATALOG, SAVE, LOAD, RUN,
   DELETE and RMDIR tested, including saved-program persistence after
   opening a separate machine against the same image.
+- Bitmap MODE 0, PLOT and LINE now work through the published BASIC firmware.
+  The original disk-loaded GRAPHICS/GDC.BAS renders 20,650 nonblack pixels
+  and returns to text on a keypress. Direct GDC line, rectangle, fill and clear
+  commands are implemented with status, clipping and completion IRQ.
+  `MODE 0` by itself selects the (initially black) bitmap at $10000.
+  To play the radial demo in the window automatically:
+  ```sh
+  ./build/emulator/mgk1-emu --volatile-sd --script emulator/bitmap-workload.txt
+  ```
 - GRAPHICS/CAMERA.PRG successfully BLOADs from the existing disk image.
-  It is not executed yet; its graphics and geometry accelerators remain
+  It is not executed yet; REU-backed GDC lists, math and geometry remain
   unimplemented. Always CHDIR "GRAPHICS" before running graphics demos.
 - Blitter now supports asynchronous forward copy/fill, 18-bit wrap,
   row strides, busy state and instruction-boundary CPU-port arbitration.
@@ -136,12 +146,13 @@ or after the requested budget and does not render every frame.
 ## Known gaps and next priorities
 
 This is **not yet a fully compatible emulator**. Sprites/collision,
-REU, VRAM DMA, GDC, math and geometry accelerators are still missing.
+REU, VRAM DMA, GDC lists/polygons, math and geometry accelerators are still missing.
+REU list commands fail with GDC error instead of hanging.
 Unimplemented/reserved MMIO accesses are counted in output; collision
 behavior is stubbed. The headless disk/BASIC throughput is not directly
 comparable with the full Verilator CAMERA.PRG benchmark.
 
-Next: sprites and collision, then REU/DMA, GDC/math/geometry and
+Next: sprites and collision, then REU/DMA, GDC lists/math/geometry and
 differential regression.
 
 Devices advance by instruction time rather than toggling RTL clocks.
@@ -150,7 +161,9 @@ timing and simultaneous arbitration are not represented. SPI deadlines
 use 16 or 256 master cycles per byte; card responses follow the RTL
 command subset (no CRC validation or physical SD signal modeling).
 Blitter advances one byte per available master cycle, subtracting
-CPU VRAM accesses at instruction boundaries. Rendering samples VRAM
+CPU VRAM accesses at instruction boundaries. Direct GDC progresses per
+master-clock candidate pixel while yielding visible writes to CPU and
+blitter; exact arbitration still requires RTL comparison. Rendering samples VRAM
 at presentation time, not per scanline. These are tracked parity work,
 not reasons to modify the reference hardware.
 

@@ -37,6 +37,17 @@ struct Machine : Bus {
         u8 value=0;
         unsigned hold=0;
     } blit;
+    // Direct GDC commands 0,1,2,6. REU-backed command lists follow later.
+    struct Gdc {
+        std::array<u8,8> cfg{};
+        bool busy=false,done=false,error=false,irq_enable=false,active_irq=false;
+        bool starting=false,setup=false;
+        u8 op=0,color=0;
+        u32 base=0;
+        int x=0,y=0,tx=0,ty=0,left=0,right=0,top=0,bottom=0;
+        int dx=0,dy=0,major=0,ax=0,ay=0;
+        unsigned hold=0;
+    } gdc;
     void load_rom(const std::filesystem::path& root);
     void mount_sd(const std::filesystem::path& root,const std::filesystem::path& image={});
     void reset();
@@ -56,5 +67,10 @@ private:
     void on_line();
     void start_blit(u8 value);
     void advance_blit(unsigned elapsed);
+    void blit_pixel();
+    void command_gdc(u8 value);
+    void finish_gdc(bool error);
+    void gdc_cycle(bool grant);
+    void advance_gdc_and_blit(unsigned elapsed);
 };
 }

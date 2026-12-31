@@ -83,6 +83,67 @@ void blitter_tests(){
     put16(0xbf2d,0);m.write(0xbf26,3);CHECK(m.read(0xbf26)==0);
     std::cout<<"Blitter copy/fill, wrap, stride, busy, CPU-port priority: PASS\n";
 }
+void gdc_tests(){
+    Machine m;m.reset();constexpr u32 base=0x10000;
+    auto configure=[&](int x1,int y1,int x2,int y2,u8 color,u32 address=0x10000){
+        std::array<u8,8> args{u8(x1),u8(y1),u8(x2),u8(y2),color,u8(address),u8(address>>8),u8(address>>16)};
+        for(unsigned i=0;i<args.size();++i){m.write(0xbf37+i,args[i]);CHECK(m.read(0xbf37+i)==args[i]);}
+    };
+    auto pixel=[&](int x,int y){return m.vram[base+y*256+x];};
+    auto start=[&](u8 op){m.write(0xbf36,u8(1|(op<<3)));CHECK(m.read(0xbf36)==1);};
+    auto expect_done=[&](){CHECK(m.read(0xbf36)==2);};
+    CHECK(m.read(0xbf36)==0&&m.read(0xbf3f)==0);
+    // RTL half-major accumulator: shallow reverse and forward tie cases,
+    // inclusive endpoints. Writes after setup cannot alter the active color.
+    configure(1,1,5,3,17);m.write(0xbf3f,1);start(0);
+    m.advance(2);CHECK(pixel(1,1)==0&&m.read(0xbf36)==1);
+    m.write(0xbf3b,99);m.write(0xbf3f,0);m.advance(1);
+    CHECK(pixel(1,1)==17&&m.read(0xbf36)==1);
+    m.advance(4);expect_done();CHECK(m.pending&(1u<<4));
+    CHECK(pixel(2,2)==17&&pixel(3,2)==17&&pixel(4,3)==17&&pixel(5,3)==17&&pixel(2,1)==0);
+    m.write(0xbf36,2);CHECK(m.read(0xbf36)==0);
+    m.write(0xbf88,16);CHECK(!(m.pending&(1u<<4)));
+    configure(5,13,1,11,18);start(0);m.advance(7);expect_done();
+    CHECK(pixel(5,13)==18&&pixel(4,12)==18&&pixel(3,12)==18&&pixel(2,11)==18&&pixel(1,11)==18);
+    CHECK(!(m.pending&(1u<<4)));
+    // Steep descending line and one-point degenerate line.
+    configure(20,24,22,20,19);start(0);m.advance(7);expect_done();
+    CHECK(pixel(20,24)==19&&pixel(21,23)==19&&pixel(21,22)==19&&pixel(22,21)==19&&pixel(22,20)==19);
+    configure(30,31,30,31,20);start(0);m.advance(3);expect_done();CHECK(pixel(30,31)==20);
+    // Busy starts set sticky error, but the first operation still completes.
+    configure(2,50,5,50,21);start(0);m.advance(2);
+    m.write(0xbf36,1);CHECK(m.read(0xbf36)==5);
+    m.advance(4);CHECK(m.read(0xbf36)==6&&pixel(5,50)==21);
+    m.write(0xbf36,6);CHECK(m.read(0xbf36)==0);
+    // Reversed rectangle coordinates, interior left untouched, fill includes
+    // all four boundaries; scan clipped rows without touching VRAM past end.
+    configure(8,8,6,6,22);start(1);m.advance(11);expect_done();
+    CHECK(pixel(6,6)==22&&pixel(8,8)==22&&pixel(7,7)==0&&pixel(6,7)==22);
+    configure(8,8,6,6,23);start(2);m.advance(11);expect_done();CHECK(pixel(7,7)==23);
+    configure(10,238,10,242,24);start(0);m.advance(7);expect_done();
+    CHECK(pixel(10,238)==24&&pixel(10,239)==24&&m.vram[base+240*256+10]==0);
+    // CPU port and active blitter take priority over a visible GDC write.
+    configure(40,40,40,40,25);start(0);m.advance(2);
+    m.write(0xbff3,0x33);m.advance(1);CHECK(m.read(0xbf36)==1&&pixel(40,40)==0);
+    m.write(0xbf2a,0x00);m.write(0xbf2b,0x01);m.write(0xbf2c,0x02);
+    m.write(0xbf2d,3);m.write(0xbf2f,1);m.write(0xbf35,0x34);
+    m.write(0xbf26,3);m.advance(4);CHECK(!m.blit.busy&&m.read(0xbf36)==1&&pixel(40,40)==0);
+    CHECK(m.vram[0x20100]==0x34&&m.vram[0x20102]==0x34);
+    m.advance(1);expect_done();CHECK(pixel(40,40)==25);
+    // Entire surface must fit below sprite descriptors and palette.
+    configure(0,0,0,0,26,0x30901);m.write(0xbf3f,1);start(0);m.advance(2);
+    CHECK(m.read(0xbf36)==4&&(m.pending&(1u<<4)));
+    configure(0,0,0,0,26,0x40000);start(0);m.advance(2);CHECK(m.read(0xbf36)==4);
+    // REU list mode is explicitly rejected (not a permanently busy stub).
+    configure(0,0,0,0,26);start(3);m.advance(2);CHECK(m.read(0xbf36)==4&&m.unsupported_writes[0x36]==1);
+    // Clear only the addressed bitmap, not adjacent pages.
+    m.vram[base-1]=0x42;m.vram[base+256*240]=0x43;
+    configure(99,99,99,99,27);start(6);m.advance(2+256*240-1);
+    CHECK(m.read(0xbf36)==1);m.advance(1);expect_done();
+    CHECK(std::all_of(m.vram.begin()+base,m.vram.begin()+base+256*240,[](u8 v){return v==27;}));
+    CHECK(m.vram[base-1]==0x42&&m.vram[base+256*240]==0x43);
+    std::cout<<"GDC direct line/rect/fill/clear, clipping, busy/W1C/IRQ, arbitration, invalid/list rejection: PASS\n";
+}
 void spi_tests(const std::filesystem::path& root){
     Machine m;m.mount_sd(root);m.reset();
     auto select=[&](u8 v){m.write(0xbffc,v);CHECK(m.read(0xbffc)==v);};
@@ -124,6 +185,30 @@ static void command_ok(Machine& m,const std::string& text){
 static void boot(Machine& m,const std::filesystem::path& root,const std::filesystem::path& image={}){
     m.load_rom(root);m.mount_sd(root,image);m.reset();m.run_until(1000000);
     CHECK(m.console().find("MGK BASIC")!=std::string::npos);
+}
+void firmware_bitmap_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);
+    // Verify real firmware mode switch and direct PLOT before invoking LINE.
+    command_ok(m,"MODE 0:PLOT 50,60,15");
+    CHECK(m.mode==0&&m.base(0)==0x10000);
+    CHECK(m.vram[0x10000+60*256+50]==15&&m.render()[60*256+50]==0xffffffff);
+    command_ok(m,"LINE 10,10,30,30,15");
+    CHECK(m.read(0xbf36)==2&&m.render()[10*256+10]==0xffffffff&&
+          m.render()[20*256+20]==0xffffffff&&m.render()[30*256+30]==0xffffffff);
+    command_ok(m,"MODE 1");CHECK(m.mode==1);
+    std::cout<<"Published firmware MODE 0 PLOT/LINE pixels and return to text: PASS\n";
+
+    // Exercise the real preloaded graphics demo from its own directory,
+    // rather than merely testing the MMIO engine with synthetic registers.
+    m.reset();m.run_until(1000000);
+    command_ok(m,"CHDIR \"GRAPHICS\"");command_ok(m,"LOAD \"GDC.BAS\"");
+    command(m,"RUN",25000000);CHECK(m.mode==0);
+    auto image=m.render();
+    auto lit=std::count_if(image.begin(),image.end(),[](u32 v){return v!=0xff000000;});
+    CHECK(lit>10000&&m.unsupported_reads[0x36]==0&&m.unsupported_writes[0x36]==0);
+    CHECK(m.key('X'));m.run_until(m.cycles+3000000);
+    CHECK(m.mode==1&&m.console().find("OK")!=std::string::npos);
+    std::cout<<"Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS ("<<lit<<" nonblack pixels)\n";
 }
 void firmware_disk_tests(const std::filesystem::path& root){
     Machine m;boot(m,root);
@@ -191,7 +276,7 @@ int main(int argc,char** argv){
     try{
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
-        blitter_tests();
+        blitter_tests();gdc_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);
@@ -200,7 +285,7 @@ int main(int argc,char** argv){
             for(char ch:std::string("FOR I=1 TO 3:PRINT I:NEXT\r")){CHECK(m.key(ch));m.run_until(m.cycles+10000);}
             m.run_until(3000000);screen=m.console();CHECK(screen.find(" 1\n 2\n 3\n")!=std::string::npos);
             std::cout<<"Published firmware BASIC boot, arithmetic and FOR/NEXT: PASS\n";
-            spi_tests(argv[1]);firmware_disk_tests(argv[1]);
+            firmware_bitmap_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

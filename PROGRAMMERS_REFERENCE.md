@@ -313,6 +313,14 @@ the guest raster independently of the host GPU.
 | $3FD00–$3FFFF | 256 × 3-byte palette entries in R,G,B order |
 
 Bitmap mode 0: address = base + y*256 + x; surface occupies $F000 bytes.
+BASIC `MODE 0` selects bitmap base $10000, resets scroll and switches the
+display; it does not clear or populate that bitmap. A freshly initialized
+bitmap can therefore be black. BASIC `PLOT x,y,color` writes a single
+palette index directly to $10000+y*256+x. BASIC `LINE x1,y1,x2,y2,color`
+uses the GDC and waits for completion. `MODE 1` returns to the existing
+console maps. The emulator's native framebuffer, direct PLOT and GDC
+LINE are tested through the actual firmware, including the original
+GRAPHICS/GDC.BAS disk program.
 Mode 1: 8×8 1bpp glyph, 8 bytes/glyph, foreground/background tile color
 maps. Mode 2: 4×8 logical tile of 2bpp pixels displayed double width
 (8 screen pixels), 8 bytes/glyph, four separate color maps.
@@ -356,7 +364,9 @@ is ignored. Poll bit0 until clear. Zero width or height does not start.
 Forward copies are not memmove: choose non-overlapping buffers or a safe
 forward-copy order. Strides are the distance from the start of one row
 to the next, not extra padding. Addresses wrap at 18 bits.
-CPU port has priority; DMA and GDC arbitration is an RTL concern.
+CPU port has priority, then REU DMA, then blitter, then GDC in the
+RTL. The functional emulator implements CPU/blitter/GDC arbitration
+at instruction boundaries; REU DMA is not yet implemented.
 Writes to displayed memory may tear. No blitter completion PIC source
 is currently wired.
 
@@ -376,6 +386,16 @@ records 4/5: opcode, count (3–16), three reserved bytes, color, base LMH,
 then count XY pairs. FF terminates. Filled polygons use even-odd scanline
 coverage; do not assume a particular edge pixel from an old rasterizer.
 Opcode 3 is a submission operation, not a nested list record.
+
+**Emulator availability:** Direct GDC commands 0, 1, 2 and 6 are
+implemented, including the RTL half-major line accumulator, inclusive
+coordinates, scan clipping, full-surface validation, status W1C,
+busy-start sticky error and optional PIC source 4 completion. Active
+drawing advances on master clocks; CPU-port timing is still aggregated
+at instruction boundaries. REU lists (opcode 3) explicitly finish with
+error in the emulator until REU is implemented, rather than hanging
+forever on an unsupported register. List polygons and automatic scene
+submission remain unavailable. Direct polygon opcodes 4/5 are invalid.
 
 Page flip: write $80|page (0–2) to $BFFF to queue bitmap base
 $00000/$10000/$20000; wait for complete rendering first. Read pending
@@ -638,7 +658,9 @@ LOAD "GDC.BAS"
 RUN
 ```
 
-GDC example is for the RTL reference until GDC parity exists. To run the
+This original radial-line demo works in the functional emulator and
+the RTL; press any key to return to text. REU-backed list and 3D demos
+still require the missing accelerators. To run the
 existing general BASIC regression from root:
 
 ```basic
@@ -703,8 +725,8 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 ```
 
 Results always go to **`build/results.txt`**, preserving the existing
-SCP retrieval command. Final test image:
-`build/emulator/screen.ppm`. Tests are isolated from the persistent
+SCP retrieval command. Final test images:
+`build/emulator/screen.ppm` (text), `build/emulator/bitmap.ppm` (GDC demo). Tests are isolated from the persistent
 interactive card. See [emulator/README.md](emulator/README.md) for
 details and [native/README.md](native/README.md) for the RTL simulator.
 The emulator consumes committed prebuilt ROM and SD initialization
@@ -723,11 +745,13 @@ Rebuilding firmware is a separate procedure in the root README.
 | SDHC SPI and FAT16 | Implemented; BASIC regression 17/17 and persistent reopen passed | Implemented; actual cross-engine persistent test pending |
 | Sprites and collision | Not implemented | Implemented |
 | REU + VRAM DMA | Not implemented | Implemented |
-| GDC, math accelerator and geometry | Not implemented | Implemented |
+| GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
+| GDC REU lists/polygons, math accelerator and geometry | Not implemented | Implemented |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
 
-The real XQuartz window and physical FPGA are not qualified by SDL
-dummy smoke tests. The independent emulator uses instruction-boundary
+User-confirmed XQuartz output works in text/tile modes 1 and 2.
+Direct mode 0 GDC rendering is headless-tested; real window GDC acceptance
+and physical FPGA qualification remain pending. The independent emulator uses instruction-boundary
 device deadlines rather than cycle-exact timing. Do not conclude
 unimplemented hardware is working from BASIC startup alone.
 
@@ -771,8 +795,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `cpu_speed.v` | `7a059631986e8900556ee960b7afe311eb62e29e` |
 | `emulator/cpu.cpp` | `5bd04dc6fb063672ced02b3debb7fd094b451e4b` |
 | `emulator/cpu.hpp` | `b33c14a79da4e1b7598ab8c5f746b9e92458b760` |
-| `emulator/machine.cpp` | `4d55e95343d09dbdcf258155eebac6d1fcc7ccfc` |
-| `emulator/machine.hpp` | `9a1cdaa2cd7636ea695199ec1be3e7e886948304` |
+| `emulator/machine.cpp` | `07c1de64b3dee39039871a262e16eb7df9132c74` |
+| `emulator/machine.hpp` | `69bd1b6b2bdb8c70bda55b82895c5585b9bdf096` |
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |

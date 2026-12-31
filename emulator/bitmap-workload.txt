@@ -1,0 +1,4 @@
+# Render the original disk-loaded radial-line demo; leave it waiting for GET$.
+1000000 CHDIR "GRAPHICS"
+4000000 LOAD "GDC.BAS"
+7000000 RUN
