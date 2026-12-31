@@ -28,7 +28,7 @@ sudo apt update
 sudo apt install -y git build-essential cmake ninja-build libsdl2-dev pkg-config iverilog cc65 python3 autoconf flex bison help2man libfl-dev zlib1g-dev valgrind
 mkdir -p ~/src
 cd ~/src
-git clone -b feature/native-emulator https://github.com/mgkaiser/6502.git
+git clone https://github.com/mgkaiser/6502.git
 ```
 
 Build the benchmark reference version of Verilator (5.054-62-ge4c94116f):

@@ -824,7 +824,7 @@ From the existing repository checkout (Ubuntu, install once):
 
 ```sh
 git fetch origin
-git switch feature/native-emulator
+git switch main
 git pull --ff-only
 sudo apt install build-essential pkg-config libsdl2-dev python3
 ```
@@ -894,8 +894,7 @@ engine's saved card in the other. CAMERA is paused at its initial pose
 before comparing the first two presented pages. It does not assert exact
 cycle timing, host FPS, or physical FPGA acceptance. The test uses temporary
 cards, never the interactive shared image, and writes `build/results.txt`.
-The emulator-only harness has passed; full RTL comparison is a separate
-CI gate and remains pending until that gate succeeds.
+The first complete cross-engine CI run passed ([run 53049245842](https://github.com/mgkaiser/6502/actions/runs/53049245842)) on integration candidate ff5965f: all 43 original BASIC checks, three 61,440-byte indexed frames, both 44-byte generated CAMERA lists, 25-byte GDCLIST input, completion status and both 4 MiB SD images matched. Each engine reopened the card saved by the other. This is guest-visible functional evidence, not a cycle-exact or physical hardware qualification.
 
 ## 12. Compatibility and maintenance
 

@@ -14,7 +14,7 @@ brew install cmake ninja pkg-config sdl2 verilator icarus-verilog cc65
 From the existing repository root on the same branch as the emulator:
 
 ```sh
-git switch feature/native-emulator
+git switch main
 git pull --ff-only
 export VERILATOR_ROOT="$(brew --prefix verilator)/share/verilator"
 cmake -S native -B build/native -DCMAKE_BUILD_TYPE=Release -DMGK1_THREADS=1 \
@@ -69,7 +69,7 @@ sudo apt update
 sudo apt install -y git build-essential cmake ninja-build libsdl2-dev pkg-config iverilog cc65 python3 autoconf flex bison help2man libfl-dev zlib1g-dev valgrind
 mkdir -p ~/src
 cd ~/src
-git clone -b feature/native-emulator https://github.com/mgkaiser/6502.git
+git clone https://github.com/mgkaiser/6502.git
 ```
 
 Build the benchmark reference version of Verilator (5.054-62-ge4c94116f):
@@ -103,9 +103,9 @@ ctest --test-dir build/native --output-on-failure
 ./build/native/mgk1-sdl
 ```
 
-Run executables from the repository root so relative ROM and SD preload paths resolve. SDL requires a graphical session (WSLg on WSL2). The smoke test checks bounded execution, not functional correctness. Interactive SDL runs on the emulator feature branch now share the persistent raw 4 MiB FAT16 image at `build/sdcard.img` with the companion emulator. Headless and bounded/scripted runs are volatile unless explicitly given an image. All diagnostic subsystem switches default to ON.
+Run executables from the repository root so relative ROM and SD preload paths resolve. SDL requires a graphical session (WSLg on WSL2). The smoke test checks bounded execution, not functional correctness. Interactive SDL runs share the persistent raw 4 MiB FAT16 image at `build/sdcard.img` with the companion emulator. Headless and bounded/scripted runs are volatile unless explicitly given an image. All diagnostic subsystem switches default to ON.
 
-## Shared SD card (feature/native-emulator)
+## Shared SD card
 
 After rebuilding both runtimes from this branch, close one before starting
 the other:
@@ -123,13 +123,19 @@ and saves changes periodically and on normal shutdown. The actual SPI
 and FAT16 code is unchanged; the host only exposes the existing simulated
 card backing array. Both runtimes share an exclusive lock, so a second
 writer fails rather than corrupting the card. Keep the image outside
-version control. The companion emulator and shared adapter pass their
-tests; the actual native Verilator integration requires a fresh build
-and cross-engine validation (Verilator unavailable on the executor).
+version control. The companion emulator and actual Verilator reference passed cross-engine
+SD image comparison and reload on the integration candidate ff5965f.
 Run `bash native/shared-sd-test.sh` after building the updated RTL target
 to test a scratch card, with results in build/results.txt. No user card
 is modified. If using separate checkouts, pass the same absolute path
 to both. PGO training explicitly uses volatile media.
+
+## Cross-engine regression
+
+From the repository root, run `bash native/differential-test.sh`. This builds
+a separate headless model and compares original guest programs, VRAM, REU
+lists, and isolated SD images against the independent emulator. The complete
+log is written to `build/results.txt`. Physical FPGA tests remain separate.
 
 For subsystem benchmarks, run `bash native/benchmark-isolation.sh` or `bash native/benchmark-geometry.sh`. Record the Verilator version and machine alongside results.
 
