@@ -189,6 +189,107 @@ void sprite_tests(){
     m.advance(2);m.write(0xbff5,0);CHECK(pixel(0,1)==0);
     std::cout<<"64 sprites, priority, 1/2bpp, expansion/flip, clipping, tile foreground, sticky collisions/PIC: PASS\n";
 }
+void reu_tests(){
+    Machine m;m.reset();
+    auto config=[&](u32 host,u32 addr,unsigned length,u8 fill=0){
+        m.write(0xbfc2,u8(host));m.write(0xbfc3,u8(host>>8));m.write(0xbfc9,u8(host>>16));
+        m.write(0xbfc4,u8(addr));m.write(0xbfc5,u8(addr>>8));m.write(0xbfc6,u8(addr>>16));
+        m.write(0xbfc7,u8(length));m.write(0xbfc8,u8(length>>8));m.write(0xbfcb,fill);
+    };
+    auto start=[&](unsigned op){m.write(0xbfc1,u8(128|op));};
+    auto status=[&](){return m.read(0xbfc0);};
+    CHECK(m.read(0xbfcc)==18&&m.read(0xbfc1)==0&&status()==0);
+    m.write(0xbfc9,255);m.write(0xbfca,255);
+    CHECK(m.read(0xbfc9)==3&&m.read(0xbfca)==1);
+    config(0xbeff,0xffff,1);m.ram[0xbeff]=0x37;
+    start(0);CHECK(status()==1);
+    m.write(0xbfc0,6);m.write(0xbfc1,0x82);m.write(0xbfc4,0);m.write(0xbfca,0);
+    CHECK(status()==1&&m.read(0xbfc4)==255&&m.read(0xbfca)==1);
+    m.advance(1);CHECK(status()==1&&m.reu_memory[0xffff]==0);
+    m.advance(1);CHECK(status()==2&&m.reu_memory[0xffff]==0x37&&(m.pending&8));
+    CHECK(m.read(0xbfc2)==255&&m.read(0xbfc3)==0xbe&&m.read(0xbfc7)==1);
+    m.write(0xbf84,8);CHECK(m.read(0xbf8c)==3);
+    m.write(0xbf88,8);CHECK(!(m.pending&8)&&status()==2);
+    m.write(0xbfc0,2);CHECK(status()==0);
+    // Main-RAM transfers stall instructions, even at reduced CPU speed;
+    // master-clock timers and pending interrupts continue.
+    m.write(0xbfca,0);m.write(0xbfed,1);m.cpu.pc=0x200;m.ram[0x200]=0xea;
+    m.ram[0x201]=0xea;config(0x300,0xffff,2);m.reu_memory[0x10000]=0x38;
+    m.write(0xbf90,1);m.write(0xbf92,1);
+    start(1);auto c=m.cycles,ins=m.instructions;m.step();
+    CHECK(m.cycles==c+4&&m.instructions==ins&&m.cpu.pc==0x200);
+    CHECK(m.ram[0x300]==0x37&&m.ram[0x301]==0x38&&status()==2&&(m.pending&(1u<<9)));
+    m.step();CHECK(m.cycles==c+20&&m.cpu.pc==0x201&&m.instructions==ins+1);
+    // The CPU instruction which starts DMA completes first, then RDY stalls.
+    m.write(0xbfed,8);config(0x300,0x11000,2);
+    m.cpu.pc=0x220;m.cpu.a=0x80;m.ram[0x220]=0x8d;m.ram[0x221]=0xc1;m.ram[0x222]=0xbf;
+    m.step();CHECK(m.cpu.pc==0x223&&status()==1&&m.reu_memory[0x11000]==0);
+    m.step();CHECK(m.cpu.pc==0x223&&status()==2&&m.reu_memory[0x11000]==0x37);
+    // Fill runs concurrently; zero length represents exactly 64 KiB.
+    config(0x3ffff,0x30000,0,0xa5);start(2);
+    m.cpu.pc=0x200;ins=m.instructions;m.step();
+    CHECK(m.cpu.pc==0x201&&m.instructions==ins+1&&status()==1&&m.reu_memory[0x30000]==0xa5);
+    m.advance(131072-3);CHECK(status()==1&&m.reu_memory.back()==0);
+    m.advance(1);CHECK(status()==2&&m.reu_memory.back()==0xa5&&m.reu_memory[0x2ffff]==0);
+    // Range checks: RAM I/O/ROM, VRAM wrap, REU end and full 24-bit overflow.
+    m.write(0xbfca,1);
+    for(auto op:{0u,1u,3u,4u,2u,128u}){
+        u32 host=op<2?0xbeff:0x3ffff,addr=op==2?0x3ffff:0;
+        config(host,addr,2);start(op==128?5:op);
+        CHECK(status()==4&&(m.pending&8));
+        m.write(0xbfc0,2);CHECK(status()==4);m.write(0xbfc0,4);m.write(0xbf88,8);
+        CHECK(status()==0&&!(m.pending&8));
+    }
+    config(0xc000,0,1);start(0);CHECK(status()==4);
+    config(0,0xffffff,1);start(2);CHECK(status()==4);
+    CHECK(m.reu_memory[0]==0&&m.reu_memory.back()==0xa5);
+    m.write(0xbf88,8);m.write(0xbfca,0);
+    // VRAM reads cross 64 KiB; CPU pointer and increment stay independent.
+    for(unsigned i=0;i<4;++i)m.vram[0x1fffe + i]=u8(50+i);
+    config(0x1fffe,0x2fffe,4);start(3);
+    m.write(0xbff0,0x22);m.write(0xbff1,0x33);m.write(0xbff2,3);m.write(0xbff4,5);
+    m.write(0xbff3,0x77);m.advance(1);CHECK(status()==1&&!m.reu.write_phase);
+    m.advance(7);CHECK(status()==1);
+    m.advance(1);CHECK(status()==2&&m.pointer==0x33327&&m.increment==5);
+    for(unsigned i=0;i<4;++i){CHECK(m.reu_memory[0x2fffe + i]==50+i);}
+    config(0x3fffc,0x2fffe,4);start(4);m.advance(1);
+    CHECK(m.vram[0x3fffc]==0&&m.reu.write_phase);
+    m.read(0xbff3);m.advance(1);CHECK(m.vram[0x3fffc]==0&&status()==1);
+    m.advance(7);CHECK(status()==2&&m.vram[0x3ffff]==53&&m.pointer==0x3332c);
+    // DMA writes through the sprite-descriptor update path, not raw VRAM.
+    m.reu_memory[0x100]=1;m.vram[0x20000]=128;m.vram[0x3fd03]=99;
+    m.vram[0x3f902]=0;m.vram[0x3f903]=0;m.vram[0x3f904]=2;m.vram[0x3f906]=1;
+    config(0x3f905,0x100,1);start(4);m.advance(2);
+    CHECK((m.render()[0]&255)==99);
+    // On the REU's non-port phase, a blitter may advance. REU writes
+    // claim the port even when another engine is already busy.
+    m.reu_memory[0x500]=0x30;m.reu_memory[0x501]=0x31;
+    auto put16=[&](u16 a,u16 v){m.write(a,u8(v));m.write(a+1,u8(v>>8));};
+    put16(0xbf2a,0x500);m.write(0xbf2c,2);put16(0xbf2d,2);put16(0xbf2f,1);
+    m.write(0xbf35,0x41);m.write(0xbf26,3);
+    m.advance(1);config(0x20510,0x500,2);start(4);
+    m.advance(1);CHECK(m.vram[0x20500]==0x41&&m.vram[0x20510]==0);
+    m.advance(1);CHECK(m.vram[0x20501]==0&&m.vram[0x20510]==0x30);
+    m.advance(1);CHECK(!m.blit.busy&&m.vram[0x20501]==0x41);
+    m.advance(1);CHECK(status()==2&&m.vram[0x20511]==0x31);
+    // REU DMA > GDC on VRAM write phases, GDC may use the other phase.
+    m.write(0xbf37,5);m.write(0xbf38,0);m.write(0xbf39,6);m.write(0xbf3a,0);
+    m.write(0xbf3b,0x70);m.write(0xbf3c,0);m.write(0xbf3d,0);m.write(0xbf3e,1);
+    m.write(0xbf36,1);m.advance(2);
+    config(0x10005,0x500,2);start(4);
+    m.advance(1);CHECK(m.vram[0x10005]==0x70);
+    m.advance(1);CHECK(m.vram[0x10005]==0x30&&m.vram[0x10006]==0&&m.gdc.busy);
+    m.advance(1);CHECK(m.vram[0x10006]==0x70&&!m.gdc.busy);
+    m.advance(1);CHECK(m.vram[0x10006]==0x31&&status()==2);
+    // Reset cancels DMA but preserves expansion memory. Geometry fails
+    // explicitly and does not pretend to execute or raise DMA IRQ.
+    config(0,0,10,9);start(2);m.advance(2);m.reset();
+    CHECK(status()==0&&m.reu_memory[0]==9&&m.reu_memory.back()==0xa5);
+    m.write(0xbfca,1);m.write(0xbfcf,0x80);
+    CHECK(status()==4&&!(m.pending&8)&&m.unsupported_writes[0xcf]==1);
+    m.write(0xbfc0,4);CHECK(status()==0);
+    std::cout<<"REU DMA 5 commands, 64 KiB, bounds, CPU stall, IRQ, VRAM priority/reset: PASS\n";
+}
 void gdc_tests(){
     Machine m;m.reset();constexpr u32 base=0x10000;
     auto configure=[&](int x1,int y1,int x2,int y2,u8 color,u32 address=0x10000){
@@ -336,15 +437,93 @@ void firmware_sprite_tests(const std::filesystem::path& root){
     }
     m.run_until(m.cycles+180*Machine::line_cycles*Machine::lines);
     auto frame=m.render();
+    for(unsigned i=0;i<16;++i){CHECK(m.vram[0x6000+i]==255-i*8);}
+    auto flags=[&](unsigned n,u8 value){
+        u32 at=desc+16*n+5;m.write(0xbff0,u8(at));m.write(0xbff1,u8(at>>8));
+        m.write(0xbff2,u8(at>>16));m.write(0xbff3,value);
+    };
+    auto ptr=m.pointer;auto increment=m.increment;
+    for(unsigned n=0;n<4;++n)flags(n,0);
+    auto background=m.render();
     for(unsigned n=0;n<4;++n){
         const auto d=desc+16*n;
-        CHECK(m.vram[d]==240);
-        CHECK(frame[(40+n*40)*256+240]==0xffffffff);
+        CHECK(m.vram[d]==240&&m.vram[d+2]<=8);
+        for(unsigned y=0;y<8;++y)for(unsigned x=0;x<8;++x){
+            auto pos=(40+n*40+y)*256+240+x;
+            bool set=m.vram[0x6000+m.vram[d+2]+y]&(128>>x);
+            CHECK(frame[pos]==(set?0xffffffff:background[pos]));
+        }
+        flags(n,1);
     }
+    m.write(0xbff0,u8(ptr));m.write(0xbff1,u8(ptr>>8));m.write(0xbff2,u8(ptr>>16));
+    m.write(0xbff4,increment);
     CHECK(m.key('X'));m.run_until(m.cycles+3000000);
     for(unsigned n=0;n<4;++n)CHECK(!(m.vram[desc+16*n+5]&1));
     CHECK(m.console().find("OK")!=std::string::npos);
     std::cout<<"Unmodified GRAPHICS/SPACE.BAS movement, animation, pixel render and key exit: PASS\n";
+}
+void firmware_reu_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);
+    command_ok(m,"CHDIR \"TESTS\"");command_ok(m,"LOAD \"REU.BAS\"");command(m,"RUN",5000000);
+    auto console=m.console();
+    if(console.find("PASS 10  FAIL 0")==std::string::npos)
+        throw std::runtime_error("REU.BAS regression did not pass:\n"+console);
+    CHECK(m.unsupported_reads[0xc0]==0&&m.unsupported_writes[0xc1]==0);
+    std::cout<<"Unmodified TESTS/REU.BAS: PASS 10  FAIL 0\n";
+    // Call the published KERNAL stubs via a real guest JSR and check
+    // descriptor contents, return status/carry, and zero-page preservation.
+    auto call=[&](u16 entry){
+        m.cpu.pc=0x8000;m.ram[0x8000]=0x20;m.ram[0x8001]=u8(entry);m.ram[0x8002]=u8(entry>>8);
+        auto deadline=m.cycles+1000000;
+        while(m.cpu.pc!=0x8003&&m.cycles<deadline&&!m.cpu.stopped)m.step();
+        CHECK(m.cpu.pc==0x8003);
+    };
+    m.cpu.p|=Cpu::I;
+    std::array<u8,10> desc{0xfe,0xff,2,0xfe,0xff,1,4,0,0,0};
+    for(unsigned i=0;i<4;++i)m.vram[0x2fffe + i]=u8(0xe0+i);
+    std::copy(desc.begin(),desc.end(),m.ram.begin()+0x8100);
+    auto zp6=m.ram[6],zp7=m.ram[7];m.cpu.a=3;m.cpu.x=0;m.cpu.y=0x81;
+    call(0xf012);CHECK(!(m.cpu.p&Cpu::C)&&m.ram[6]==zp6&&m.ram[7]==zp7);
+    call(0xf018);CHECK(m.cpu.a==2&&!(m.cpu.p&Cpu::C));
+    for(unsigned i=0;i<4;++i){CHECK(m.reu_memory[0x1fffe + i]==0xe0+i);}
+    desc[0]=0;desc[1]=0;desc[2]=3;std::copy(desc.begin(),desc.end(),m.ram.begin()+0x8100);
+    m.cpu.a=4;m.cpu.x=0;m.cpu.y=0x81;call(0xf012);call(0xf018);
+    CHECK(m.cpu.a==2&&!(m.cpu.p&Cpu::C));
+    for(unsigned i=0;i<4;++i){CHECK(m.vram[0x30000+i]==0xe0+i);}
+    call(0xf015);CHECK(m.cpu.a==2);call(0xf01b);CHECK(m.cpu.a==18);
+    std::cout<<"Published KERNAL DMA START/WAIT/STATUS/SIZE, VRAM round trip: PASS\n";
+}
+void firmware_dma_slideshow_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);
+    command_ok(m,"CHDIR \"GRAPHICS\"");command_ok(m,"LOAD \"DMASHOW.BAS\"");
+    std::array<u8,768> palette{};
+    std::copy_n(m.vram.begin()+0x3fd00,palette.size(),palette.begin());
+    command(m,"RUN",0);
+    unsigned seen=0;auto deadline=m.cycles+250000000;
+    while(seen!=15&&m.cycles<deadline&&!m.cpu.stopped){
+        m.run_until(m.cycles+50000);
+        if(!m.reu.busy||m.reu.op!=4)continue;
+        auto slot=m.reu.offset_cfg/65536;
+        CHECK(slot<4&&m.reu.offset_cfg==slot*65536&&m.reu.host_cfg==0&&m.reu.video_hi==1);
+        while(m.reu.busy&&m.cycles<deadline)m.step();
+        CHECK(m.mode==0&&m.read(0xbfc0)==2);
+        auto begin=m.reu_memory.begin()+slot*65536;
+        CHECK(std::equal(begin,begin+61440,m.vram.begin()+65536));
+        CHECK(std::count_if(begin,begin+61440,[](u8 v){return v!=0;})>40000);
+        seen|=1u<<slot;
+    }
+    CHECK(seen==15);
+    for(unsigned f=1;f<4;++f){
+        auto a=m.reu_memory.begin()+(f-1)*65536,b=m.reu_memory.begin()+f*65536;
+        CHECK(!std::equal(a,a+61440,b));
+    }
+    auto frame=m.render();
+    CHECK(std::count_if(frame.begin(),frame.end(),[](u32 v){return v!=0xff000000;})>40000);
+    auto playback_cycles=m.cycles;
+    CHECK(m.key('X'));m.run_until(m.cycles+15000000);
+    CHECK(m.mode==1&&m.console().find("OK")!=std::string::npos);
+    CHECK(std::equal(palette.begin(),palette.end(),m.vram.begin()+0x3fd00));
+    std::cout<<"Unmodified GRAPHICS/DMASHOW.BAS four REU pages, playback, key exit, palette restore: PASS ("<<playback_cycles<<" cycles)\n";
 }
 void firmware_disk_tests(const std::filesystem::path& root){
     Machine m;boot(m,root);
@@ -413,7 +592,7 @@ int main(int argc,char** argv){
         status_tests();
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
-        blitter_tests();sprite_tests();gdc_tests();
+        blitter_tests();sprite_tests();reu_tests();gdc_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);
@@ -422,7 +601,7 @@ int main(int argc,char** argv){
             for(char ch:std::string("FOR I=1 TO 3:PRINT I:NEXT\r")){CHECK(m.key(ch));m.run_until(m.cycles+10000);}
             m.run_until(3000000);screen=m.console();CHECK(screen.find(" 1\n 2\n 3\n")!=std::string::npos);
             std::cout<<"Published firmware BASIC boot, arithmetic and FOR/NEXT: PASS\n";
-            firmware_bitmap_tests(argv[1]);firmware_sprite_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
+            firmware_bitmap_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

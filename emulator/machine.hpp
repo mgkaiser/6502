@@ -5,12 +5,14 @@
 #include <deque>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace mgk {
 struct Machine : Bus {
     static constexpr unsigned width=256,height=240,line_cycles=309,lines=262;
     static constexpr unsigned master_hz=8000000;
     static constexpr u32 vram_mask=0x3ffff;
+    static constexpr unsigned reu_bits=18,reu_capacity=1u<<reu_bits;
     std::array<u8,0xbf00> ram{};
     std::array<u8,0x20000> rom{};
     std::array<u8,0x40000> vram{};
@@ -37,6 +39,17 @@ struct Machine : Bus {
         u8 value=0;
         unsigned hold=0;
     } blit;
+    // REU memory is independent of CPU RAM and VRAM; reset only cancels DMA.
+    std::vector<u8> reu_memory=std::vector<u8>(reu_capacity);
+    struct Reu {
+        u16 host_cfg=0,len_cfg=0;
+        u32 offset_cfg=0;
+        u8 video_hi=0,fill=0;
+        bool busy=false,done=false,error=false,irq_enable=false,write_phase=false;
+        u8 op=0,data=0;
+        u32 host=0,offset=0,remaining=0;
+        unsigned hold=0;
+    } reu;
     // Direct GDC commands 0,1,2,6. REU-backed command lists follow later.
     struct Gdc {
         std::array<u8,8> cfg{};
@@ -54,7 +67,7 @@ struct Machine : Bus {
     u8 read(u16 address) override;
     void write(u16 address,u8 value) override;
     bool key(u8 code);
-    void advance(unsigned master_cycles);
+    void advance(unsigned master_cycles,bool defer_reu=false);
     void step();
     void run_until(u64 target);
     u32 base(unsigned offset) const;
@@ -62,7 +75,7 @@ struct Machine : Bus {
     std::string console() const;
 private:
     u8 vread(u32 address)const{return vram[address&vram_mask];}
-    // Every guest VRAM writer (including future DMA) must use this path.
+    // Every guest VRAM writer (including REU DMA) must use this path.
     void vwrite(u32 address,u8 v);
     u64 sprite_enabled=0,sprite_collisions=0;
     std::array<u8,width> sprite_owner{};
@@ -77,6 +90,11 @@ private:
     void command_gdc(u8 value);
     void finish_gdc(bool error);
     void gdc_cycle(bool grant);
-    void advance_gdc_and_blit(unsigned elapsed);
+    u8 read_reu(unsigned reg)const;
+    void write_reu(unsigned reg,u8 value);
+    void reu_cycle(bool grant);
+    void finish_reu(bool error);
+    bool reu_video_request()const;
+    void advance_devices(unsigned elapsed,bool defer_reu);
 };
 }

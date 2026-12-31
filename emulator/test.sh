@@ -38,6 +38,17 @@ for y in (40, 80, 120, 160):
     assert data[offset:offset+3] == bytes([255]*3), f"Missing sprite at (240,{y})"
 print("Saved sprite framebuffer: PASS (four white sprites at their target positions)")
 PY_SPRITES
+    build/emulator/mgk1-emu-headless --cycles 65000000 \
+        --script emulator/dma-workload.txt --ppm build/emulator/dma.ppm
+    python3 - <<'PY_DMA'
+from pathlib import Path
+header, data = Path("build/emulator/dma.ppm").read_bytes().split(b"255\n", 1)
+assert header == b"P6\n256 240\n" and len(data) == 256 * 240 * 3
+colors = set(zip(data[::3], data[1::3], data[2::3]))
+lit = sum(any(data[i:i+3]) for i in range(0, len(data), 3))
+assert lit > 40000 and len(colors) >= 16, (lit, len(colors))
+print(f"Saved REU slideshow framebuffer: PASS ({lit} nonblack pixels, {len(colors)} colors)")
+PY_DMA
     if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
         # Explicit test-only backend, independent of the SSH/XQuartz session.
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
@@ -50,6 +61,12 @@ PY_SPRITES
             --ppm build/emulator/sprites-sdl.ppm
         cmp build/emulator/sprites.ppm build/emulator/sprites-sdl.ppm
         echo "SDL sprite framebuffer agrees with headless: PASS"
+        echo "SDL active REU slideshow:"
+        SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
+            --cycles 65000000 --script emulator/dma-workload.txt \
+            --ppm build/emulator/dma-sdl.ppm
+        cmp build/emulator/dma.ppm build/emulator/dma-sdl.ppm
+        echo "SDL REU slideshow framebuffer agrees with headless: PASS"
         # A 62 ms simulated SDL presentation models the reported ~16 FPS
         # XQuartz connection. CPU time must catch up; only host frames drop.
         MGK1_TEST_PRESENT_DELAY_MS=62 SDL_VIDEODRIVER=dummy \
@@ -62,8 +79,13 @@ grep -q '^Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS' bui
 grep -q '^Saved bitmap framebuffer: PASS' build/results.txt
 grep -q '^Unmodified GRAPHICS/SPACE.BAS movement, animation, pixel render and key exit: PASS' build/results.txt
 grep -q '^Saved sprite framebuffer: PASS' build/results.txt
+grep -q '^Unmodified TESTS/REU.BAS: PASS 10  FAIL 0' build/results.txt
+grep -q '^Published KERNAL DMA START/WAIT/STATUS/SIZE, VRAM round trip: PASS' build/results.txt
+grep -q '^Unmodified GRAPHICS/DMASHOW.BAS four REU pages, playback, key exit, palette restore: PASS' build/results.txt
+grep -q '^Saved REU slideshow framebuffer: PASS' build/results.txt
 if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
     grep -q '^SDL sprite framebuffer agrees with headless: PASS' build/results.txt
+    grep -q '^SDL REU slideshow framebuffer agrees with headless: PASS' build/results.txt
     grep -Eq '^SDL status updates: [1-9][0-9]*$' build/results.txt
     grep -Eq '^SDL status: CPU 8MHZ [0-9]+% .* FPS [0-9]+\.[0-9]+$' build/results.txt
     grep -Eq '^SDL status: CPU 4MHZ [0-9]+% .* FPS [0-9]+\.[0-9]+$' build/results.txt
@@ -75,6 +97,10 @@ sprite = log.split("SDL active sprite workload:", 1)[1].split("SDL sprite frameb
 rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", sprite)
 assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "active sprite pacing"
 print(f"SDL active sprite pacing: PASS ({rate[1]}% CPU speed, {rate[2]} FPS)")
+dma = log.split("SDL active REU slideshow:", 1)[1].split("SDL REU slideshow framebuffer agrees", 1)[0]
+rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", dma)
+assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "active DMA pacing"
+print(f"SDL active REU slideshow pacing: PASS ({rate[1]}% CPU speed, {rate[2]} FPS)")
 slow = log.split("SDL simulated present delay: 62 ms", 1)[1]
 m = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", slow)
 skipped = re.search(r"SDL skipped guest frames: (\d+)", slow)

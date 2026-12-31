@@ -31,7 +31,7 @@ void Machine::mount_sd(const std::filesystem::path& root,const std::filesystem::
     spi.card.mount(root/"sd_tests_init.vh",image);
 }
 void Machine::reset(){
-    spi.reset();blit={};gdc={};
+    spi.reset();blit={};gdc={};reu={};
     sprite_enabled=sprite_collisions=0;sprite_owner.fill(0xff);
     ram.fill(0);vram.fill(0);video.fill(0);unsupported_reads.fill(0);unsupported_writes.fill(0);
     video[7]=4;video[10]=8;video[13]=12;video[16]=16;video[19]=24;video[25]=32;video[26]=30;
@@ -64,6 +64,7 @@ u8 Machine::read(u16 at){
     }
     if(r>=0x90&&r<=0x9f){auto& t=timers[(r-0x90)/4];switch(r&3){
         case 0:return u8(t.reload);case 1:return u8(t.reload>>8);case 2:return t.control;default:return u8(t.count>>8);}}
+    if(r>=0xc0&&r<=0xcf)return read_reu(r-0xc0);
     if(r>=0xe8&&r<=0xeb)return u8(bench_snapshot>>((r-0xe8)*8));
     if(r>=0x42&&r<=0x45)return u8(frame_snapshot>>((r-0x42)*8));
     if(r>=0x46&&r<=0x49)return u8(missed_snapshot>>((r-0x46)*8));
@@ -71,7 +72,7 @@ u8 Machine::read(u16 at){
     case 0x40:return interval;case 0x41:return phase;
     case 0xec:return 1;case 0xed:return speed;
     case 0xf0:return u8(pointer);case 0xf1:return u8(pointer>>8);case 0xf2:return u8(pointer>>16);
-    case 0xf3:{if(blit.busy)++blit.hold;if(gdc.busy)++gdc.hold;auto v=vread(pointer);increment_pointer();return v;}
+    case 0xf3:{if(blit.busy)++blit.hold;if(gdc.busy)++gdc.hold;if(reu.busy&&reu.op>=3)++reu.hold;auto v=vread(pointer);increment_pointer();return v;}
     case 0xf4:return increment;case 0xf5:return mode;case 0xf6:return legacy_arm;case 0xf7:return raster_compare;
     case 0xf8:{if(keys.empty())return 0;auto v=keys.front();keys.pop_front();return v;}
     case 0xf9:return keys.empty()?0:((keys.front()==3||keys.front()==27)?3:1);
@@ -97,6 +98,7 @@ void Machine::write(u16 at,u8 v){
     if(r>=0x90&&r<=0x9f){auto& t=timers[(r-0x90)/4];switch(r&3){
         case 0:t.reload=u16((t.reload&0xff00)|v);break;case 1:t.reload=u16((t.reload&255)|(v<<8));break;
         case 2:t.control=v&3;t.count=t.reload;break;case 3:t.count=t.reload;break;}return;}
+    if(r>=0xc0&&r<=0xcf){write_reu(r-0xc0,v);return;}
     if(r>=0xe8&&r<=0xeb){if(v==0)bench_origin=u32(cycles);else bench_snapshot=u32(cycles)-bench_origin;return;}
     switch(r){
     case 0x40:if(!flip_pending&&v>=1&&v<=4){interval=v;phase=0;missed=0;}break;
@@ -105,7 +107,7 @@ void Machine::write(u16 at,u8 v){
     case 0xf0:pointer=(pointer&0x3ff00)|v;break;
     case 0xf1:pointer=(pointer&0x300ff)|(u32(v)<<8);break;
     case 0xf2:pointer=(pointer&0xffff)|(u32(v&3)<<16);break;
-    case 0xf3:if(blit.busy)++blit.hold;if(gdc.busy)++gdc.hold;vwrite(pointer,v);increment_pointer();break;
+    case 0xf3:if(blit.busy)++blit.hold;if(gdc.busy)++gdc.hold;if(reu.busy&&reu.op>=3)++reu.hold;vwrite(pointer,v);increment_pointer();break;
     case 0xf4:increment=v;break;case 0xf5:mode=v&3;break;
     case 0xf6:legacy_arm=v&3;break;case 0xf7:raster_compare=v;break;
     case 0xfa:if(v&2)keys.clear();break;
@@ -235,7 +237,7 @@ void Machine::gdc_cycle(bool grant){
         gdc.setup=false;
         const auto& cfg=gdc.cfg;
         // The hardware's list path reads REU memory. Reject it explicitly
-        // until that memory and protocol exist, rather than returning $FF
+        // until its list protocol exists, rather than returning $FF
         // (perpetually busy) or pretending that a list has executed.
         if(gdc.op==3){++unsupported_writes[0x36];finish_gdc(true);return;}
         gdc.base=u32(cfg[5])|(u32(cfg[6])<<8)|(u32(cfg[7])<<16);
@@ -273,22 +275,102 @@ void Machine::gdc_cycle(bool grant){
         if(gdc.x==gdc.right){gdc.x=gdc.left;++gdc.y;}else ++gdc.x;
     }
 }
-void Machine::advance_gdc_and_blit(unsigned elapsed){
-    // Aggregate CPU-port accesses at instruction boundaries as elsewhere in
-    // the functional emulator; keep one candidate GDC step per master clock.
-    // The existing blitter owns the port until it finishes (CPU > blit > GDC).
-    unsigned bh=std::min(elapsed,blit.hold),gh=std::min(elapsed,gdc.hold);
-    blit.hold=gdc.hold=0;
-    for(unsigned i=0;i<elapsed&&(blit.busy||gdc.busy);++i){
-        bool blit_owned=blit.busy;
-        if(blit_owned&&i>=bh)blit_pixel();
-        if(gdc.busy)gdc_cycle(!blit_owned&&i>=gh);
+u8 Machine::read_reu(unsigned reg)const{
+    switch(reg){
+    case 0:return u8((reu.busy?1:0)|(reu.done?2:0)|(reu.error?4:0));
+    case 1:return 0;
+    case 2:return u8(reu.host_cfg);case 3:return u8(reu.host_cfg>>8);
+    case 4:return u8(reu.offset_cfg);case 5:return u8(reu.offset_cfg>>8);
+    case 6:return u8(reu.offset_cfg>>16);
+    case 7:return u8(reu.len_cfg);case 8:return u8(reu.len_cfg>>8);
+    case 9:return reu.video_hi;case 10:return reu.irq_enable?1:0;
+    case 11:return reu.fill;case 12:return reu_bits;
+    default:return 0xff;
     }
 }
-void Machine::advance(unsigned elapsed){
+void Machine::finish_reu(bool error){
+    reu.busy=false;reu.done=!error;reu.error=error;reu.remaining=0;
+    if(reu.irq_enable)pending|=1u<<3;
+}
+void Machine::write_reu(unsigned reg,u8 v){
+    if(reu.busy)return; // includes status/ack, command and geometry writes
+    switch(reg){
+    case 0:if(v&2)reu.done=false;if(v&4)reu.error=false;break;
+    case 1:if(v&128){
+        reu.done=reu.error=false;
+        unsigned op=v&127,length=reu.len_cfg?reu.len_cfg:65536u;
+        u32 host=reu.host_cfg;
+        if(op>=3)host|=u32(reu.video_hi)<<16;
+        // Validate the entire transfer before touching any memory.
+        if(op>4||reu.offset_cfg+length>reu_capacity||
+           (op<2&&host+length>ram.size())||
+           (op>=3&&host+length>vram.size())){
+            finish_reu(true);return;
+        }
+        reu.busy=true;reu.op=u8(op);reu.host=host;reu.offset=reu.offset_cfg;
+        reu.remaining=length;reu.write_phase=false;reu.hold=0;
+    }break;
+    case 2:reu.host_cfg=u16((reu.host_cfg&0xff00)|v);break;
+    case 3:reu.host_cfg=u16((reu.host_cfg&255)|(u16(v)<<8));break;
+    case 4:case 5:case 6:{
+        unsigned shift=(reg-4)*8;
+        reu.offset_cfg=(reu.offset_cfg&~(u32(255)<<shift))|(u32(v)<<shift);
+    }break;
+    case 7:reu.len_cfg=u16((reu.len_cfg&0xff00)|v);break;
+    case 8:reu.len_cfg=u16((reu.len_cfg&255)|(u16(v)<<8));break;
+    case 9:reu.video_hi=v&3;break;
+    case 10:reu.irq_enable=v&1;break;
+    case 11:reu.fill=v;break;
+    case 15:if(v&128){
+        // Geometry is not yet implemented. Fail explicitly (the RTL
+        // geometry status shares BFC0, but does not raise DMA IRQ3).
+        ++unsupported_writes[0xcf];reu.done=false;reu.error=true;
+    }break;
+    default:break;
+    }
+}
+bool Machine::reu_video_request()const{
+    return reu.busy&&((reu.op==3&&!reu.write_phase)||(reu.op==4&&reu.write_phase));
+}
+void Machine::reu_cycle(bool grant){
+    if(reu_video_request()&&!grant)return;
+    if(!reu.write_phase){
+        switch(reu.op){
+        case 0:reu.data=ram[reu.host];break;
+        case 1:case 4:reu.data=reu_memory[reu.offset];break;
+        case 3:reu.data=vread(reu.host);break;
+        default:break;
+        }
+        reu.write_phase=true;return;
+    }
+    switch(reu.op){
+    case 0:case 3:reu_memory[reu.offset]=reu.data;break;
+    case 1:ram[reu.host]=reu.data;break;
+    case 2:reu_memory[reu.offset]=reu.fill;break;
+    case 4:vwrite(reu.host,reu.data);break;
+    }
+    if(--reu.remaining==0){finish_reu(false);return;}
+    ++reu.host;++reu.offset;reu.write_phase=false;
+}
+void Machine::advance_devices(unsigned elapsed,bool defer_reu){
+    // Each byte has a READ and WRITE phase; only the appropriate VRAM
+    // phase claims the port. CPU > REU video DMA > blitter > GDC.
+    // CPU accesses are aggregated at instruction boundaries.
+    unsigned bh=std::min(elapsed,blit.hold),gh=std::min(elapsed,gdc.hold);
+    unsigned rh=std::min(elapsed,reu.hold);
+    blit.hold=gdc.hold=reu.hold=0;
+    for(unsigned i=0;i<elapsed&&(blit.busy||gdc.busy||(!defer_reu&&reu.busy));++i){
+        bool dma_owned=!defer_reu&&reu_video_request()&&i>=rh;
+        bool blit_owned=blit.busy;
+        if(!defer_reu&&reu.busy)reu_cycle(i>=rh);
+        if(blit_owned&&!dma_owned&&i>=bh)blit_pixel();
+        if(gdc.busy)gdc_cycle(!dma_owned&&!blit_owned&&i>=gh);
+    }
+}
+void Machine::advance(unsigned elapsed,bool defer_reu){
     cycles+=elapsed;
     if(spi.remaining)spi.advance(elapsed);
-    if(gdc.busy)advance_gdc_and_blit(elapsed);
+    if(gdc.busy||(!defer_reu&&reu.busy))advance_devices(elapsed,defer_reu);
     else if(blit.busy)advance_blit(elapsed);
     advance_raster(elapsed);
     // Collision is a level source, independent of the PIC enable mask.
@@ -303,10 +385,18 @@ void Machine::advance(unsigned elapsed){
     }
 }
 void Machine::step(){
+    // RAM DMA owns the CPU bus until the transfer is complete. Advance
+    // other peripherals in bounded chunks without retiring instructions.
+    if(reu.busy&&reu.op<2){
+        advance(std::min(256u,reu.remaining*2-unsigned(reu.write_phase)));
+        return;
+    }
     auto previous_speed=speed;
+    bool reu_was_busy=reu.busy;
     bool nmi=nmi_pending;nmi_pending=false;
     auto cost=cpu.step(irq_global&&(pending&enabled),nmi);
-    ++instructions;advance(cost*(8/previous_speed));
+    // A CPU command write is modeled at the end of the instruction.
+    ++instructions;advance(cost*(8/previous_speed),!reu_was_busy&&reu.busy);
 }
 void Machine::run_until(u64 target){while(cycles<target&&!cpu.stopped)step();}
 std::array<u32,Machine::width*Machine::height> Machine::render()const{

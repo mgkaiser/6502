@@ -388,7 +388,8 @@ forward-copy order. Strides are the distance from the start of one row
 to the next, not extra padding. Addresses wrap at 18 bits.
 CPU port has priority, then REU DMA, then blitter, then GDC in the
 RTL. The functional emulator implements CPU/blitter/GDC arbitration
-at instruction boundaries; REU DMA is not yet implemented.
+at instruction boundaries, including REU video DMA priority on its active
+VRAM read/write phase.
 Writes to displayed memory may tear. No blitter completion PIC source
 is currently wired.
 
@@ -415,7 +416,7 @@ coordinates, scan clipping, full-surface validation, status W1C,
 busy-start sticky error and optional PIC source 4 completion. Active
 drawing advances on master clocks; CPU-port timing is still aggregated
 at instruction boundaries. REU lists (opcode 3) explicitly finish with
-error in the emulator until REU is implemented, rather than hanging
+error in the emulator until the REU list reader is implemented, rather than hanging
 forever on an unsupported register. List polygons and automatic scene
 submission remain unavailable. Direct polygon opcodes 4/5 are invalid.
 
@@ -486,6 +487,34 @@ Poll status bit0; bit1 done, bit2 error (clear with W1C when idle).
 There is no timeout/cancel API other than reset. RAM contents are
 not promised initialized. A REU geometry operation also participates
 in the busy/status ownership contract.
+
+**Emulator availability:** All five DMA commands are implemented with
+256 KiB separate REU memory ($BFCC=18). Registers hold the submitted
+descriptor; reads do not expose the moving transfer cursor. The complete
+range is checked before any data moves; invalid commands set error and
+optionally latch PIC source 3, as do successful completions with done.
+Write bit7 of $BFC1 to start; writes without bit7 do not launch.
+While busy all REU writes (including W1C) are ignored.
+Each byte takes two master clocks in the absence of contention.
+CPU RAM DMA blocks further CPU instructions (including interrupt entry)
+until completion, while timers, raster, SPI and other engines continue.
+Fill and VRAM DMA do not stall the CPU. VRAM read/write phases yield to
+CPU VRAM port accesses but take priority over the blitter/GDC; other
+phases leave the port free. The CPU VRAM pointer and increment are
+unaffected by DMA. Reset cancels an active transfer and retains REU
+contents; newly constructed emulated REU memory is zero-initialized, not
+a hardware initialization guarantee. Instructions and their MMIO writes
+are modeled at instruction boundaries, with RAM-DMA stalls advanced in
+bounded master-cycle chunks (up to 256). Exact bus-phase and simultaneous
+raster/VRAM timing remain approximate. Geometry start ($BFCF bit7)
+explicitly returns error until implemented, rather than hanging or
+silently succeeding.
+
+Published BASIC TESTS/REU.BAS passes all ten assertions; KERNAL DMA
+START/WAIT/STATUS/SIZE and VRAM round trip are also tested. The original
+GRAPHICS/DMASHOW.BAS renders, saves and replays four 61,440-byte REU
+images and restores the original palette and text mode on key exit.
+The slideshow is not vblank-synchronized; do not assume tear-free output.
 
 Geometry engine: set REU descriptor LM at $BFCD–CE; write $BFCF with
 descriptor high bits 1:0, start bit7, mode bits6:2. Canonical modes from
@@ -681,8 +710,11 @@ RUN
 ```
 
 This original radial-line demo works in the functional emulator and
-the RTL; press any key to return to text. REU-backed list and 3D demos
-still require the missing accelerators. To run the
+the RTL; press any key to return to text. The original
+`CHDIR "GRAPHICS"`, `LOAD "DMASHOW.BAS"`, `RUN` slideshow also works
+with REU DMA. It takes several virtual seconds to generate its four
+images; it overwrites REU/bitmap storage but no SD files. REU-backed list
+and 3D demos still require the missing accelerators. To run the
 existing general BASIC regression from root:
 
 ```basic
@@ -762,7 +794,7 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 Results always go to **`build/results.txt`**, preserving the existing
 SCP retrieval command. Final test images:
 `build/emulator/screen.ppm` (text), `build/emulator/bitmap.ppm` (GDC demo),
-`build/emulator/sprites.ppm` (SPACE.BAS). Tests are isolated from the persistent
+`build/emulator/sprites.ppm` (SPACE.BAS), `build/emulator/dma.ppm` (DMASHOW.BAS). Tests are isolated from the persistent
 interactive card. See [emulator/README.md](emulator/README.md) for
 details and [native/README.md](native/README.md) for the RTL simulator.
 The emulator consumes committed prebuilt ROM and SD initialization
@@ -780,7 +812,7 @@ Rebuilding firmware is a separate procedure in the root README.
 | Page flip / presentation counters | Implemented; parity qualification pending | Implemented |
 | SDHC SPI and FAT16 | Implemented; BASIC regression 17/17 and persistent reopen passed | Implemented; actual cross-engine persistent test pending |
 | Sprites and collision | Implemented (64 slots, level IRQ, SPACE.BAS tested); sub-scanline timing approximate | Implemented |
-| REU + VRAM DMA | Not implemented | Implemented |
+| REU + VRAM DMA | Implemented, 5 commands; BASIC 10/10, KERNAL and four-page slideshow tested; arbitration approximate | Implemented |
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons, math accelerator and geometry | Not implemented | Implemented |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
@@ -829,10 +861,10 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `common/sd_image.hpp` | `cfbcce29cd32715ed22c7d05e852e342c727ece4` |
 | `cpu_65c02.v` | `8bc48e1124c70cf4f24ee37d259f04aaa2a8c91e` |
 | `cpu_speed.v` | `7a059631986e8900556ee960b7afe311eb62e29e` |
-| `emulator/cpu.cpp` | `5bd04dc6fb063672ced02b3debb7fd094b451e4b` |
+| `emulator/cpu.cpp` | `8547977bb91d751c93f5e1b0ed72e77fe8d8543b` |
 | `emulator/cpu.hpp` | `b33c14a79da4e1b7598ab8c5f746b9e92458b760` |
-| `emulator/machine.cpp` | `30972ebb2a37a71cf7c468ef1550629e817f7760` |
-| `emulator/machine.hpp` | `2d4e0388dd84f7b3417038bd0903458df2655e71` |
+| `emulator/machine.cpp` | `654ec2aa836fd6f974a43ad049a31257fc274fcf` |
+| `emulator/machine.hpp` | `9268cd187c9f51aa56b38fe6b6e88d946d0418b5` |
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |

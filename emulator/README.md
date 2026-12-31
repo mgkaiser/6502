@@ -107,7 +107,7 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 The test script writes **build/results.txt**, retaining the previous SCP
 path, a rendered text frame at build/emulator/screen.ppm and a bitmap
 frame at build/emulator/bitmap.ppm and a sprite frame at
-build/emulator/sprites.ppm.
+build/emulator/sprites.ppm and the REU slideshow at build/emulator/dma.ppm.
 Tests always use volatile or temporary isolated media, never the user's
 interactive card. Headless mode defaults to volatile SD media and an
 8M-cycle budget. The separate `make -C emulator headless` target
@@ -122,8 +122,8 @@ format as native/graphics-workload.txt, including @ESC. The default
 key delay is 10,000 virtual master cycles (1.25 ms at 8 MHz), with
 FIFO backpressure. --key-delay N and --type-at N override the typing
 schedule. --trace logs CPU boundary state; do not use for benchmarking.
-Headless execution stops on the first whole-instruction boundary at
-or after the requested budget and does not render every frame.
+Headless execution stops on the first instruction or bounded RAM-DMA
+stall-chunk boundary at or after the requested budget and does not render every frame.
 
 ## Implemented and tested
 
@@ -155,6 +155,20 @@ or after the requested budget and does not render every frame.
   ```sh
   ./build/emulator/mgk1-emu --volatile-sd --script emulator/sprite-workload.txt
   ```
+- 256 KiB REU: all five DMA commands (RAM↔REU, fill, VRAM↔REU), 64 KiB
+  length-zero semantics, preflight range checks, busy/W1C and completion
+  IRQ, CPU suspension for main-RAM DMA, and asynchronous fill/video DMA.
+  Tests exercise boundary crossings, CPU-port/blitter/GDC priority and
+  REU reset retention. Original TESTS/REU.BAS passes 10/10; KERNAL DMA
+  START/WAIT/STATUS/SIZE and VRAM round trip pass. The original
+  GRAPHICS/DMASHOW.BAS constructs four 60 KiB images, saves and restores
+  every byte of each image, and restores text mode and palette on key exit.
+  SDL dummy test matches the headless framebuffer byte-for-byte and
+  reports 100% 8 MHz pacing at 97.8 FPS on the test host.
+  Run it interactively (allow roughly eight virtual seconds for setup):
+  ```sh
+  ./build/emulator/mgk1-emu --volatile-sd --script emulator/dma-workload.txt
+  ```
 - GRAPHICS/CAMERA.PRG successfully BLOADs from the existing disk image.
   It is not executed yet; REU-backed GDC lists, math and geometry remain
   unimplemented. Always CHDIR "GRAPHICS" before running graphics demos.
@@ -181,13 +195,14 @@ or after the requested budget and does not render every frame.
 
 ## Known gaps and next priorities
 
-This is **not yet a fully compatible emulator**. REU, VRAM DMA, GDC
-lists/polygons, math and geometry accelerators are still missing.
-REU list commands fail with GDC error instead of hanging.
+This is **not yet a fully compatible emulator**. GDC lists/polygons, math and
+geometry accelerators are still missing.
+REU list commands fail with GDC error and geometry starts fail with REU
+error instead of hanging.
 Unimplemented/reserved MMIO accesses are counted in output. The headless disk/BASIC throughput is not directly
 comparable with the full Verilator CAMERA.PRG benchmark.
 
-Next: REU/DMA, then GDC lists/math/geometry and
+Next: GDC lists/polygons, then math/geometry and
 differential regression.
 
 Devices advance by instruction time rather than toggling RTL clocks.
@@ -196,9 +211,13 @@ timing and simultaneous arbitration are not represented. SPI deadlines
 use 16 or 256 master cycles per byte; card responses follow the RTL
 command subset (no CRC validation or physical SD signal modeling).
 Blitter advances one byte per available master cycle, subtracting
-CPU VRAM accesses at instruction boundaries. Direct GDC progresses per
-master-clock candidate pixel while yielding visible writes to CPU and
-blitter; exact arbitration still requires RTL comparison. Rendering samples VRAM
+CPU VRAM accesses at instruction boundaries. REU DMA models two
+master-clock phases per byte; the relevant VRAM phase takes priority
+over blitter/GDC and yields to the CPU. Direct GDC progresses per
+master-clock candidate pixel while yielding visible writes to the
+higher-priority port owners; exact arbitration still requires RTL
+comparison. RAM DMA advances the peripherals without executing CPU
+instructions, in bounded chunks of at most 256 master clocks. Rendering samples VRAM
 at presentation time, not per scanline. Sprite collisions advance with
 the next-line raster schedule, grouped into four-clock sprite slots;
 mid-group edits and exact simultaneous VRAM accesses remain approximate.

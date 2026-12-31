@@ -60,7 +60,9 @@ unsigned Cpu::step(bool irq,bool nmi){
         else switch(mode){
         case 0:addr=zpword(u8(fetch()+x));cycles=6;break;
         case 1:addr=fetch();cycles=3;break;
-        case 2:if(store)break;imm=true;cycles=2;break;
+        case 2:
+            if(!store){imm=true;cycles=2;}
+            break;
         case 3:addr=word();cycles=4;break;
         case 4:base=zpword(fetch());addr=u16(base+y);cycles=store?6:5+crossed(base,addr);break;
         case 5:addr=u8(fetch()+x);cycles=4;break;
