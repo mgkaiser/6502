@@ -1,5 +1,16 @@
 # Development roadmap
 
+## Active development — native functional emulator (2026-12-31)
+
+**Priority pivot:** the independent C++ emulator is now the primary application-development target, alongside the Verilator reference simulator and eventual FPGA. Further Verilator performance tuning is backlog; no change to the underlying FPGA architecture is required merely to accelerate host simulation. FPGA synthesis, board bring-up and formal timing closure remain outstanding.
+
+- Initial emulator implementation in [emulator/](emulator/README.md), based on the last native RTL graphics benchmark checkpoint 094ca9a. It boots the existing banked firmware with the RAM/I/O/ROM map, CMOS instruction execution, VRAM/palette/tile and bitmap backgrounds, basic keyboard, raster interrupts and timers. Tested BASIC boot, arithmetic and FOR/NEXT with the actual ROM; CPU/device smoke tests pass. SDL source added; build/run on user's host pending.
+- Next: byte-level SPI SDHC with existing FAT16 preload and persistent backing image; BASIC/KERNAL disk regression. Then sprite/collision and blitter, REU and VRAM DMA, GDC/math/geometry and timing/differential regression. No unsupported device is considered complete.
+- Execute instructions and advance devices using virtual master-cycle deadlines, preserving ordered guest-observable state. Document approximate timing, keep RTL unchanged as reference, compare regression outputs and state, and qualify later 65CE02/APU enhancements separately.
+- Keep benchmark results at `build/results.txt`; use 10,000 master cycles between scripted keystrokes by default in the emulator and enter GRAPHICS before running graphics demos. The initial headless smoke benchmark is not equivalent to the full Verilator CAMERA workload.
+
+Historical simulator optimization and architecture notes below remain for reference. The main-branch roadmap also retains the later MGK# language, 65CE02 upgrade and floating-point APU design proposals; this feature branch does not merge or replace those proposals.
+
 ## Native performance checkpoint — 2026-12-16
 
 Verilator 5.054-62-ge4c94116f, GCC Release, VMware Xeon E5-2670 guest, one model thread, 10 million master cycles, all subsystems enabled. User-measured baseline 434635 cycles/s; native ISA 398746; LTO 433879; Verilator -O3 435342; GCC PGO 912874 (2.10x baseline). All runs reported 123 VSYNC and 32362 HSYNC falling edges. PGO training used idle headless workload; active workload benefit and full functional regressions remain unverified. Retain one thread and diagnostics ON by default. Next: validate profile consumption, train SDL with active geometry and GDC, then resume subsystem RTL optimization. Use native/build-pgo.sh for reproducible builds.

@@ -6,6 +6,8 @@ The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independe
 
 ## Getting started
 
+Native functional emulator (new, first milestone): [build and usage](emulator/README.md). It is independent of Verilator and already boots BASIC; hardware peripheral parity remains in progress. The Verilator instructions below remain valid for the RTL reference.
+
 ## New machine setup (Ubuntu 24.04 / WSL2)
 
 Install build dependencies:

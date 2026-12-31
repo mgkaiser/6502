@@ -1,0 +1,174 @@
+#include "machine.hpp"
+#include <algorithm>
+#include <fstream>
+#include <regex>
+#include <stdexcept>
+
+namespace mgk {
+static void load_init(const std::filesystem::path& file,std::array<u8,0x20000>& rom,
+                      bool extra){
+    std::ifstream in(file);
+    if(!in)throw std::runtime_error("Cannot open "+file.string());
+    const std::regex assignment(extra?
+        R"(^\s*extra_rom\[17'h([0-9a-fA-F]+)\]\s*=\s*8'h([0-9a-fA-F]+);\s*$)":
+        R"(^\s*rom\[14'h([0-9a-fA-F]+)\]\s*=\s*8'h([0-9a-fA-F]+);\s*$)");
+    std::string text;std::smatch m;unsigned count=0;
+    while(std::getline(in,text)){
+        if(text.find_first_not_of(" \t\r")==std::string::npos ||
+           text.find_first_not_of(" \t")==text.find("//"))continue;
+        if(!std::regex_match(text,m,assignment))throw std::runtime_error("Invalid ROM assignment in "+file.string()+": "+text);
+        auto addr=std::stoul(m[1],nullptr,16),v=std::stoul(m[2],nullptr,16);
+        if(addr>=(extra?0x1c000:0x4000)||v>255)throw std::runtime_error("ROM assignment out of range");
+        auto dest=extra?addr+0x2000:addr<0x2000?addr:addr+0x1c000;
+        rom[dest]=u8(v);++count;
+    }
+    if(!count)throw std::runtime_error("Empty ROM file: "+file.string());
+}
+void Machine::load_rom(const std::filesystem::path& root){
+    rom.fill(0xea);load_init(root/"rom_init.vh",rom,false);load_init(root/"rom_banks_init.vh",rom,true);
+}
+void Machine::reset(){
+    ram.fill(0);vram.fill(0);video.fill(0);unsupported_reads.fill(0);unsupported_writes.fill(0);
+    video[7]=4;video[10]=8;video[13]=12;video[16]=16;video[19]=24;video[25]=32;video[26]=30;
+    bank=mode=raster_compare=legacy_arm=0;speed=8;increment=1;pointer=pending=enabled=0;
+    irq_global=nmi_pending=false;keys.clear();timers={};
+    cycles=instructions=frames=0;line=line_position=0;bench_origin=bench_snapshot=0;
+    frame_snapshot=missed=missed_snapshot=0;interval=1;phase=active_page=target_page=0;
+    flip_pending=flip_done=flip_override=false;cpu.reset();
+}
+u32 Machine::base(unsigned offset)const{return (video[offset]|(u32(video[offset+1])<<8)|(u32(video[offset+2])<<16))&vram_mask;}
+u8 Machine::read(u16 at){
+    if(at<0xbf00)return ram[at];
+    if(at>=0xe000)return rom[0x1e000+(at-0xe000)];
+    if(at>=0xc000)return bank<15?rom[bank*0x2000+(at-0xc000)]:0xea;
+    u8 r=u8(at);
+    if(r<0x36){
+        if(r>=0x1d&&r<=0x24)return 0; // collision engine not implemented
+        if(r==0x26)return 0; // blitter not implemented; starts are reported
+        return video[r];
+    }
+    if(r>=0x80&&r<=0x8d){
+        if(r<0x84)return u8(pending>>((r-0x80)*8));
+        if(r<0x88)return u8(enabled>>((r-0x84)*8));
+        if(r==0x8c){for(unsigned i=0;i<32;++i)if((pending&enabled)&(u32(1)<<i))return u8(i);return 0xff;}
+        if(r==0x8d)return irq_global?1:0;
+        return 0xff;
+    }
+    if(r>=0x90&&r<=0x9f){auto& t=timers[(r-0x90)/4];switch(r&3){
+        case 0:return u8(t.reload);case 1:return u8(t.reload>>8);case 2:return t.control;default:return u8(t.count>>8);}}
+    if(r>=0xe8&&r<=0xeb)return u8(bench_snapshot>>((r-0xe8)*8));
+    if(r>=0x42&&r<=0x45)return u8(frame_snapshot>>((r-0x42)*8));
+    if(r>=0x46&&r<=0x49)return u8(missed_snapshot>>((r-0x46)*8));
+    switch(r){
+    case 0x40:return interval;case 0x41:return phase;
+    case 0xec:return 1;case 0xed:return speed;
+    case 0xf0:return u8(pointer);case 0xf1:return u8(pointer>>8);case 0xf2:return u8(pointer>>16);
+    case 0xf3:{auto v=vread(pointer);increment_pointer();return v;}
+    case 0xf4:return increment;case 0xf5:return mode;case 0xf6:return legacy_arm;case 0xf7:return raster_compare;
+    case 0xf8:{if(keys.empty())return 0;auto v=keys.front();keys.pop_front();return v;}
+    case 0xf9:return keys.empty()?0:((keys.front()==3||keys.front()==27)?3:1);
+    case 0xfa:return 0;case 0xfd:return bank;
+    case 0xff:return u8((flip_pending?128:0)|(flip_done?64:0)|(flip_override?32:0)|active_page);
+    default:++unsupported_reads[r];return 0xff;
+    }
+}
+void Machine::write(u16 at,u8 v){
+    if(at<0xbf00){ram[at]=v;return;}if(at>=0xc000)return;
+    u8 r=u8(at);
+    if(r<0x36){video[r]=v;if((r==0x26&&(v&1))||(r==0x25&&(v&2)))++unsupported_writes[r];return;}
+    if(r>=0x84&&r<=0x87){unsigned shift=(r-0x84)*8;enabled=(enabled&~(u32(255)<<shift))|(u32(v)<<shift);return;}
+    if(r>=0x88&&r<=0x8b){pending&=~(u32(v)<<((r-0x88)*8));return;}
+    if(r==0x8d){irq_global=v&1;return;}
+    if(r>=0x90&&r<=0x9f){auto& t=timers[(r-0x90)/4];switch(r&3){
+        case 0:t.reload=u16((t.reload&0xff00)|v);break;case 1:t.reload=u16((t.reload&255)|(v<<8));break;
+        case 2:t.control=v&3;t.count=t.reload;break;case 3:t.count=t.reload;break;}return;}
+    if(r>=0xe8&&r<=0xeb){if(v==0)bench_origin=u32(cycles);else bench_snapshot=u32(cycles)-bench_origin;return;}
+    switch(r){
+    case 0x40:if(!flip_pending&&v>=1&&v<=4){interval=v;phase=0;missed=0;}break;
+    case 0x41:frame_snapshot=u32(frames);missed_snapshot=missed;break;
+    case 0xed:if(v==1||v==2||v==4||v==8)speed=v;break;
+    case 0xf0:pointer=(pointer&0x3ff00)|v;break;
+    case 0xf1:pointer=(pointer&0x300ff)|(u32(v)<<8);break;
+    case 0xf2:pointer=(pointer&0xffff)|(u32(v&3)<<16);break;
+    case 0xf3:vwrite(pointer,v);increment_pointer();break;
+    case 0xf4:increment=v;break;case 0xf5:mode=v&3;break;
+    case 0xf6:legacy_arm=v&3;break;case 0xf7:raster_compare=v;break;
+    case 0xfa:if(v&2)keys.clear();break;
+    case 0xfd:bank=v;break;
+    case 0xff:if(!flip_pending){if((v&128)&&(v&3)!=3){target_page=v&3;flip_pending=true;flip_done=false;}else if(v&64){flip_override=false;flip_done=false;}}break;
+    default:++unsupported_writes[r];break;
+    }
+}
+bool Machine::key(u8 code){
+    code&=127;if(code==0x1c){nmi_pending=true;return true;}
+    if(keys.size()==16)return false;
+    keys.push_back(code);return true;
+}
+void Machine::on_line(){
+    if(line==height){
+        ++frames;pending|=1;
+        legacy_arm&=~1;
+        if(phase==0){
+            phase=interval-1;
+            if(flip_pending){active_page=target_page;flip_pending=false;flip_done=flip_override=true;}
+            else if(interval!=1)++missed;
+        }else --phase;
+    }
+    if(line<height&&line==raster_compare){pending|=2;legacy_arm&=~2;}
+}
+void Machine::advance(unsigned elapsed){
+    cycles+=elapsed;
+    line_position+=elapsed;
+    while(line_position>=line_cycles){line_position-=line_cycles;line=(line+1)%lines;on_line();}
+    // Timers run at master frequency, even when CPU speed is reduced.
+    for(unsigned i=0;i<timers.size();++i){
+        auto& t=timers[i];if(!(t.control&1))continue;
+        if(elapsed<=t.count){t.count=u16(t.count-elapsed);continue;}
+        pending|=u32(1)<<(9+i);
+        if(t.control&2){auto period=unsigned(t.reload)+1;t.count=u16(t.reload-(elapsed-t.count-1)%period);}
+        else{t.control&=~1;t.count=t.reload;}
+    }
+}
+void Machine::step(){
+    auto previous_speed=speed;
+    bool nmi=nmi_pending;nmi_pending=false;
+    auto cost=cpu.step(irq_global&&(pending&enabled),nmi);
+    ++instructions;advance(cost*(8/previous_speed));
+}
+void Machine::run_until(u64 target){while(cycles<target&&!cpu.stopped)step();}
+std::array<u32,Machine::width*Machine::height> Machine::render()const{
+    std::array<u32,width*height> out{};
+    unsigned scrollx=video[21]|((video[22]&7)<<8),scrolly=video[23]|((video[24]&7)<<8);
+    unsigned mw=video[25]?video[25]:256,mh=video[26]?video[26]:256;
+    auto bitmap=flip_override?u32(active_page)*65536:base(0);
+    auto cb=base(3),fg=base(6),bg=base(9),c2=base(12),c3=base(15),glyph=base(18);
+    for(unsigned y=0;y<height;++y){
+        auto lm=(video[28]&128)&&y>=video[27]?video[28]&3:mode;
+        auto wy=y+scrolly;
+        for(unsigned x=0;x<width;++x){
+            auto wx=x+scrollx;u8 color;
+            if(lm==1||lm==2){
+                unsigned cell=((wy/8)%mh)*mw+(wx/8)%mw;
+                auto row=vread(glyph+vread(cb+cell)*8+(wy&7));
+                if(lm==1)color=vread((row&(128>>(wx&7))?fg:bg)+cell);
+                else{u32 maps[]={bg,fg,c2,c3};color=vread(maps[(row>>(6-2*((wx&7)/2)))&3]+cell);}
+            }else color=vread(bitmap+(wy%height)*width+(wx&255));
+            auto palette=0x3fd00+3*color;
+            // Match top.rgb ABGR word (SDL ABGR8888).
+            out[y*width+x]=0xff000000u|(u32(vread(palette+2))<<16)|(u32(vread(palette+1))<<8)|vread(palette);
+        }
+    }
+    return out;
+}
+std::string Machine::console()const{
+    std::string out;unsigned mw=video[25]?video[25]:256;
+    for(unsigned y=0;y<30;++y){
+        std::string row;for(unsigned x=0;x<32;++x){
+            auto ch=vread(base(3)+y*mw+x);row+=ch>=32&&ch<127?char(ch):' ';
+        }
+        while(!row.empty()&&row.back()==' ')row.pop_back();
+        out+=row+'\n';
+    }
+    return out;
+}
+}

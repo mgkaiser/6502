@@ -1,0 +1,48 @@
+#pragma once
+#include "cpu.hpp"
+#include <array>
+#include <deque>
+#include <filesystem>
+#include <string>
+
+namespace mgk {
+struct Machine : Bus {
+    static constexpr unsigned width=256,height=240,line_cycles=309,lines=262;
+    static constexpr unsigned master_hz=8000000;
+    static constexpr u32 vram_mask=0x3ffff;
+    std::array<u8,0xbf00> ram{};
+    std::array<u8,0x20000> rom{};
+    std::array<u8,0x40000> vram{};
+    std::array<u8,0x36> video{};
+    std::array<u64,256> unsupported_reads{},unsupported_writes{};
+    Cpu cpu{*this};
+    u64 cycles=0, instructions=0, frames=0;
+    u8 bank=0,speed=8,mode=0,increment=1,raster_compare=0,legacy_arm=0;
+    u32 pointer=0,pending=0,enabled=0;
+    bool irq_global=false,nmi_pending=false;
+    std::deque<u8> keys;
+    struct Timer {u16 reload=0,count=0;u8 control=0;};
+    std::array<Timer,4> timers{};
+    u32 bench_origin=0,bench_snapshot=0;
+    u32 frame_snapshot=0,missed=0,missed_snapshot=0;
+    u8 interval=1,phase=0,active_page=0,target_page=0;
+    bool flip_pending=false,flip_done=false,flip_override=false;
+    unsigned line=0,line_position=0;
+    void load_rom(const std::filesystem::path& root);
+    void reset();
+    u8 read(u16 address) override;
+    void write(u16 address,u8 value) override;
+    bool key(u8 code);
+    void advance(unsigned master_cycles);
+    void step();
+    void run_until(u64 target);
+    u32 base(unsigned offset) const;
+    std::array<u32,width*height> render() const;
+    std::string console() const;
+private:
+    u8 vread(u32 address)const{return vram[address&vram_mask];}
+    void vwrite(u32 address,u8 v){vram[address&vram_mask]=v;}
+    void increment_pointer(){pointer=(pointer+(increment?increment:256))&vram_mask;}
+    void on_line();
+};
+}
