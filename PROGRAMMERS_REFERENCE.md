@@ -353,7 +353,29 @@ bit6 behind foreground, bit7 reserved. Pixel code zero is transparent;
 Sprite images are eight bytes (one byte per row): 8×8 in 1bpp, or
 4×8 logical pixels displayed double width in 2bpp. X and Y expansion
 independently double the displayed size to 16 pixels in that dimension.
-Bits/pairs are MSB-first. Collisions latch per sprite until clear. Sprite-service records in CPU RAM are distinct.
+Bits/pairs are MSB-first. Sprites use screen coordinates independent of
+background scrolling, clip at the right/bottom edge and do not wrap.
+Image row addresses wrap at the 18-bit VRAM boundary. A nonzero pixel
+code remains opaque even when its selected palette index is zero.
+Bit6 hides the winning sprite behind a nonzero bitmap index, a set
+1bpp glyph bit or a nonzero 2bpp glyph pair; it does not reveal an
+underlying higher-numbered sprite. All overlapping opaque sprite
+pixels collide regardless of background opacity or palette color.
+
+Collisions latch per sprite until cleared via $BF25 bit0; read
+$BF1D–$BF24 for the 64-bit bitmap. A collision can set multiple bits
+but does not identify the partner of a particular sprite. Bit1 of
+$BF25 enables PIC source 7 as a level; pending can latch while masked.
+Clear the device condition (or disable the level) before acknowledging
+PIC $BF88 bit7, otherwise it reasserts. Disabling a sprite does not erase
+its latched collision bits. The native RTL prefetches the next visible
+scanline in descending sprite order, four clocks per descriptor.
+The functional emulator evaluates these groups at four-clock boundaries,
+independently of presentation (including headless). It samples each
+group at instruction boundaries and renders a current-VRAM frame snapshot,
+not a historical scanline buffer. Raster-sensitive mid-group descriptor
+edits and sub-instruction arbitration are not cycle exact.
+Sprite-service records in CPU RAM are distinct.
 See [BASIC reference](BASIC.md) for firmware animation commands.
 
 ### Blitter
@@ -739,7 +761,8 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 
 Results always go to **`build/results.txt`**, preserving the existing
 SCP retrieval command. Final test images:
-`build/emulator/screen.ppm` (text), `build/emulator/bitmap.ppm` (GDC demo). Tests are isolated from the persistent
+`build/emulator/screen.ppm` (text), `build/emulator/bitmap.ppm` (GDC demo),
+`build/emulator/sprites.ppm` (SPACE.BAS). Tests are isolated from the persistent
 interactive card. See [emulator/README.md](emulator/README.md) for
 details and [native/README.md](native/README.md) for the RTL simulator.
 The emulator consumes committed prebuilt ROM and SD initialization
@@ -756,7 +779,7 @@ Rebuilding firmware is a separate procedure in the root README.
 | Blitter | Implemented, instruction-boundary timing | Implemented |
 | Page flip / presentation counters | Implemented; parity qualification pending | Implemented |
 | SDHC SPI and FAT16 | Implemented; BASIC regression 17/17 and persistent reopen passed | Implemented; actual cross-engine persistent test pending |
-| Sprites and collision | Not implemented | Implemented |
+| Sprites and collision | Implemented (64 slots, level IRQ, SPACE.BAS tested); sub-scanline timing approximate | Implemented |
 | REU + VRAM DMA | Not implemented | Implemented |
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons, math accelerator and geometry | Not implemented | Implemented |
@@ -808,8 +831,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `cpu_speed.v` | `7a059631986e8900556ee960b7afe311eb62e29e` |
 | `emulator/cpu.cpp` | `5bd04dc6fb063672ced02b3debb7fd094b451e4b` |
 | `emulator/cpu.hpp` | `b33c14a79da4e1b7598ab8c5f746b9e92458b760` |
-| `emulator/machine.cpp` | `07c1de64b3dee39039871a262e16eb7df9132c74` |
-| `emulator/machine.hpp` | `69bd1b6b2bdb8c70bda55b82895c5585b9bdf096` |
+| `emulator/machine.cpp` | `30972ebb2a37a71cf7c468ef1550629e817f7760` |
+| `emulator/machine.hpp` | `2d4e0388dd84f7b3417038bd0903458df2655e71` |
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |

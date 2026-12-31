@@ -32,6 +32,7 @@ void Machine::mount_sd(const std::filesystem::path& root,const std::filesystem::
 }
 void Machine::reset(){
     spi.reset();blit={};gdc={};
+    sprite_enabled=sprite_collisions=0;sprite_owner.fill(0xff);
     ram.fill(0);vram.fill(0);video.fill(0);unsupported_reads.fill(0);unsupported_writes.fill(0);
     video[7]=4;video[10]=8;video[13]=12;video[16]=16;video[19]=24;video[25]=32;video[26]=30;
     bank=mode=raster_compare=legacy_arm=0;speed=8;increment=1;pointer=pending=enabled=0;
@@ -47,7 +48,7 @@ u8 Machine::read(u16 at){
     if(at>=0xc000)return bank<15?rom[bank*0x2000+(at-0xc000)]:0xea;
     u8 r=u8(at);
     if(r<0x36){
-        if(r>=0x1d&&r<=0x24)return 0; // collision engine not implemented
+        if(r>=0x1d&&r<=0x24)return u8(sprite_collisions>>((r-0x1d)*8));
         if(r==0x26)return blit.busy?1:0;
         return video[r];
     }
@@ -82,12 +83,16 @@ u8 Machine::read(u16 at){
 void Machine::write(u16 at,u8 v){
     if(at<0xbf00){ram[at]=v;return;}if(at>=0xc000)return;
     u8 r=u8(at);
-    if(r<0x36){video[r]=v;if(r==0x26&&(v&1))start_blit(v);if(r==0x25&&(v&2))++unsupported_writes[r];return;}
+    if(r<0x36){video[r]=v;if(r==0x26&&(v&1))start_blit(v);if(r==0x25&&(v&1))sprite_collisions=0;return;}
     if(r==0x36){command_gdc(v);return;}
     if(r>=0x37&&r<=0x3e){gdc.cfg[r-0x37]=v;return;}
     if(r==0x3f){gdc.irq_enable=v&1;return;}
     if(r>=0x84&&r<=0x87){unsigned shift=(r-0x84)*8;enabled=(enabled&~(u32(255)<<shift))|(u32(v)<<shift);return;}
-    if(r>=0x88&&r<=0x8b){pending&=~(u32(v)<<((r-0x88)*8));return;}
+    if(r>=0x88&&r<=0x8b){
+        pending&=~(u32(v)<<((r-0x88)*8));
+        if((video[0x25]&2)&&sprite_collisions)pending|=1u<<7;
+        return;
+    }
     if(r==0x8d){irq_global=v&1;return;}
     if(r>=0x90&&r<=0x9f){auto& t=timers[(r-0x90)/4];switch(r&3){
         case 0:t.reload=u16((t.reload&0xff00)|v);break;case 1:t.reload=u16((t.reload&255)|(v<<8));break;
@@ -114,6 +119,70 @@ bool Machine::key(u8 code){
     code&=127;if(code==0x1c){nmi_pending=true;return true;}
     if(keys.size()==16)return false;
     keys.push_back(code);return true;
+}
+void Machine::vwrite(u32 address,u8 v){
+    address&=vram_mask;
+    vram[address]=v;
+    if(address>=0x3f900&&address<0x3fd00&&(address&15)==5){
+        auto bit=u64(1)<<((address-0x3f900)/16);
+        if(v&1)sprite_enabled|=bit;else sprite_enabled&=~bit;
+    }
+}
+template<class Callback>
+void Machine::sprite_row(unsigned n,unsigned y,Callback&& pixel)const{
+    const auto desc=0x3f900+16*n;
+    const unsigned sx=vread(desc),sy=vread(desc+1),flags=vread(desc+5);
+    if(!(flags&1)||y<sy)return;
+    unsigned gy=y-sy;
+    if(flags&4)gy/=2;
+    if(gy>=8)return;
+    if(flags&32)gy=7-gy;
+    auto ptr=u32(vread(desc+2))|(u32(vread(desc+3))<<8)|(u32(vread(desc+4)&3)<<16);
+    auto bits=vread(ptr+gy);
+    if(!bits)return;
+    const unsigned size=flags&2?16:8;
+    for(unsigned offset=0;offset<size&&sx+offset<width;++offset){
+        unsigned gx=flags&2?offset/2:offset;
+        if(flags&16)gx=7-gx;
+        unsigned code=flags&8?(bits>>(6-2*(gx/2)))&3:(bits>>(7-gx))&1;
+        if(code)pixel(sx+offset,vread(desc+5+code),bool(flags&64));
+    }
+}
+void Machine::sprite_groups(unsigned start,unsigned end){
+    // RTL builds the next visible line in descending sprite order over
+    // 256 clocks. Aggregate each four-clock descriptor group at its end.
+    unsigned y=(line+1)%lines;
+    if(y>=height)return;
+    for(unsigned group=start/4;group<std::min(end,256u)/4;++group){
+        unsigned n=63-group;
+        if(!(sprite_enabled&(u64(1)<<n)))continue;
+        sprite_row(n,y,[&](unsigned x,u8,bool){
+            auto& owner=sprite_owner[x];
+            if(owner!=0xff)sprite_collisions|=(u64(1)<<n)|(u64(1)<<owner);
+            owner=u8(n);
+        });
+    }
+}
+void Machine::advance_raster(unsigned elapsed){
+    if(!sprite_enabled){
+        // Common no-sprite path: skip prefetch work altogether.
+        line_position+=elapsed;
+        while(line_position>=line_cycles){
+            line_position-=line_cycles;line=(line+1)%lines;
+            sprite_owner.fill(0xff);on_line();
+        }
+        return;
+    }
+    while(elapsed){
+        auto step=std::min(elapsed,line_cycles-line_position);
+        auto end=line_position+step;
+        if(line_position<256)sprite_groups(line_position,end);
+        line_position=end;elapsed-=step;
+        if(line_position==line_cycles){
+            line_position=0;line=(line+1)%lines;
+            sprite_owner.fill(0xff);on_line();
+        }
+    }
 }
 void Machine::on_line(){
     if(line==height){
@@ -221,8 +290,9 @@ void Machine::advance(unsigned elapsed){
     if(spi.remaining)spi.advance(elapsed);
     if(gdc.busy)advance_gdc_and_blit(elapsed);
     else if(blit.busy)advance_blit(elapsed);
-    line_position+=elapsed;
-    while(line_position>=line_cycles){line_position-=line_cycles;line=(line+1)%lines;on_line();}
+    advance_raster(elapsed);
+    // Collision is a level source, independent of the PIC enable mask.
+    if(elapsed&&(video[0x25]&2)&&sprite_collisions)pending|=1u<<7;
     // Timers run at master frequency, even when CPU speed is reduced.
     for(unsigned i=0;i<timers.size();++i){
         auto& t=timers[i];if(!(t.control&1))continue;
@@ -245,17 +315,35 @@ std::array<u32,Machine::width*Machine::height> Machine::render()const{
     unsigned mw=video[25]?video[25]:256,mh=video[26]?video[26]:256;
     auto bitmap=flip_override?u32(active_page)*65536:base(0);
     auto cb=base(3),fg=base(6),bg=base(9),c2=base(12),c3=base(15),glyph=base(18);
+    std::array<u16,width> overlay;
     for(unsigned y=0;y<height;++y){
+        if(sprite_enabled){
+            overlay.fill(0);
+            for(int n=63;n>=0;--n)if(sprite_enabled&(u64(1)<<n))
+                sprite_row(unsigned(n),y,[&](unsigned x,u8 color,bool behind){
+                    overlay[x]=u16(color|0x100|(behind?0x200:0));
+                });
+        }
         auto lm=(video[28]&128)&&y>=video[27]?video[28]&3:mode;
         auto wy=y+scrolly;
         for(unsigned x=0;x<width;++x){
-            auto wx=x+scrollx;u8 color;
+            auto wx=x+scrollx;u8 color;bool opaque;
             if(lm==1||lm==2){
                 unsigned cell=((wy/8)%mh)*mw+(wx/8)%mw;
                 auto row=vread(glyph+vread(cb+cell)*8+(wy&7));
-                if(lm==1)color=vread((row&(128>>(wx&7))?fg:bg)+cell);
-                else{u32 maps[]={bg,fg,c2,c3};color=vread(maps[(row>>(6-2*((wx&7)/2)))&3]+cell);}
-            }else color=vread(bitmap+(wy%height)*width+(wx&255));
+                if(lm==1){
+                    opaque=(row&(128>>(wx&7)))!=0;
+                    color=vread((opaque?fg:bg)+cell);
+                }else{
+                    u32 maps[]={bg,fg,c2,c3};
+                    unsigned code=(row>>(6-2*((wx&7)/2)))&3;
+                    opaque=code!=0;color=vread(maps[code]+cell);
+                }
+            }else{
+                color=vread(bitmap+(wy%height)*width+(wx&255));opaque=color!=0;
+            }
+            if(sprite_enabled&&(overlay[x]&0x100)&&(!(overlay[x]&0x200)||!opaque))
+                color=u8(overlay[x]);
             auto palette=0x3fd00+3*color;
             // Match top.rgb ABGR word (SDL ABGR8888).
             out[y*width+x]=0xff000000u|(u32(vread(palette+2))<<16)|(u32(vread(palette+1))<<8)|vread(palette);

@@ -27,12 +27,29 @@ lit = sum(any(data[i:i+3]) for i in range(0, len(data), 3))
 assert lit > 10000, f"Bitmap regression too few nonblack pixels: {lit}"
 print(f"Saved bitmap framebuffer: PASS ({lit} nonblack pixels)")
 PY_BITMAP
+    build/emulator/mgk1-emu-headless --cycles 30000000 \
+        --script emulator/sprite-workload.txt --ppm build/emulator/sprites.ppm
+    python3 - <<'PY_SPRITES'
+from pathlib import Path
+header, data = Path("build/emulator/sprites.ppm").read_bytes().split(b"255\n", 1)
+assert header == b"P6\n256 240\n" and len(data) == 256 * 240 * 3
+for y in (40, 80, 120, 160):
+    offset = (y * 256 + 240) * 3
+    assert data[offset:offset+3] == bytes([255]*3), f"Missing sprite at (240,{y})"
+print("Saved sprite framebuffer: PASS (four white sprites at their target positions)")
+PY_SPRITES
     if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
         # Explicit test-only backend, independent of the SSH/XQuartz session.
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
             --cycles 6000000 --type 'PRINT 2+2'
         SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
             --cycles 8000000 --type 'POKE 49133,4'
+        echo "SDL active sprite workload:"
+        SDL_VIDEODRIVER=dummy build/emulator/mgk1-emu --volatile-sd \
+            --cycles 30000000 --script emulator/sprite-workload.txt \
+            --ppm build/emulator/sprites-sdl.ppm
+        cmp build/emulator/sprites.ppm build/emulator/sprites-sdl.ppm
+        echo "SDL sprite framebuffer agrees with headless: PASS"
         # A 62 ms simulated SDL presentation models the reported ~16 FPS
         # XQuartz connection. CPU time must catch up; only host frames drop.
         MGK1_TEST_PRESENT_DELAY_MS=62 SDL_VIDEODRIVER=dummy \
@@ -43,14 +60,22 @@ PY_BITMAP
 grep -q '^PASS 17  FAIL 0$' build/results.txt
 grep -q '^Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS' build/results.txt
 grep -q '^Saved bitmap framebuffer: PASS' build/results.txt
+grep -q '^Unmodified GRAPHICS/SPACE.BAS movement, animation, pixel render and key exit: PASS' build/results.txt
+grep -q '^Saved sprite framebuffer: PASS' build/results.txt
 if [[ "${HEADLESS_ONLY:-0}" != 1 ]]; then
+    grep -q '^SDL sprite framebuffer agrees with headless: PASS' build/results.txt
     grep -Eq '^SDL status updates: [1-9][0-9]*$' build/results.txt
     grep -Eq '^SDL status: CPU 8MHZ [0-9]+% .* FPS [0-9]+\.[0-9]+$' build/results.txt
     grep -Eq '^SDL status: CPU 4MHZ [0-9]+% .* FPS [0-9]+\.[0-9]+$' build/results.txt
     python3 - <<'PY_PACING' | tee -a build/results.txt
 from pathlib import Path
 import re
-slow = Path("build/results.txt").read_text().split("SDL simulated present delay: 62 ms", 1)[1]
+log = Path("build/results.txt").read_text()
+sprite = log.split("SDL active sprite workload:", 1)[1].split("SDL sprite framebuffer agrees", 1)[0]
+rate = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", sprite)
+assert rate and 85 <= int(rate[1]) <= 115 and float(rate[2]) > 0, "active sprite pacing"
+print(f"SDL active sprite pacing: PASS ({rate[1]}% CPU speed, {rate[2]} FPS)")
+slow = log.split("SDL simulated present delay: 62 ms", 1)[1]
 m = re.search(r"SDL status: CPU 8MHZ (\d+)% .* FPS ([0-9.]+)", slow)
 skipped = re.search(r"SDL skipped guest frames: (\d+)", slow)
 assert m and skipped, "slow-display timing diagnostics missing"

@@ -106,7 +106,8 @@ HEADLESS_ONLY=1 bash emulator/test.sh
 
 The test script writes **build/results.txt**, retaining the previous SCP
 path, a rendered text frame at build/emulator/screen.ppm and a bitmap
-frame at build/emulator/bitmap.ppm.
+frame at build/emulator/bitmap.ppm and a sprite frame at
+build/emulator/sprites.ppm.
 Tests always use volatile or temporary isolated media, never the user's
 interactive card. Headless mode defaults to volatile SD media and an
 8M-cycle budget. The separate `make -C emulator headless` target
@@ -141,6 +142,19 @@ or after the requested budget and does not render every frame.
   ```sh
   ./build/emulator/mgk1-emu --volatile-sd --script emulator/bitmap-workload.txt
   ```
+- All 64 hardware sprites are implemented: 1bpp/2bpp, independent
+  expansion and flips, palette colors, transparency, clipping, sprite
+  priority and behind-foreground behavior in all three background modes.
+  Sticky collision registers $BF1D–$BF25 and level PIC source 7 work even
+  headless. Tests include all 64 collision bits, clear/ack ordering and
+  descriptor updates by the blitter. The original GRAPHICS/SPACE.BAS
+  moves and animates four sprites, reaches x=240 and exits on a key.
+  SDL dummy test presents the same final framebuffer byte-for-byte as
+  headless and retains 100% selected 8 MHz pacing on the test host.
+  Run it interactively:
+  ```sh
+  ./build/emulator/mgk1-emu --volatile-sd --script emulator/sprite-workload.txt
+  ```
 - GRAPHICS/CAMERA.PRG successfully BLOADs from the existing disk image.
   It is not executed yet; REU-backed GDC lists, math and geometry remain
   unimplemented. Always CHDIR "GRAPHICS" before running graphics demos.
@@ -167,14 +181,13 @@ or after the requested budget and does not render every frame.
 
 ## Known gaps and next priorities
 
-This is **not yet a fully compatible emulator**. Sprites/collision,
-REU, VRAM DMA, GDC lists/polygons, math and geometry accelerators are still missing.
+This is **not yet a fully compatible emulator**. REU, VRAM DMA, GDC
+lists/polygons, math and geometry accelerators are still missing.
 REU list commands fail with GDC error instead of hanging.
-Unimplemented/reserved MMIO accesses are counted in output; collision
-behavior is stubbed. The headless disk/BASIC throughput is not directly
+Unimplemented/reserved MMIO accesses are counted in output. The headless disk/BASIC throughput is not directly
 comparable with the full Verilator CAMERA.PRG benchmark.
 
-Next: sprites and collision, then REU/DMA, GDC lists/math/geometry and
+Next: REU/DMA, then GDC lists/math/geometry and
 differential regression.
 
 Devices advance by instruction time rather than toggling RTL clocks.
@@ -186,7 +199,10 @@ Blitter advances one byte per available master cycle, subtracting
 CPU VRAM accesses at instruction boundaries. Direct GDC progresses per
 master-clock candidate pixel while yielding visible writes to CPU and
 blitter; exact arbitration still requires RTL comparison. Rendering samples VRAM
-at presentation time, not per scanline. These are tracked parity work,
+at presentation time, not per scanline. Sprite collisions advance with
+the next-line raster schedule, grouped into four-clock sprite slots;
+mid-group edits and exact simultaneous VRAM accesses remain approximate.
+These are tracked parity work,
 not reasons to modify the reference hardware.
 
 Retain Verilator for reference validation and FPGA bring-up. Further

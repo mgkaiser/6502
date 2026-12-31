@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <chrono>
 #include <fstream>
+#include <functional>
 #include <stdexcept>
 
 using namespace mgk;
@@ -105,6 +106,88 @@ void blitter_tests(){
     m.advance(2);CHECK(m.read(0xbf26)==0&&m.vram[0x200]==0xaa&&m.vram[0x201]==0xaa);
     put16(0xbf2d,0);m.write(0xbf26,3);CHECK(m.read(0xbf26)==0);
     std::cout<<"Blitter copy/fill, wrap, stride, busy, CPU-port priority: PASS\n";
+}
+void sprite_tests(){
+    Machine m;m.reset();
+    auto vput=[&](u32 address,std::initializer_list<u8> bytes){
+        m.write(0xbff0,u8(address));m.write(0xbff1,u8(address>>8));
+        m.write(0xbff2,u8(address>>16));m.write(0xbff4,1);
+        for(auto v:bytes)m.write(0xbff3,v);
+    };
+    auto sprite=[&](unsigned n,u8 x,u8 y,u32 ptr,u8 flags,u8 c1=1,u8 c2=2,u8 c3=3){
+        vput(0x3f900+16*n,{x,y,u8(ptr),u8(ptr>>8),u8(ptr>>16),flags,c1,c2,c3});
+    };
+    // Keep the frame-sized return value in one helper's stack frame rather
+    // than allowing the optimizer to inline a separate temporary per check.
+    std::function<u32(unsigned,unsigned)> pixel=[&](unsigned x,unsigned y){
+        return m.render()[y*256+x]&255;
+    };
+    for(unsigned i=0;i<256;++i)m.vram[0x3fd00+i*3]=u8(i);
+    m.write(0xbf02,1); // bitmap base $10000
+    vput(0x20000,{0x81,0x40,0,0,0,0,0,0x20});
+    vput(0x20008,{0x6c,0,0,0,0,0,0,0});
+    sprite(0,10,10,0x20000,1);
+    CHECK(pixel(10,10)==1&&pixel(17,10)==1&&pixel(11,10)==0&&pixel(11,11)==1);
+    sprite(0,10,10,0x20000,1|2|4|16|32);
+    CHECK(pixel(20,10)==1&&pixel(21,11)==1&&pixel(19,10)==0&&pixel(25,24)==1);
+    sprite(0,10,10,0x20008,1|8);
+    CHECK(pixel(10,10)==1&&pixel(11,10)==1&&pixel(12,10)==2&&pixel(13,10)==2);
+    CHECK(pixel(14,10)==3&&pixel(15,10)==3&&pixel(16,10)==0);
+    sprite(0,10,10,0x20008,1|8|2|16);
+    CHECK(pixel(10,10)==0&&pixel(13,10)==0&&pixel(14,10)==3&&pixel(17,10)==3);
+    CHECK(pixel(18,10)==2&&pixel(21,10)==2&&pixel(22,10)==1&&pixel(25,10)==1);
+    // Clipped edges, screen-relative position under background scroll, 18-bit image wrap.
+    sprite(0,254,239,0x20000,1|2|4);
+    CHECK(pixel(254,239)==1&&pixel(255,239)==1&&pixel(0,239)==0);
+    m.write(0xbf15,5);CHECK(pixel(254,239)==1);m.write(0xbf15,0);
+    vput(0x3ffff,{0x80,0x40});
+    sprite(0,20,20,0xfffff,1);
+    CHECK(pixel(20,20)==1&&pixel(21,21)==1);
+    // Lower index wins. Its behind-background flag hides it, not just
+    // exposing the otherwise obscured higher-index sprite.
+    vput(0x20010,{0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff});
+    sprite(63,30,30,0x20010,1,3);
+    sprite(0,30,30,0x20010,1|64,2);
+    m.vram[0x10000+30*256+30]=4;
+    CHECK(pixel(30,30)==4&&pixel(31,30)==2);
+    sprite(0,30,30,0x20010,1,0);
+    CHECK(pixel(30,30)==0&&pixel(31,30)==0); // palette zero is opaque
+    // No display call is needed for the next-line collision prefetch.
+    m.advance(29*Machine::line_cycles+4);CHECK(m.read(0xbf1d)==0&&m.read(0xbf24)==0);
+    m.advance(252);
+    CHECK(m.read(0xbf1d)==1&&m.read(0xbf24)==0x80&&!(m.pending&128));
+    m.write(0xbf25,2);m.advance(1);CHECK(m.pending&128);
+    m.write(0xbf84,128);CHECK(m.read(0xbf8c)==7);
+    m.write(0xbf88,128);CHECK(m.pending&128);
+    m.write(0xbf25,3);CHECK(m.read(0xbf25)==3&&m.read(0xbf1d)==0&&m.read(0xbf24)==0);
+    m.write(0xbf88,128);CHECK(!(m.pending&128));
+    m.advance(Machine::line_cycles);CHECK(m.read(0xbf1d)==1&&m.read(0xbf24)==0x80&&(m.pending&128));
+    sprite(0,30,30,0x20010,0);sprite(63,30,30,0x20010,0);
+    m.advance(2*Machine::line_cycles);CHECK(m.read(0xbf1d)==1&&m.read(0xbf24)==0x80);
+    m.write(0xbf25,1);m.write(0xbf88,128);CHECK(!(m.pending&128));
+    // All descriptor slots, collision bytes, and three-plus participants.
+    for(unsigned n=0;n<64;++n)sprite(n,60,50,0x20010,1,u8(n+1));
+    CHECK(pixel(60,50)==1);
+    m.advance((50-m.line)*Machine::line_cycles);
+    for(unsigned i=0;i<8;++i){CHECK(m.read(0xbf1d+i)==255);}
+    m.write(0xbf1d,0);CHECK(m.read(0xbf1d)==255); // read-only
+    m.reset();CHECK(m.read(0xbf1d)==0&&m.read(0xbf24)==0&&!(m.pending&128));
+    // Behind-foreground in tile modes uses glyph code, not palette index.
+    for(unsigned i=0;i<256;++i)m.vram[0x3fd00+i*3]=u8(i);
+    vput(0x20010,{0xff,0xff,0xff,0xff,0xff,0xff,0xff,0xff});
+    sprite(5,0,0,0x20010,1|64,3);
+    m.vram[0]=1;m.vram[0x400]=0;m.vram[0x800]=4;m.vram[0x1808]=0x80;
+    m.write(0xbff5,1);CHECK(pixel(0,0)==0&&pixel(1,0)==3);
+    m.write(0xbff5,2);CHECK(pixel(0,0)==0&&pixel(1,0)==0&&pixel(2,0)==3);
+    // Transparent holes never collide even if the sprite rectangles overlap.
+    sprite(5,0,1,0x20000,1);sprite(6,0,1,0x20008,1);
+    vput(0x20000,{0x80,0,0,0,0,0,0,0});vput(0x20008,{0x40,0,0,0,0,0,0,0});
+    m.advance(Machine::line_cycles);CHECK(m.read(0xbf1d)==0);
+    // Blitter writes to the descriptor flags update the active mask too.
+    m.write(0xbf2a,0x55);m.write(0xbf2b,0xf9);m.write(0xbf2c,3);
+    m.write(0xbf2d,1);m.write(0xbf2f,1);m.write(0xbf35,0);m.write(0xbf26,3);
+    m.advance(2);m.write(0xbff5,0);CHECK(pixel(0,1)==0);
+    std::cout<<"64 sprites, priority, 1/2bpp, expansion/flip, clipping, tile foreground, sticky collisions/PIC: PASS\n";
 }
 void gdc_tests(){
     Machine m;m.reset();constexpr u32 base=0x10000;
@@ -233,6 +316,36 @@ void firmware_bitmap_tests(const std::filesystem::path& root){
     CHECK(m.mode==1&&m.console().find("OK")!=std::string::npos);
     std::cout<<"Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS ("<<lit<<" nonblack pixels)\n";
 }
+void firmware_sprite_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);
+    command_ok(m,"CHDIR \"GRAPHICS\"");command_ok(m,"LOAD \"SPACE.BAS\"");
+    command(m,"RUN",2500000);
+    constexpr auto desc=0x3f900;
+    std::array<u8,4> x{};
+    std::array<u8,4> image{};
+    for(unsigned n=0;n<4;++n){
+        const auto d=desc+16*n;
+        CHECK(m.vram[d+5]&1);CHECK(m.vram[d+1]==40+n*40);
+        CHECK(m.vram[d]>0&&m.vram[d]<240&&m.vram[d+3]==0x60);
+        x[n]=m.vram[d];image[n]=m.vram[d+2];
+    }
+    m.run_until(m.cycles+8*Machine::line_cycles*Machine::lines);
+    for(unsigned n=0;n<4;++n){
+        const auto d=desc+16*n;
+        CHECK(m.vram[d]>x[n]&&m.vram[d+2]!=image[n]);
+    }
+    m.run_until(m.cycles+180*Machine::line_cycles*Machine::lines);
+    auto frame=m.render();
+    for(unsigned n=0;n<4;++n){
+        const auto d=desc+16*n;
+        CHECK(m.vram[d]==240);
+        CHECK(frame[(40+n*40)*256+240]==0xffffffff);
+    }
+    CHECK(m.key('X'));m.run_until(m.cycles+3000000);
+    for(unsigned n=0;n<4;++n)CHECK(!(m.vram[desc+16*n+5]&1));
+    CHECK(m.console().find("OK")!=std::string::npos);
+    std::cout<<"Unmodified GRAPHICS/SPACE.BAS movement, animation, pixel render and key exit: PASS\n";
+}
 void firmware_disk_tests(const std::filesystem::path& root){
     Machine m;boot(m,root);
     command(m,"CATALOG");CHECK(m.console().find("TESTS   .   /")!=std::string::npos);
@@ -300,7 +413,7 @@ int main(int argc,char** argv){
         status_tests();
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
-        blitter_tests();gdc_tests();
+        blitter_tests();sprite_tests();gdc_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);
@@ -309,7 +422,7 @@ int main(int argc,char** argv){
             for(char ch:std::string("FOR I=1 TO 3:PRINT I:NEXT\r")){CHECK(m.key(ch));m.run_until(m.cycles+10000);}
             m.run_until(3000000);screen=m.console();CHECK(screen.find(" 1\n 2\n 3\n")!=std::string::npos);
             std::cout<<"Published firmware BASIC boot, arithmetic and FOR/NEXT: PASS\n";
-            firmware_bitmap_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
+            firmware_bitmap_tests(argv[1]);firmware_sprite_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

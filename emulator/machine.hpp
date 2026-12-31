@@ -62,7 +62,13 @@ struct Machine : Bus {
     std::string console() const;
 private:
     u8 vread(u32 address)const{return vram[address&vram_mask];}
-    void vwrite(u32 address,u8 v){vram[address&vram_mask]=v;}
+    // Every guest VRAM writer (including future DMA) must use this path.
+    void vwrite(u32 address,u8 v);
+    u64 sprite_enabled=0,sprite_collisions=0;
+    std::array<u8,width> sprite_owner{};
+    template<class Callback> void sprite_row(unsigned n,unsigned y,Callback&& pixel) const;
+    void sprite_groups(unsigned start,unsigned end);
+    void advance_raster(unsigned elapsed);
     void increment_pointer(){pointer=(pointer+(increment?increment:256))&vram_mask;}
     void on_line();
     void start_blit(u8 value);
