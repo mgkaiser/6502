@@ -10,39 +10,39 @@ Accelerate MGK BASIC and assembly/MGK# applications without putting floating-poi
 
 ## Number formats and stack
 
-- Prefer native Microsoft Binary Format (MBF) compatibility with the actual MGK BASIC build: first verify whether it uses four-byte or five-byte packed floats, its FAC representation, exponent encoding, byte order, rounding, zero, underflow/overflow and error semantics. Five-byte MBF has 8 exponent bits, 1 sign bit, 31 stored fraction bits and an implicit leading bit (32-bit significand); four-byte MBF has 24-bit significand precision. The 8231's own 32-bit float is not MBF.
-- Candidate internal stack: 16 entries, each at least 40 bits (80 bytes total for packed five-byte operands), with a five-bit depth counter. Unpacked working operands may be wider. Specify integer/fixed/float interpretation per operation, including stack representation and width/conversion semantics; decide if explicit type tags are useful. Do not silently reinterpret incompatible formats.
+- Use five-byte (40-bit) native Microsoft Binary Format (MBF) as the architectural storage target, subject to compatibility verification with the actual MGK BASIC build: first verify whether it uses four-byte or five-byte packed floats, its FAC representation, exponent encoding, byte order, rounding, zero, underflow/overflow and error semantics. Five-byte MBF has 8 exponent bits, 1 sign bit, 31 stored fraction bits and an implicit leading bit (32-bit significand); four-byte MBF has 24-bit significand precision. The 8231's own 32-bit float is not MBF.
+- Native operand stack: 16 entries, each 40 bits (80 bytes total for packed five-byte operands), with a five-bit depth counter. Unpacked working operands may be wider. Specify integer/fixed/float interpretation per operation, including stack representation and width/conversion semantics; decide if explicit type tags are useful. Do not silently reinterpret incompatible formats.
 - Stack is LIFO; binary commands consume rhs then lhs and push lhs op rhs. Unary commands replace TOS. DUP, SWAP and DROP manage intermediate results. Detect overflow, underflow, malformed operands and insufficient output capacity before execution; never silently overwrite older entries. Define atomic failure behavior, sticky error reporting and whether a failed operation leaves stack unchanged (preferred).
 - Internal arithmetic candidate: 32-bit significand, 32x32 multiply with 64-bit product, wide intermediate add/subtract, iterative divider, leading-zero detector/barrel shifter, guard/round/sticky bits. Handle exponent range, zero, signs, normalization, cancellation and rounding; no IEEE-754 compatibility requirement unless explicitly added later.
 
 ## Persistent APU scratch-register bank
 
-In addition to the operand stack, provide N indexed, independently addressable numeric scratch slots (initial candidate N=16, R0–R15, 40 bits per slot; 80 bytes of raw storage, excluding tags/validity and control). This is separate from the 16-entry operand stack. Register selectors fit in four bits for the proposed initial bank; determine exact opcode encoding and capability reporting during ISA/API audit. Data format/width rules follow the stack and native MBF contract.
+In addition to the operand stack, provide N indexed, independently addressable numeric scratch slots (N=16, F0–F15, 40 bits per slot; 80 bytes of raw storage, excluding tags/validity and control). This is separate from the 16-entry operand stack. Register selectors fit in four bits for the proposed initial bank; determine exact opcode encoding and capability reporting during ISA/API audit. Data format/width rules follow the stack and native MBF contract.
 
 | Instruction | Proposed operation | Illustrative host CPU cycles |
 |---|---|---:|
-| FPLD Rn, addr | Load packed value from CPU memory directly into slot; bypass stack | 10–13 |
-| FPST Rn, addr | Store slot directly to CPU memory; preserve slot and stack | 10–13 |
-| FPPUSH Rn | Copy slot to stack; preserve slot | 3–4 |
-| FPPOP Rn | Pop stack into slot | 3–4 |
-| FPMOV Rd, Rs | Recommended slot-to-slot copy without stack; packed pair of four-bit selectors possible | 3–4 |
-| FPEXEC #cmd, Rn | Optional register-operand arithmetic form: replace TOS with TOS op Rn, preserving slot; no separate push | TBD |
+| FPLD Fn, addr | Load packed value from CPU memory directly into slot; bypass stack | 10–13 |
+| FPST Fn, addr | Store slot directly to CPU memory; preserve slot and stack | 10–13 |
+| FPPUSH Fn | Copy slot to stack; preserve slot | 3–4 |
+| FPPOP Fn | Pop stack into slot | 3–4 |
+| FPMOV Fd, Fs | Recommended slot-to-slot copy without stack; packed pair of four-bit selectors possible | 3–4 |
+| FPEXEC #cmd, Fn | Optional register-operand arithmetic form: replace TOS with TOS op Fn, preserving slot; no separate push | TBD |
 
 Cycles are architectural estimates for an extended opcode and a byte-wide CPU bus with five-byte operands, no memory waits/contended transactions and APU ready. Not measured. Register-to-register and register/stack transfers can use the internal full-width datapath without CPU RAM traffic; FPLD/FPST retain ordinary multi-byte CPU addressing and transfer overhead. Optional register-operand arithmetic must preserve documented ordering for noncommutative operations and have explicit command/stack effects, error and synchronization semantics.
 
-Example, with Y, X and 40 resident in R0, R1, R2:
+Example, with Y, X and 40 resident in F0, F1, F2:
 ```asm
-        FPLD R0, Y
-        FPLD R1, X
-        FPLD R2, CONST40
+        FPLD F0, Y
+        FPLD F1, X
+        FPLD F2, CONST40
 
-        FPPUSH R0
-        FPPUSH R2
+        FPPUSH F0
+        FPPUSH F2
         FPEXEC #FP_MUL
-        FPPUSH R1
+        FPPUSH F1
         FPEXEC #FP_ADD
-        FPPOP R3
-        FPST R3, RESULT
+        FPPOP F3
+        FPST F3, RESULT
 ```
 Arithmetic portion (FPPUSH through FPPOP) is roughly 24–28 host CPU cycles under preliminary latency assumptions; setup and final memory store are additional. Using already-resident variables/constants avoids repeated memory transfers; compare against direct memory operand paths and measure before fixing timing specifications.
 
@@ -139,3 +139,27 @@ Both languages must automatically use the APU for supported mathematical operati
 4. Prototype trig independently: generate reproducible table offline from high-precision source; test all quadrants, negative/large/tiny angles, endpoints, wrap, extrema, discontinuities, zero and near-zero, random/dense sweeps. Record absolute, relative and ulp error vs high-precision reference, compare BASIC software outputs and characterize worst cases; include complete reduction and conversion error. Compare linear/quadratic/cubic table approaches and alternative engines; decide accuracy threshold before committing table size/format. Validate SINCOS order and resource contention.
 5. Implement automatic hardware-backed arithmetic and math functions in MGK BASIC and native floating-point expressions/intrinsics in MGK# (required language integration above). Preserve BASIC packed storage and FAC/ARG/error conventions; implement compiler stack/call/target ABI. Compare both against software/reference baselines, existing BASIC/geometry demos and arithmetic regressions. Measure end-to-end speed including operand transfers, waiting, error handling and ROM footprint; verify hardware invocation rather than silent software-only execution.
 6. Evaluate reuse with existing MPU/geometry only after standalone correctness and measured performance; verify GDC/VRAM/REU and scheduled video cadence, with rollback to current MPU/firmware. Update ROADMAP checkpoint only when code/build/runtime validation actually occurs.
+
+## Application register architecture (design decision, 2027-01-01)
+
+MGK6502 is the proposed extended CPU name. F0–F15 are sixteen 40-bit application floating-point registers (80 bytes), distinct from the 16-entry 40-bit operand stack (80 bytes). Internal arithmetic may be wider. R0–R15 are reserved names for sixteen 16-bit memory-resident integer registers in 32 contiguous zero-page bytes, separate from KERNAL parameter and scratch space. KERNAL must preserve both application banks. Exact zero-page addresses and ABI require audit; no implementation implied. MGK# prioritizes explicit register declarations, then allocates ordinary floats to F registers and integers to zero page whenever possible, spilling only as necessary.
+
+```mermaid
+flowchart TD
+ CPU[MGK6502] <-->|8-bit operand transfers / commands| FPU[APU]
+ FPU <-->|40-bit| F[16 F registers / 80 bytes]
+ FPU <-->|40-bit| S[16 stack entries / 80 bytes]
+ FPU <--> A[32-bit significand / 64-bit multiply product]
+ CPU <-->|16-bit address / 8-bit data| BUS[System bus]
+ BUS <--> RAM[Main RAM / 48 KiB]
+ RAM --- R[Zero page R0-R15 / 32 bytes]
+ BUS <--> ROM[Banked ROM / 128 KiB]
+ BUS <--> DMA[DMA / REU]
+ BUS <--> GDC[GDC / blitter / affine]
+ DMA <-->|24-bit address| REU[Extended RAM]
+ DMA <--> GDC
+ GDC <-->|18-bit address| VRAM[256 KiB VRAM]
+ GDC --> HDMI[HDMI]
+```
+
+Logical proposed architecture; physical REU/VRAM data transfer widths require RTL audit. CPU memory transfers remain byte-wide.

@@ -52,3 +52,5 @@
   Include new BASIC-defining sources in the checker. Do not refresh hashes
   merely to silence a failing check. The firmware workflow and emulator
   regression both enforce this gate.
+
+- At significant RTL milestones, maintain FPGA utilization/timing history and BOM deltas against the provisional Tang Mega 138K non-Pro target per ROADMAP.md. Report missing synthesis evidence explicitly, warn at 80% resource utilization, escalate at 90% or fit/timing failure, and notify the owner with quantified cost impact before recommending a module change. No purchase or baseline change without approval.

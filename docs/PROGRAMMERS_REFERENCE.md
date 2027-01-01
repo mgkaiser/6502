@@ -1154,7 +1154,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `6502_fpga.v` | `8cf39ca8ee1e634f095ecb4851099c85946011a0` |
 | `6502_simulator.v` | `b2bff4194ff8064f56cb1dde5899663aa401eaf8` |
 | `ALU.v` | `8d05fc03b0f982a556e5fb8ef9b22d0b8de1ee5a` |
-| `affine_blitter.v` | `bd5f0b240bd0fd60676805fb3c777a62c1f1a36e` |
+| `affine_blitter.v` | `27ea902325e2dd2bf1cf8d6671666247e1d1a4c8` |
 | `affine_scanout.v` | `067c766433fe1ec73395fac53be1ef2208d66e98` |
 | `build_basic.py` | `70268e47db7c70a81b784cb46237063a90895f58` |
 | `build_rom.py` | `f14e61768723d78afa3022820f412704e5175251` |
@@ -1202,6 +1202,6 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `video_chip_fpga.v` | `d592b9fa42f944e475a6fd40dbef85a00ce1df92` |
 | `viewport_clip.v` | `155711abea032368003c85d22f6fde4e874d45b8` |
 | `viewport_edge.v` | `c5c2eb9e78e966f9f72479533bf28a1e224e9949` |
-| `vram.v` | `840a3e231f2ae4603347bb7083adc9132170e4ba` |
+| `vram.v` | `c84e46643de791f6fb6f08ee942bc69dd49ca7fa` |
 | `vram_fpga.v` | `61546441f6803279718a7e8312cbddd44cd6e6bb` |
 <!-- audited-sources:end -->

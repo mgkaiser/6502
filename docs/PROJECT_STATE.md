@@ -10,6 +10,7 @@ Verify the current HEAD, branches, PRs and CI with Git/GitHub before acting.
 - One coherent repository, [mgkaiser/6502](https://github.com/mgkaiser/6502), with main as the integration branch. The native C++ emulator, native Verilator reference and board-facing FPGA RTL share guest firmware, SD format and documented ABI.
 - Emulator is the primary interactive/programming environment; Verilator is the functional RTL reference. Further simulator performance tuning is backlog, not the current development goal. Native macOS is much faster than SSH/X11.
 - **Community preview is ON HOLD (owner decision, 2027-01-01).** Continue internal development. No preview preparation/publication, release tag, visibility change, external feedback solicitation or hardware commitment unless the owner explicitly resumes it. [Deferred release checklist](RELEASE_PREVIEW.md).
+- Provisional FPGA sizing target: Tang Mega 138K non-Pro ($120 module; $448.70 complete prototype planning estimate). Track utilization/timing and BOM deltas at hardware milestones; warn at 80%, escalate at 90% or failed fit/timing, report upgrade cost before owner approval. See [roadmap](ROADMAP.md#fpga-capacity-and-cost-tracking-owner-requirement-2027-01-01). Utilization unmeasured.
 - No physical FPGA board is required for current work. No synthesis, timing closure, board bring-up, physical SPI/USB/HDMI or resource-fit acceptance has been claimed.
 - Owner selected the affine engine. V1 list-only $07 affine blitter is
   implemented across the C++ emulator and shared RTL; 35 oracle vectors

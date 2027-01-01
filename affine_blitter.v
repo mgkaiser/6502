@@ -58,12 +58,12 @@ module mgk_affine_blitter(
    assign tx[k]={{2{payload[431+32*k]}},payload[416+32*k+:16]};
    assign ty[k]={{2{payload[447+32*k]}},payload[432+32*k+:16]};
  end endgenerate
- function automatic signed [36:0] cross;
+ function automatic signed [36:0] edge_cross;
    input signed [17:0] ax,ay,bx,by;
    reg signed [35:0] m,n;
-   begin m=ax*by;n=ay*bx;cross={m[35],m}-{n[35],n};end
+   begin m=ax*by;n=ay*bx;edge_cross={m[35],m}-{n[35],n};end
  endfunction
- wire signed [36:0] area=cross(tx[1]-tx[0],ty[1]-ty[0],tx[2]-tx[0],ty[2]-ty[0]);
+ wire signed [36:0] area=edge_cross(tx[1]-tx[0],ty[1]-ty[0],tx[2]-tx[0],ty[2]-ty[0]);
  wire signed [36:0] start_edge[0:2],step_x[0:2],step_y[0:2];
  wire [2:0] top_left,edge_inside;
  reg signed [36:0] edge_value[0:2],edge_row[0:2];
@@ -71,7 +71,7 @@ module mgk_affine_blitter(
    localparam J=(k+1)%3;
    wire signed [17:0] dx=area<0?tx[k]-tx[J]:tx[J]-tx[k];
    wire signed [17:0] dy=area<0?ty[k]-ty[J]:ty[J]-ty[k];
-   wire signed [36:0] initial_edge=cross(tx[J]-tx[k],ty[J]-ty[k],cl-tx[k],ct-ty[k]);
+   wire signed [36:0] initial_edge=edge_cross(tx[J]-tx[k],ty[J]-ty[k],cl-tx[k],ct-ty[k]);
    assign start_edge[k]=area<0?-initial_edge:initial_edge;
    assign step_x[k]=-$signed({{19{dy[17]}},dy});
    assign step_y[k]=$signed({{19{dx[17]}},dx});

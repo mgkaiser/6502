@@ -97,7 +97,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   // Reference renderer latches the next row's parameters at line start.
   // Direct pixel-coordinate evaluation is for the asynchronous simulator;
   // the board renderer uses incremental adds on its independent fetch port.
-  wire [8:0] scan_next_y=raster_y==9'd261?9'd0:raster_y+9'd1;
+  wire [8:0] scan_next_y=raster_y==9'd261 ? 9'd0:raster_y+9'd1;
   reg [8:0] scan_last_y;
   reg [127:0] scan_rows[0:1];
   reg [1:0] scan_valid;
@@ -130,7 +130,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [7:0] scan_color=scan_opaque?mem[scan_addr]:scan_config[16+:8];
   wire [7:0] pixel_index =
       (line_mode == 2'd1) ? (glyph_bit ? foreground : background) :
-      (line_mode == 2'd2) ? multi_index : (line_mode==2'd3?scan_color:mem[pixel_addr]);
+      (line_mode == 2'd2) ? multi_index : (line_mode==2'd3 ? scan_color:mem[pixel_addr]);
 `ifdef MGK1_NO_SPRITES
   wire [7:0] composite_index=pixel_index;
 `else

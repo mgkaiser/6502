@@ -1,15 +1,16 @@
-# MGK-1 affine texture engine — architecture and V1 implementation
+# MGK-1 affine texture engine — blitter, scanout and textured triangles
 
 Status: V1 affine blitter implemented in the C++ emulator and the shared GDC
 RTL used by both simulator and FPGA video backends. Opcode $07 is allocated
-for REU GDC **list records only**; direct opcode $07 remains invalid. No
-MMIO, ROM entry point or BASIC token was added. C++ device oracle (35 vectors)
+for REU GDC **list records only**; direct opcode $07 remains invalid. V1
+added no MMIO, ROM entry point or BASIC token. C++ device oracle (35 vectors)
 and a typed BASIC four-panel demo passed locally against the published ROM.
 User macOS RTL and all CI gates passed on e6c95ca (PR #12), including
 native/board guest differential. The corrected full-bounds demo and installer
-pass C++ testing; requalify the updated guest differential. Physical
-timing/resource fit has not been measured. Phases 2
-and 3 remain designs. See the [programmer reference](PROGRAMMERS_REFERENCE.md)
+pass C++ testing. The phase 2 and first phase 3 candidate adds mode 3
+scanout and list $08 triangles/quad helper; emulator and guest demos pass.
+Requalify RTL/differential CI. Physical timing/resource fit is unmeasured;
+UV-aware 3D integration and projective interpolation remain future work. See the [programmer reference](PROGRAMMERS_REFERENCE.md)
 and [project state](PROJECT_STATE.md).
 
 ## 1. Purpose and staged scope
