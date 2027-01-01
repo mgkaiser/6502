@@ -8,7 +8,7 @@ mkdir -p build/rtl
     git rev-parse HEAD 2>/dev/null || true
     iverilog -V 2>&1 | sed -n '1p'
     verilator --version
-    for tb in rom_bank irq timers reu bus_arbiter math geometry geometry_project geometry_clip geometry_polygon viewport_clip geometry_bulk cpu_speed gdc gdc_list fpga_top fpga_gdc; do
+    for tb in rom_bank irq timers reu bus_arbiter math geometry geometry_project geometry_clip geometry_polygon viewport_clip geometry_bulk cpu_speed gdc gdc_list fpga_top fpga_gdc fpga_video; do
         echo "=== ${tb}_tb ==="
         iverilog -g2012 -I. -s "${tb}_tb" -o "build/rtl/${tb}_tb" "tests/${tb}_tb.v"
         vvp "build/rtl/${tb}_tb"

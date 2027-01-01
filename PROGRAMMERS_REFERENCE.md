@@ -905,7 +905,7 @@ The first complete cross-engine CI run passed ([run 53049245842](https://github.
 | Keyboard/RESTORE, timers, PIC, CPU-speed register | Implemented, approximate timing | Implemented |
 | Blitter | Implemented, instruction-boundary timing | Implemented |
 | Page flip / presentation counters | Implemented; parity qualification pending | Implemented |
-| SDHC SPI and FAT16 | Implemented; BASIC regression 17/17 and persistent reopen passed | Implemented; actual cross-engine persistent test pending |
+| SDHC SPI and FAT16 | Implemented; BASIC regression 17/17 and persistent reopen passed | Implemented; cross-engine persistent image and reload passed |
 | Sprites and collision | Implemented (64 slots, level IRQ, SPACE.BAS tested); sub-scanline timing approximate | Implemented |
 | REU + VRAM DMA | Implemented, 5 commands; BASIC 10/10, KERNAL and four-page slideshow tested; arbitration approximate | Implemented |
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
@@ -920,23 +920,41 @@ and physical FPGA qualification remain pending. The independent emulator uses in
 device deadlines rather than cycle-exact timing. Do not conclude
 unimplemented hardware is working from BASIC startup alone.
 
-**Board-facing FPGA RTL:** `6502_fpga.v` instantiates the shared CPU,
-REU, math, GDC, timer and PIC modules. Its distinct
-`video_chip_fpga.v`/`vram_fpga.v` backend is not yet at full parity:
-legacy mode/map addresses are fixed (bitmap base $00000 unless page
-override, fixed tile/color/glyph maps); extended video controls,
-programmable scroll/split, blitter and collision IRQ are missing;
-sprite flips/behind-foreground and keyboard input also remain gaps.
-Physical SD uses SPI pins rather than a host card model. Board-facing
-clocking uses PIXEL_DIV=4, unlike the native 8 MHz reference.
-Shared GDC/REU behavior is intended to agree, but FPGA-specific
-integration, synthesis, BRAM inference, renderer deadlines and timing
-closure require independent validation. Run `bash native/rtl-test.sh` for
-the shared RTL tests, clocked FPGA top smoke and FPGA-specific
-video/REU/GDC list test, as well as compile/lint of both tops. The
-new FPGA tests are not yet executed on the development host (Icarus and
-Verilator unavailable); they are wired into RTL CI. This is not a claim
-of physical board acceptance or complete FPGA firmware boot support.
+**Board-facing FPGA RTL:** `6502_fpga.v` now routes the same public
+video, keyboard and PIC addresses to the board-facing peripherals. The
+FPGA backend implements programmable bases/maps, 11-bit scroll, split,
+1/2bpp tiles, bitmap wrapping, all 64 sprite descriptors, flip/expansion,
+behind-foreground priority, collision flags/IRQ, and asynchronous
+rectangular copy/fill. No guest register/descriptor allocation changed.
+
+FPGA backgrounds and sprite descriptors are sampled by the synchronous
+renderer one line ahead; a 64-bit collision mailbox transfers completed
+line results into the system-clock sticky flags. The exact cycle at which
+a collision becomes visible may differ from the native raster-group
+implementation. A clear can be followed by a still-in-flight collision.
+The FPGA blitter uses one available port clock per fill byte and three
+(copy read, capture, write) per copy byte; CPU and REU retain priority
+over port accesses, GDC waits for blitter completion. The renderer has
+its own synchronous read port. Software should poll busy rather than
+assume an exact transfer duration. Actual BRAM inference, clocks,
+mailbox CDC constraints and timing closure are not yet qualified.
+
+The FPGA top exposes a logical `keycode[7:0]` input and `keystrobe`
+output synchronous to `clk`: hold bit7 high with the low seven bits
+equal to the requested code until the acceptance strobe, then return
+bit7 low for at least one clock. This is the same 16-byte FIFO and
+RESTORE ($1C) contract as native RTL; the existing external active-low
+RESTORE pin is also retained. The physical MCU/USB input adapter and
+any asynchronous input conditioning are separate board work.
+
+Physical SD uses SPI pins, not a host card model. Board-facing clocking
+uses PIXEL_DIV=4, unlike the native 8 MHz reference. Run
+`bash native/rtl-test.sh` for shared RTL, actual CPU board-top MMIO/keyboard
+tests, FPGA/REU/GDC list integration, and comparative FPGA display
+scanlines including the full 64-sprite overlap case. New tests await CI
+qualification; complete guest firmware boot on the board-facing top,
+synthesis, BRAM inference, physical SD/USB/HDMI and board timing remain
+separate acceptance milestones.
 
 Maintenance rule: **every change that affects guest-visible addresses,
 bit meanings, ABI, memory ownership, file formats, timing or emulator
@@ -969,7 +987,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 
 | Source | Audited blob |
 |---|---|
-| `6502_fpga.v` | `6ebdf6f749f96707483140f6722be33a601320f7` |
+| `6502_fpga.v` | `0a64ebabce7519835174e4839bd40c9748b91dbc` |
 | `6502_simulator.v` | `6307d6377e75c4ab364fc51f816f6f1da4cb8b19` |
 | `ALU.v` | `8d05fc03b0f982a556e5fb8ef9b22d0b8de1ee5a` |
 | `build_basic.py` | `70268e47db7c70a81b784cb46237063a90895f58` |
@@ -1015,9 +1033,9 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `spi_controller.v` | `9326992c93c255fc41ca59ec18790351d86cc1ef` |
 | `timers.v` | `297c8f561637561c7a495b937b89d75ae8d15be6` |
 | `video_chip.v` | `cc5a4ab27c7be1e22d7cd9b77979d19636a95d60` |
-| `video_chip_fpga.v` | `bd83cdf23c3b5c745bdd0a532c4c55945826547f` |
+| `video_chip_fpga.v` | `8f00041371c578ce3a4c0c7e6c786f70ac06e643` |
 | `viewport_clip.v` | `155711abea032368003c85d22f6fde4e874d45b8` |
 | `viewport_edge.v` | `c5c2eb9e78e966f9f72479533bf28a1e224e9949` |
 | `vram.v` | `54e148c1f1ca4308efcb22d726e19e94950ac917` |
-| `vram_fpga.v` | `798846ea04ad69e43047e29d4bb1759da3092b85` |
+| `vram_fpga.v` | `bb8942f9d3679d447f95f417ffe830e7010261cb` |
 <!-- audited-sources:end -->

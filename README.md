@@ -108,7 +108,7 @@ Other I/O is currently unassigned; planned ranges are documented in ROADMAP.md. 
 
 ## Video
 
-256×240 visible pixels, 256 KiB independent VRAM, 256 RGB palette entries (8 bits per channel), 32×30 tile grid, 64 hardware sprite descriptors. The output is ABGR (0xFFBBGGRR). Browser supports programmable map bases, scrolling, raster split, sprite flips/priority, sticky collision flags and rectangular blitter. FPGA parity is incomplete.
+256×240 visible pixels, 256 KiB independent VRAM, 256 RGB palette entries (8 bits per channel), 32×30 tile grid, 64 hardware sprite descriptors. The output is ABGR (0xFFBBGGRR). The native RTL and FPGA renderer implement programmable map bases, scrolling, raster split, sprite flips/priority, sticky collision flags and rectangular blitter. FPGA regression and physical qualification remain separate.
 
 VRAM pointer is 18 bits: $BFF0 low, $BFF1 middle, $BFF2 high (bits 1:0). $BFF3 reads/writes and advances by $BFF4 (zero means 256). Pointer wraps at $40000. $BFF5 selects bitmap (0), 1bpp tile (1), 2bpp tile (2). BASIC MODE 0 uses bitmap base $10000; MODE 1 restores console maps at $04000/$04400/$04800 and font $05000. Hardware reset defaults differ from BASIC configuration.
 
@@ -182,10 +182,7 @@ for both clocks. Default FPGA PIXEL_DIV=4 gives approximately 19.43 MHz system, 
 The FPGA backend separates general VRAM, descriptor bytes and RGB palette,
 uses synchronous dual-clock general VRAM accesses, and prepares both
 background and sprite lines in alternating four-lane buffers. Sprite glyph
-fetches may address any VRAM region. Worst-case 2bpp line scheduling uses
-256 clear clocks + 832 tile clocks + 1280 sprite clocks + completion,
-well within 4944 clocks. Background and sprite changes are sampled one
-line ahead; palette remains live. FPGA lacks the browser keyboard and extended video controls; BASIC console is browser-only.
+fetches may address any VRAM region. At most 33 tile fetches per scrolled line, 256 clear clocks, 256 tile pixel clocks, 64 expanded sprites (20 clocks each) and line setup/completion fit the 4944-clock schedule by construction; the new regression checks the full overlap case. Background controls are sampled one line ahead; palette remains live. The board top exposes the same logical keyboard FIFO handshake and external RESTORE. The physical MCU USB adapter and full BASIC boot on the board-facing top remain qualification work.
 This is an experimental RTL implementation, not a verified board bitstream.
 PLL, board constraints, VGA timing adaptation, clock-domain timing checks,
 synthesis and simulation are still required.
