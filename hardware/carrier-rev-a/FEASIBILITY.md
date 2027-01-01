@@ -62,6 +62,12 @@ Provisional 150 x 100 mm four-layer carrier (not enclosure commitment). Top laye
 | Expansion allowance | 16 | Provisional GPIO reserve |
 | **Total** | **59** | Excludes dedicated JTAG, supply/grounds, module internal DDR signals, clock resources; validate banks rather than just count pins |
 
+### 3D-printed enclosure (required)
+
+Design a custom two-piece 3D-printable case after the board outline, connector positions, mounting holes and maximum module/heatsink heights are verified. Provide editable parametric CAD source and exported STL/3MF files (STEP where practical), printable without exotic tooling. Prefer ventilated PETG or suitable temperature-resistant material, a removable lid, nonconductive supports, standoffs/fasteners or heat-set inserts, accessible SD card, USB, video, audio, power, switches and LEDs; allow access for service and module replacement. Validate cable clearance, connector retention, airflow and temperature under sustained load, and fit a prototype before release. Do not assume printed material provides electrical shielding or safety certification; use the external regulated supply.
+
+BOM CASE allocation stays $10/$20/$40 low/base/high for printing material or local print service plus mounting hardware; actual print mass, material and outsourced pricing TBD. This replaces the generic enclosure line, not an additional duplicate charge. No case geometry or print files yet.
+
 ## 4. Estimated cost (USD, one working prototype)
 
 Companion CSV is an editable planning BOM, not a production purchase list. Quantities are per system except PCB fabrication and freight (one five-board lot), and optional debugger tools. Specific component price anchors: [RP2040 Pico $4.59](https://www.digikey.com/en/products/detail/raspberry-pi/SC0915/13624793), [USB2514B-I/M2 $3.17](https://www.digikey.com/en/products/detail/microchip-technology/USB2514B-I-M2/5639468). PCB allowance is informed by [fabricator options](https://jlcpcb.com/features/4-layer-pcb) and [example 150x100mm price grid](https://circuitwish.com/pcb-cost/jlcpcb.html); $2 advertised small-board promo is not used. [Assembly setup/cost terms](https://jlcpcb.com/help/article/pcb-assembly-faqs) inform planning range only. Other part prices are allowances pending schematic and actual quotes. No labor value for our design time, tax/tariffs, new display, second prototype spin, external transmitter or unproven extra memory. Freight separate to avoid double counting; pad/tool costs excluded from base. 
