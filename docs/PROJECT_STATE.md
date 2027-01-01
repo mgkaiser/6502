@@ -23,8 +23,9 @@ Verify the current HEAD, branches, PRs and CI with Git/GitHub before acting.
   PR #12 merged. Current branch feature/affine-scanout-triangles adds mode 3
   per-line VRAM texture scanout ($BF4A–59), GDC $08 textured triangles,
   convex-quad helper and ROAD/QUAD demos. Local emulator oracle and scanout
-  regressions pass; independent RTL tests added and CI pending. Hardware
-  remains unqualified. Next: UV-aware 3D, BASIC wrappers, projective/strip
+  regressions pass; both Linux and macOS [RTL jobs](https://github.com/mgkaiser/6502/actions/runs/53206479574) and firmware
+  build passed e3c0e04. Full guest differential pending. Physical hardware
+  remains unqualified; capacity unmeasured, prototype BOM unchanged. Next: UV-aware 3D, BASIC wrappers, projective/strip
   mapping, and a raycast benchmark.
   Owner requires [first-class BASIC access for all implemented hardware](BASIC_EXTENSIONS_PLAN.md),
   in parallel with these stages. FPU, MGK#, expansion and hardware remain proposals.

@@ -854,6 +854,12 @@ static void command(Machine& m,const std::string& text,u64 settle=3000000){
 }
 static void command_ok(Machine& m,const std::string& text){
     command(m,text);auto screen=m.console();
+    // FAT allocation scans more clusters as the committed SD seed grows.
+    // Poll for the actual guest prompt instead of assuming three million
+    // cycles suffices; preserve a bounded failure deadline.
+    for(unsigned i=0;i<70&&screen.find(text+"\n\nOK\n")==std::string::npos;++i){
+        m.run_until(m.cycles+100000);screen=m.console();
+    }
     if(screen.find(text+"\n\nOK\n")==std::string::npos)
         throw std::runtime_error("BASIC command did not complete: "+text+"\n"+screen);
 }

@@ -9,7 +9,8 @@ User macOS RTL and all CI gates passed on e6c95ca (PR #12), including
 native/board guest differential. The corrected full-bounds demo and installer
 pass C++ testing. The phase 2 and first phase 3 candidate adds mode 3
 scanout and list $08 triangles/quad helper; emulator and guest demos pass.
-Requalify RTL/differential CI. Physical timing/resource fit is unmeasured;
+Both Linux and macOS RTL suites and firmware build passed at e3c0e04.
+Full guest differential is separate. Physical timing/resource fit is unmeasured;
 UV-aware 3D integration and projective interpolation remain future work. See the [programmer reference](PROGRAMMERS_REFERENCE.md)
 and [project state](PROJECT_STATE.md).
 
@@ -250,8 +251,9 @@ Current candidate checks: 12 independent triangle vectors (including shared
 edge, reversed winding, extreme coordinates, key, invalid and truncated
 records); scanout public-register transaction and full RGB line comparison
 between both RTL backends, including split, sprite priority, wrap/clamp,
-shadow lock and disable. Emulator tests pass locally. The new RTL tests
-are wired into CI; physical qualification remains open.
+shadow lock and disable. Emulator tests pass locally. The new RTL tests passed on both Linux and macOS at e3c0e04,
+including both 12-vector triangle runs and the 256-pixel line comparisons.
+Physical qualification remains open.
 
 Run original demos from repository root:
 ```sh

@@ -1062,8 +1062,8 @@ community preview release candidate.
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons | Implemented; LIST.BAS 5/5, KERNAL and rectangle/triangle demo tested | Implemented |
 | GDC affine list $07 | Implemented; 35 oracle vectors and typed demo pass locally | Both actual video/REU backends passed 35 oracle vectors on user macOS e6c95ca; updated demo guest differential pending |
-| GDC textured triangle $08 | 12 oracle vectors pass locally | Shared RTL and FPGA-backend regression added, CI/board qualification pending |
-| Affine scanout mode 3 | Functional frame, split, commit and address-mode tests pass locally | Independent board renderer path and RGB comparison regression added; deadline/physical qualification pending |
+| GDC textured triangle $08 | 12 oracle vectors pass locally | Both actual RTL video/REU backends passed 12 oracle vectors in Linux/macOS CI at e3c0e04; physical qualification pending |
+| Affine scanout mode 3 | Functional frame, split, commit and address-mode tests pass locally | Linux/macOS CI at e3c0e04 passed full-line RGB comparison of actual board and native RTL, including sprite priority; physical timing/fit pending |
 | Math accelerator (integer, Q8.8, trig) | Implemented; all 8 commands, 256 trig phases, original BASIC hardware tests 6/6 and 5/5, KERNAL wrappers | Implemented |
 | REU geometry (including automatic scene submit/present) | Implemented; bulk, polygon, scene, object, lighting, sorted and auto modes; CAMERA.PRG tested; timing approximate | Implemented; sorted-object stride corrected, RTL CI aa73021 passed; physical board qualification pending |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
