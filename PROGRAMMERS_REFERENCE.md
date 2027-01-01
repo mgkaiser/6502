@@ -951,8 +951,7 @@ Physical SD uses SPI pins, not a host card model. Board-facing clocking
 uses PIXEL_DIV=4, unlike the native 8 MHz reference. Run
 `bash native/rtl-test.sh` for shared RTL, actual CPU board-top MMIO/keyboard
 tests, FPGA/REU/GDC list integration, and comparative FPGA display
-scanlines including the full 64-sprite overlap case. New tests await CI
-qualification; complete guest firmware boot on the board-facing top,
+scanlines including the full 64-sprite overlap case. RTL CI passed on 57f3f13 ([run 53077162976](https://github.com/mgkaiser/6502/actions/runs/53077162976)): actual CPU MMIO/FIFO/NMI, GDC/REU integration, fill/copy arbitration, five exact 256-pixel scanlines and the full 64-sprite collision bitmap. Complete guest firmware boot on the board-facing top,
 synthesis, BRAM inference, physical SD/USB/HDMI and board timing remain
 separate acceptance milestones.
 

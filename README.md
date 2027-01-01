@@ -144,7 +144,7 @@ Bitmap wraps at 256x240; tile coordinates wrap at programmed map dimensions. Sof
 
 Extended index $1B selects split scanline; $1C bit 7 enables split, bits 1:0 select mode at and below that line. Sprite flag bit 6 places sprite behind opaque background (nonzero bitmap index or nonzero tile glyph code). Sprite priority is resolved before background masking. $1D–$24 read sticky sprite collision bits, bit 0 of $1D is sprite 0. Write $25 bit 0 to clear all collisions; bit 1 enables level IRQ while any collision is set. Collisions count opaque sprite overlap regardless of background priority.
 
-Blitter: $26 write bit 0 starts, bit 1 selects fill (otherwise forward copy); read bit 0 busy. $27–29 source, $2A–2C destination, $2D–2E width, $2F–30 height, $31–32 source stride, $33–34 destination stride, $35 fill byte. All multibyte values little endian; addresses wrap at 256 KiB. Zero dimensions do nothing. CPU VRAM accesses take precedence; overlapping copies are forward only. Parameters latch on start. Poll busy before starting another operation. Browser RTL only; FPGA parity and verification pending.
+Blitter: $26 write bit 0 starts, bit 1 selects fill (otherwise forward copy); read bit 0 busy. $27–29 source, $2A–2C destination, $2D–2E width, $2F–30 height, $31–32 source stride, $33–34 destination stride, $35 fill byte. All multibyte values little endian; addresses wrap at 256 KiB. Zero dimensions do nothing. CPU VRAM accesses take precedence; overlapping copies are forward only. Parameters latch on start. Poll busy before starting another operation. Both RTL backends implement this interface; FPGA copy uses three system clocks per byte when unblocked and fill one. Poll busy; physical timing closure remains outstanding.
 
 
 ## Interrupts
@@ -182,7 +182,7 @@ for both clocks. Default FPGA PIXEL_DIV=4 gives approximately 19.43 MHz system, 
 The FPGA backend separates general VRAM, descriptor bytes and RGB palette,
 uses synchronous dual-clock general VRAM accesses, and prepares both
 background and sprite lines in alternating four-lane buffers. Sprite glyph
-fetches may address any VRAM region. At most 33 tile fetches per scrolled line, 256 clear clocks, 256 tile pixel clocks, 64 expanded sprites (20 clocks each) and line setup/completion fit the 4944-clock schedule by construction; the new regression checks the full overlap case. Background controls are sampled one line ahead; palette remains live. The board top exposes the same logical keyboard FIFO handshake and external RESTORE. The physical MCU USB adapter and full BASIC boot on the board-facing top remain qualification work.
+fetches may address any VRAM region. At most 33 tile cells (18 fetch clocks/cell in 2bpp) per scrolled line, 256 clear clocks, 256 tile pixel clocks, 64 expanded sprites (20 clocks each) and line setup/completion fit the 4944-clock schedule by construction; CI verified the full overlap case and five scanlines against native RTL. Background controls are sampled one line ahead; palette remains live. The board top exposes the same logical keyboard FIFO handshake and external RESTORE. The physical MCU USB adapter and full BASIC boot on the board-facing top remain qualification work.
 This is an experimental RTL implementation, not a verified board bitstream.
 PLL, board constraints, VGA timing adaptation, clock-domain timing checks,
 synthesis and simulation are still required.
