@@ -17,19 +17,6 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   output auto_ready,auto_done,auto_error;
   input auto_present;
   input [1:0] auto_page;
-  wire raster_ready,raster_done,raster_error;
-  reg auto_active,auto_wait_flip,auto_bad;
-  reg [1:0] auto_target;
-  wire auto_reject=auto_present&&(auto_page==active_page||auto_page==3);
-  assign auto_ready=raster_ready&&!flip_pending&&!auto_active;
-  assign auto_done=auto_active&&(auto_wait_flip?(!flip_pending&&flip_done):(!auto_present&&raster_done));
-  assign auto_error=auto_active&&(raster_error||auto_bad);
-  always @(posedge clk)begin
-    if(reset)begin auto_active<=0;auto_wait_flip<=0;auto_target<=0;auto_bad<=0;end
-    else if(auto_start&&auto_ready)begin auto_active<=1;auto_wait_flip<=0;auto_target<=auto_page;auto_bad<=auto_reject;end
-    else if(auto_done||auto_error)begin auto_active<=0;auto_wait_flip<=0;end
-    else if(auto_active&&auto_present&&raster_done)auto_wait_flip<=1;
-  end
   input dma_request,dma_we;
   input [17:0] dma_addr;
   input [7:0] dma_din;
@@ -45,24 +32,39 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   output reg nmi, irq;
   output vblank_event, raster_event, collision_event;
   input irq_ack;
+  wire raster_ready,raster_done,raster_error;
+  reg auto_active,auto_wait_flip,auto_bad;
+  reg [1:0] auto_target;
+  reg [1:0] flip_page,active_page;
+  reg flip_pending,flip_done,flip_override;
+  wire auto_reject=auto_present&&(auto_page==active_page||auto_page==3);
+  assign auto_ready=raster_ready&&!flip_pending&&!auto_active;
+  assign auto_done=auto_active&&(auto_wait_flip?(!flip_pending&&flip_done):(!auto_present&&raster_done));
+  assign auto_error=auto_active&&(raster_error||auto_bad);
+  always @(posedge clk)begin
+    if(reset)begin auto_active<=0;auto_wait_flip<=0;auto_target<=0;auto_bad<=0;end
+    else if(auto_start&&auto_ready)begin auto_active<=1;auto_wait_flip<=0;auto_target<=auto_page;auto_bad<=auto_reject;end
+    else if(auto_done||auto_error)begin auto_active<=0;auto_wait_flip<=0;end
+    else if(auto_active&&auto_present&&raster_done)auto_wait_flip<=1;
+  end
+  reg [7:0] ext_data [0:57];
+  wire collision_any;
   assign collision_event = ext_data[37][1] && collision_any;
   reg nmi_enable, irq_enable;
   reg [7:0] irq_line;
   reg [8:0] previous_vpos;
+  wire [8:0] hpos, vpos;
   wire new_line = (vpos != previous_vpos);
   assign vblank_event = new_line && vpos == 9'd240;
   assign raster_event = new_line && vpos < 9'd240 && vpos == {1'b0, irq_line};
 
   wire display_on;
-  wire [8:0] hpos, vpos;
   wire [7:0] vram_cpu_data;
 
   // VRAM address pointer and byte-advance register.
   reg [17:0] vram_address;
   reg [7:0] vram_advance;
   reg [1:0] display_mode;
-  reg [1:0] flip_page,active_page;
-  reg flip_pending,flip_done,flip_override;
   reg [31:0] frame_count, frame_snapshot, missed_count, missed_snapshot;
   reg [2:0] present_interval, present_phase;
   wire present_boundary = present_phase == 0;
@@ -88,7 +90,6 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
       end
     end
   end
-  reg [7:0] ext_data [0:57];
   integer e;
   wire [17:0] bitmap_base = {ext_data[2][1:0],ext_data[1],ext_data[0]};
   wire [17:0] char_base = {ext_data[5][1:0],ext_data[4],ext_data[3]};
@@ -116,7 +117,6 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
     end
   end
   wire [7:0] collisions;
-  wire collision_any;
   wire [2:0] collision_select = reg_addr[2:0] - 3'd5;
   wire blit_busy;
   wire collision_clear = cs && we && reg_addr==8'h25 && din[0];
@@ -124,6 +124,7 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   wire [17:0] vram_increment =
       (vram_advance == 8'h00) ? 18'd256 : {10'b0, vram_advance};
 
+  wire [7:0] gdc_data,gdc_dout;
   // Undefined registers read as $FF; writes are ignored.
   assign dout =
       (reg_addr == 8'h40) ? {5'b0,present_interval} :
@@ -214,7 +215,6 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   assign dma_dout = vram_cpu_data;
   wire gdc_request,gdc_grant;
   wire [17:0] gdc_addr;
-  wire [7:0] gdc_data,gdc_dout;
   assign gdc_grant = !reset && gdc_request && !dma_grant && !vram_cpu_write && !vram_cpu_read && !blit_busy;
 `ifdef MGK1_NO_GDC
   assign gdc_request=0; assign gdc_addr=0; assign gdc_data=0; assign gdc_dout=8'hff;
