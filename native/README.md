@@ -171,9 +171,10 @@ not failures unless they violate the tested guest behavior.
 Each script replaces the familiar `build/results.txt`, so the same SCP
 command continues to work. CI runs native and board pairwise comparisons as
 separate jobs; both use the emulator as the common oracle and the same
-committed ROM and SD preload. Board firmware acceptance requires the
-board job to pass; no synthesis, physical SD/USB/HDMI or board timing
-claim is implied. The full dual-clock test can be substantially slower
+committed ROM and SD preload. The board boot-only and full firmware gates passed on the user's native
+macOS Verilator 5.054 at e954723; both pairwise
+[Linux CI jobs](https://github.com/mgkaiser/6502/actions/runs/53171845690) passed. No synthesis,
+physical SD/USB/HDMI or board timing claim is implied. The full dual-clock test can be substantially slower
 than the native or emulator regression.
 
 For subsystem benchmarks, run `bash native/benchmark-isolation.sh` or `bash native/benchmark-geometry.sh`. Record the Verilator version and machine alongside results.

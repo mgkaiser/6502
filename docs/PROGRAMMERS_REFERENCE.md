@@ -766,7 +766,7 @@ backups. Existing images do not automatically receive new preload
 files. Headless/scripted/bounded tests use volatile media unless
 `--sd-image PATH` is explicitly specified; `--volatile-sd` requests a
 fresh copy. This is host backing, not a different guest filesystem API.
-The native RTL↔emulator isolated cross-engine handoff has passed differential CI. Board-top SPI-backed handoff is a separate qualification gate below.
+Both native RTL↔emulator and board-top SPI-backed isolated cross-engine handoffs passed differential CI; see the board-facing qualification below.
 
 ## 10. BASIC and native application development
 
@@ -928,11 +928,31 @@ sprite endpoints and rendered pixels, and all four DMASHOW transfer pages
 with key exit/palette restoration. Tests use bounded waits and the same
 stable log path.
 
-Qualification status: the test harness is introduced by this change.
-The independent emulator workload can be run without Verilator, but
-FPGA/native acceptance requires an actual Verilator run. Do not infer
-board-top success from a successful emulator run or from the older
-peripheral tests. Synthesis and physical board qualification remain separate.
+**Qualification status — passed (2027-01-01):**
+
+On 2027-01-01, the user-provided native macOS log for `e954723`
+(Verilator 5.054) passed both the board boot-only gate and the complete
+board-facing differential suite. All 43 BASIC assertions passed on both
+engines. Both 61,440-byte CAMERA pages and both 44-byte REU command
+lists, all four 61,440-byte DMASHOW pages, the 61,440-byte GDCLIST
+indexed framebuffer, 184,320-byte actual GDCLIST RGB raster, 25-byte
+GDCLIST input and completion status matched. SPACE movement, animation,
+four displayed endpoint pixels, glyph bytes and key exit passed.
+Initial, saved and post-cleanup 4 MiB SD images matched byte-for-byte in
+both the boot-only and full tests, including opposite-engine reopen,
+LOAD/RUN, DELETE, RMDIR and CATALOG. During the full board workload the
+external SPI pins carried 1,567,736 selected rising edges; opposite-engine
+reopen used another 181,997 selected rising edges.
+The [Linux differential CI](https://github.com/mgkaiser/6502/actions/runs/53171845690) also passed both the
+native-reference and board-facing firmware jobs on that same commit;
+the emulator, shared/FPGA RTL (including macOS), and BASIC firmware
+workflows all passed.
+
+These results qualify the tested firmware and guest workloads across
+the three simulated execution targets. They do not establish cycle-exact
+timing, all future peripheral behavior, synthesis, BRAM inference, or
+physical FPGA/SD/USB/HDMI operation. Re-run the acceptance gates on the
+community preview release candidate.
 
 ## 12. Compatibility and maintenance
 
@@ -989,10 +1009,11 @@ Physical SD uses SPI pins, not a host card model. Board-facing clocking
 uses PIXEL_DIV=4, unlike the native 8 MHz reference. Run
 `bash native/rtl-test.sh` for shared RTL, actual CPU board-top MMIO/keyboard
 tests, FPGA/REU/GDC list integration, and comparative FPGA display
-scanlines including the full 64-sprite overlap case. RTL CI passed on 57f3f13 ([run 53077162976](https://github.com/mgkaiser/6502/actions/runs/53077162976)): actual CPU MMIO/FIFO/NMI, GDC/REU integration, fill/copy arbitration, five exact 256-pixel scanlines and the full 64-sprite collision bitmap. The new full-firmware differential target is the gate for complete guest
-boot and SPI media behavior on the board-facing top. Until its Verilator
-run is green, full-firmware acceptance remains unqualified. Synthesis,
-BRAM inference, physical SD/USB/HDMI and board timing remain separate
+scanlines including the full 64-sprite overlap case. RTL CI passed on 57f3f13 ([run 53077162976](https://github.com/mgkaiser/6502/actions/runs/53077162976)): actual CPU MMIO/FIFO/NMI, GDC/REU integration, fill/copy arbitration, five exact 256-pixel scanlines and the full 64-sprite collision bitmap. The full-firmware differential target passed on the board-facing top in
+Linux CI and the user's native macOS Verilator run on e954723 (see above).
+The tested original firmware boots with real modeled SPI pin traffic,
+keyboard, graphics, sprites, DMA and persistent media. Synthesis, BRAM
+inference, physical SD/USB/HDMI and board timing remain separate
 acceptance milestones.
 
 **Host toolchain portability:** a macOS Icarus Verilog 13.0 run stopped at

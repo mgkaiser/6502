@@ -24,14 +24,28 @@ require the owner's approval after the release checklist is reviewed.
 | Release hygiene | Versioned artifacts tied to a tested commit, consistent generated ROM/SD inputs, basic install/smoke checks, checksums, known issues, no personal SD data, credentials or local-home paths. Explain how to report OS/version, build, reproduction steps, screenshots and `build/results.txt`. |
 | Licensing and provenance | Verify permission to distribute all source, generated firmware, upstream BASIC components, CPU core, fonts, examples, SD assets and packaged dependencies. Establish the project's license and third-party notices before publishing; do not assume that repository access or upstream availability grants redistribution permission. Owner selects the project license after review. If rights are unclear, omit affected artifacts or use separately permitted build inputs. |
 
+## Qualification checkpoint — 2027-01-01
+
+**Existing feature simulation qualification: passed at e954723.** The
+user's native macOS FPGA-top log and the
+[Linux native + board differential CI](https://github.com/mgkaiser/6502/actions/runs/53171845690) passed
+both boot/storage and full graphics workloads. All 43 BASIC assertions,
+both CAMERA indexed pages and lists, all four DMASHOW indexed pages,
+GDCLIST indexed and RGB frames, sprite checks, and initial/saved/cleaned
+4 MiB SD images matched; the engines reopened and cleaned each other's
+cards. BASIC firmware, emulator and both shared/FPGA RTL platform jobs
+also passed. This is not physical-board certification. Merge the
+qualified changes into main, then repeat the gates on the release
+candidate. The next work is steps 3–4 below, not additional accelerators.
+
 ## Immediate implementation order
 
-1. Board-facing FPGA simulation: run the new headless Verilator wrapper of
+1. **Initial qualification passed:** Board-facing FPGA simulation: run the new headless Verilator wrapper of
    `top_fpga` with phase-related clocks, real board SPI pins attached to the
    simulated card, keyboard handshake and isolated SD backing. First qualify
    `bash native/fpga-test.sh --boot-only`; correct any demonstrated firmware
    boot, SD or keyboard integration defects.
-2. Run `bash native/differential-test.sh` and `bash native/fpga-test.sh` in
+2. **Initial qualification passed:** Run `bash native/differential-test.sh` and `bash native/fpga-test.sh` in
    full. The shared workload includes CAMERA, GDC lists, sprites and DMA,
    indexed/RGB data and opposite-engine persistent-card handoff. Compare
    guest outcomes, not wall-clock timings or FPS. Keep
