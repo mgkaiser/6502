@@ -1037,5 +1037,5 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `viewport_clip.v` | `155711abea032368003c85d22f6fde4e874d45b8` |
 | `viewport_edge.v` | `c5c2eb9e78e966f9f72479533bf28a1e224e9949` |
 | `vram.v` | `54e148c1f1ca4308efcb22d726e19e94950ac917` |
-| `vram_fpga.v` | `bb8942f9d3679d447f95f417ffe830e7010261cb` |
+| `vram_fpga.v` | `60c94424051489d145aa9fa51ae12e0765e2a0f2` |
 <!-- audited-sources:end -->

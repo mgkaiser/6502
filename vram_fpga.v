@@ -131,7 +131,7 @@ module VRAM_fpga(
  end
 
  reg [8:0] last_y,target_y;
- wire [8:0] next_y=raster_y==9'd261?9'd0:raster_y+9'd1;
+ wire [8:0] next_y=raster_y==9'd261 ?9'd0:raster_y+9'd1;
  reg [1:0] mode;
  // Capture mode, bases and scrolling at line start. Changes during a
  // line may tear; identical static content is independent of host timing.
@@ -227,7 +227,7 @@ module VRAM_fpga(
    bg_write(tcol,tc!=0);x<=x+1;
    if(x==255)begin sn<=63;state<=SLOAD;end
    else if(tile_x==7)begin
-     tile_col<=tile_col==line_mw-9'd1?9'd0:tile_col+9'd1;
+     tile_col<=tile_col==line_mw-9'd1 ?9'd0:tile_col+9'd1;
      field<=0;state<=TREQ;
    end
  end
