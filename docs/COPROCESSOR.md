@@ -1,6 +1,6 @@
 # MGK-1 floating-point coprocessor (APU)
 
-**Status: proposed subproject, design only (2026-12-31).** No RTL, opcode assignments, register allocation, firmware changes, synthesis results or performance claims are implied. ROADMAP.md remains the project-level source of truth.
+**Status: proposed subproject, design only (2026-12-31).** No RTL, opcode assignments, register allocation, firmware changes, synthesis results or performance claims are implied. [ROADMAP.md](ROADMAP.md) remains the project-level source of truth.
 
 ## Goals and architectural precedent
 

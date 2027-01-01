@@ -1,0 +1,76 @@
+# MGK-1 community preview (software-first)
+
+## Objective
+
+Make MGK-1 accessible to retrocomputer developers, BASIC/assembly programmers,
+FPGA enthusiasts and game/demo authors **before committing to physical hardware**.
+The first public preview is a usable simulated computer and an invitation to
+review the architecture, not a claim of a production-ready board. Do not order
+the FPGA module, fabricate a carrier or order a case for this milestone.
+
+Use a clearly labeled preview tag (proposed: `preview-1`); keep the existing
+firmware build numbering. Actual publication and repository visibility changes
+require the owner's approval after the release checklist is reviewed.
+
+## Release gates
+
+| Gate | Acceptance |
+|---|---|
+| One coherent source tree | Build from a clean checkout of main; ROM/SD fixture, emulator, native Verilator reference, FPGA top, programmer reference and tests use the same documented guest ABI. Preserve known timing differences. |
+| Usable emulator | Native macOS and Linux startup, keyboard, stable display modes, BASIC prompt, sprites, math/geometry demos and SD save/load. Linux SDL CI and Apple Silicon host evidence are already available; rerun on the release candidate. |
+| Portable install | Tested quick start with few dependencies, source archive and convenient packaged emulator for supported hosts where redistribution permits. Verify clean-machine startup; Windows/WSL2 is optional and must be labeled tested or untested. No FPGA toolchain needed for ordinary emulator users. |
+| Existing capability qualification | All four CI gates green: emulator, shared/FPGA RTL, emulator↔native differential, firmware. Retain byte-identical indexed frame/list and SD comparisons. A separate board-facing Verilator harness should boot original BASIC over simulated SPI, accept keyboard commands, save/reload and exercise the existing graphics workloads. If that qualification is blocked, explicitly disclose the gap and obtain owner approval before releasing an emulator-only preview. |
+| Learnability | Plain-language quick start, controls, sample BASIC and ca65 programs, directory navigation (CHDIR "GRAPHICS"), demo instructions and screenshots; canonical memory/zero-page/I/O/VRAM/KERNAL reference. Document the BASIC and assembly build paths, SD persistence, and safe isolated tests. |
+| Release hygiene | Versioned artifacts tied to a tested commit, consistent generated ROM/SD inputs, basic install/smoke checks, checksums, known issues, no personal SD data, credentials or local-home paths. Explain how to report OS/version, build, reproduction steps, screenshots and `build/results.txt`. |
+| Licensing and provenance | Verify permission to distribute all source, generated firmware, upstream BASIC components, CPU core, fonts, examples, SD assets and packaged dependencies. Establish the project's license and third-party notices before publishing; do not assume that repository access or upstream availability grants redistribution permission. Owner selects the project license after review. If rights are unclear, omit affected artifacts or use separately permitted build inputs. |
+
+## Immediate implementation order
+
+1. Board-facing FPGA simulation: build a headless Verilator wrapper of
+   `top_fpga` with phase-related clocks, real board SPI pins attached to the
+   simulated card, keyboard handshake and isolated SD backing. Boot the
+   unmodified ROM to BASIC and verify the basic disk and keyboard workflows.
+2. Run the shared regression and graphics programs on all applicable execution
+   targets (including CAMERA, GDC lists, sprites and DMA). Compare guest
+   results at meaningful milestones, not wall-clock timings or FPS. Keep
+   `build/results.txt` stable.
+3. Finish clean-checkout setup, demo catalog, programming examples, release
+   packaging and documentation; test with people who did not build MGK-1.
+4. Audit licensing and distribution assets, prepare the preview tag and release
+   notes, and present the release candidate checklist to the owner.
+5. After explicit approval, publish the GitHub preview and collect feedback.
+   Prioritize crashes, reproducibility, ABI or rendering differences,
+   usability and programmer workflow before additional accelerators.
+
+## Feedback to request
+
+- Is the install/first-launch process clear? Does BASIC feel responsive?
+- Can programmers create and save their own BASIC and assembly programs?
+- Are graphics, sprite, DMA and geometry APIs coherent and useful?
+- What should be improved in the programmer reference, sample programs and
+  workflow? What compatibility or performance problems occur on other hosts?
+- Would the proposed physical I/O, expansion, case, FPGA resources and cost
+  make an appealing machine? Invite critique of the preliminary carrier BOM
+  and architecture, without taking orders or promising a delivery date.
+
+Track reproducible defects and design proposals separately in GitHub issues.
+Use feedback to prioritize the next milestone, not as a reason to change
+published ABI casually.
+
+## Explicitly not release blockers
+
+- Physical FPGA purchase, PCB fabrication, case printing, USB MCU integration,
+  actual HDMI/SD board bring-up, and physical acceptance.
+- Physical synthesis/BRAM/resource/timing closure. Low-risk, no-hardware
+  synthesis and timing feasibility work can proceed in parallel when the
+  selected device/toolchain is available; report as unqualified until tested.
+- New affine engine, floating-point coprocessor, 65CE02 extensions, MGK#,
+  sound extensions and other planned features. Keep these proposals visible
+  but outside the preview freeze unless a blocker requires them.
+
+## Hardware decision gate after preview
+
+Review community feedback, freeze the core feature/ABI baseline, confirm
+selected FPGA resource headroom, clocks and timing, reconcile BOM and
+electrical/mechanical constraints, and approve the costs before ordering or
+fabricating hardware. The preview is not a hardware preorder or commitment.

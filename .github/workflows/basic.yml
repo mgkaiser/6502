@@ -55,8 +55,9 @@ jobs:
             git reset --hard origin/main
             cp basic_build/rom.hex basic_build/rom_init.vh \
                 basic_build/rom_banks_init.vh basic_build/sd_tests_init.vh .
-            cp basic_build/ROM_MAP.md .
-            git add ROM_MAP.md rom.hex rom_init.vh rom_banks_init.vh sd_tests_init.vh
+            mkdir -p docs
+            cp basic_build/ROM_MAP.md docs/ROM_MAP.md
+            git add docs/ROM_MAP.md rom.hex rom_init.vh rom_banks_init.vh sd_tests_init.vh
             if git diff --cached --quiet; then
               echo "Published ROM files are already current."
               exit 0

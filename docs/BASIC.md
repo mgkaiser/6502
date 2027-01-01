@@ -1,6 +1,6 @@
 # MGK BASIC language reference
 
-MGK BASIC for the MGK-1 Personal Computer is adapted from Microsoft 6502 BASIC (OSI configuration), with machine-specific console, storage, video and sprite extensions. This reference describes the current source implementation, not every feature of later Microsoft or Commodore dialects. See [KERNAL](firmware/KERNAL.md), [hardware](README.md) and [regression procedure](tests/REGRESSION.md).
+MGK BASIC for the MGK-1 Personal Computer is adapted from Microsoft 6502 BASIC (OSI configuration), with machine-specific console, storage, video and sprite extensions. This reference describes the current source implementation, not every feature of later Microsoft or Commodore dialects. See [KERNAL](../firmware/KERNAL.md), [hardware](../README.md) and [regression procedure](../tests/REGRESSION.md).
 
 ## Getting started
 
@@ -158,11 +158,11 @@ LOAD "ALL.BAS"
 RUN
 ```
 
-ALL.BAS runs 17 assertions. Disk, keyboard and visual tests remain separate. GRAPHICS contains FAN.BAS, SCROLL.BAS, MOSAIC.BAS and sprite examples as supplied by the SD image builder. See [regression guide](tests/REGRESSION.md) for current coverage. Known limitations include floating-point approximation, console wrapping edge cases, browser/FPGA feature differences and incomplete runtime validation of optional syntax.
+ALL.BAS runs 17 assertions. Disk, keyboard and visual tests remain separate. GRAPHICS contains FAN.BAS, SCROLL.BAS, MOSAIC.BAS and sprite examples as supplied by the SD image builder. See [regression guide](../tests/REGRESSION.md) for current coverage. Known limitations include floating-point approximation, console wrapping edge cases, browser/FPGA feature differences and incomplete runtime validation of optional syntax.
 
 ## Token ABI
 
-The following hexadecimal token assignments are locked by the build. Reserved D0/D1 are not usable commands. Source: [tokens.lock](firmware/basic/tokens.lock).
+The following hexadecimal token assignments are locked by the build. Reserved D0/D1 are not usable commands. Source: [tokens.lock](../firmware/basic/tokens.lock).
 
 | Token | Keyword |
 |---|---|

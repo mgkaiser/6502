@@ -12,7 +12,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-DOC = ROOT / "PROGRAMMERS_REFERENCE.md"
+DOC = ROOT / "docs" / "PROGRAMMERS_REFERENCE.md"
 SOURCES = (
     "6502_fpga.v",
     "6502_simulator.v",
@@ -183,7 +183,7 @@ def main():
             changed = sorted(p for p in set(hashes) | set(audited) if hashes.get(p) != audited.get(p))
             if changed:
                 raise ValueError("Reference audit required for: " + ", ".join(changed)
-                                 + "\nReview guest-visible changes and update PROGRAMMERS_REFERENCE.md; "
+                                 + "\nReview guest-visible changes and update docs/PROGRAMMERS_REFERENCE.md; "
                                    "then run python3 scripts/check_programmers_reference.py --refresh-fingerprints.")
         print(f"Programmer reference PASS: 64 KiB CPU map ({cpu} rows), 256 I/O bytes ({io} rows), "
               f"256 zero-page bytes ({zp} rows), {abi} KERNAL stubs, 3 vectors, BASIC ZP binary anchors, {len(hashes)} audited sources")

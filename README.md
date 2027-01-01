@@ -2,11 +2,42 @@
 
 The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independent 256 KiB video memory, tile and bitmap graphics, sprites, Microsoft-derived BASIC, FAT16 storage and a KERNAL interface. Verilator is the supported simulator target on this development branch; 8-bit Studio compatibility has been retired. The FPGA backend remains experimental, not a finished physical computer.
 
-[Programmer's reference](PROGRAMMERS_REFERENCE.md) · [Roadmap and development history](ROADMAP.md) · [BASIC reference](BASIC.md) · [KERNAL API](firmware/KERNAL.md) · [Interrupt controller](firmware/INTERRUPTS.md) · [Regression procedure](tests/REGRESSION.md) · [ROM allocation](ROM_MAP.md)
+## Documentation
+
+### Start here
+- [Programmer's reference](docs/PROGRAMMERS_REFERENCE.md) — CPU, memory, zero page, I/O, VRAM, KERNAL ABI and compatibility.
+- [BASIC language reference](docs/BASIC.md) — language syntax, MGK extensions and examples.
+- [Native emulator](emulator/README.md) — install, build, test and run.
+- [Native Verilator / FPGA simulation](native/README.md) — RTL reference setup, testing and benchmarks.
+- [Regression procedure](tests/REGRESSION.md) — functional and parity validation.
+
+### System specifications
+- [KERNAL API](firmware/KERNAL.md) — firmware calls and calling conventions.
+- [Interrupt controller](firmware/INTERRUPTS.md) — IRQs, timers and RESTORE.
+- [REU / DMA](firmware/REU.md) — expansion memory and DMA interface.
+- [Geometry API](GRAPHICS/geometry_api.md) — hardware geometry and rendering commands.
+- [World and physics design](firmware/WORLD_PHYSICS.md) — proposed camera, collision and physics architecture.
+- [ROM allocation](docs/ROM_MAP.md) — generated firmware bank allocation.
+
+### Roadmap and design proposals
+- [Development roadmap](docs/ROADMAP.md) — project priorities, progress and history.
+- [Software-first community preview](docs/RELEASE_PREVIEW.md) — release gates and feedback plan.
+- [MGK# language](docs/MGKSHARP.md) — proposed programming language and compiler.
+- [Floating-point coprocessor](docs/COPROCESSOR.md) — proposed hardware math and instruction interface.
+- [Affine engine](docs/AFFINE.md) — proposed affine graphics accelerator.
+
+### Physical hardware (design stage)
+- [Carrier Rev A feasibility](hardware/carrier-rev-a/FEASIBILITY.md) — provisional board, enclosure and cost.
+- [Preliminary BOM](hardware/carrier-rev-a/BOM-preliminary.csv) — planning estimates, not purchase orders.
+- [Slot-aware expansion](hardware/carrier-rev-a/EXPANSION.md) — proposed stacking, discovery, I/O arbitration and clearances.
+
+### Development
+- [Repository development instructions](docs/AGENTS.md) — reference maintenance, testing and parity requirements.
+- [BASIC firmware integration](firmware/basic/README.md) — interpreter extension notes.
 
 ## Getting started
 
-The [programmer's reference](PROGRAMMERS_REFERENCE.md) is the canonical CPU, zero-page, I/O, VRAM and fixed-ROM API map. Update it with every guest-visible change; run `python3 scripts/check_programmers_reference.py` to check for drift.
+The [programmer's reference](docs/PROGRAMMERS_REFERENCE.md) is the canonical CPU, zero-page, I/O, VRAM and fixed-ROM API map. Update it with every guest-visible change; run `python3 scripts/check_programmers_reference.py` to check for drift.
 
 Native functional emulator: [build and usage](emulator/README.md). It runs BASIC including the existing 17-test regression, defaults to an interactive SDL window, and shares the persistent SD card at `build/sdcard.img` with the updated native Verilator SDL simulator. Hardware peripheral parity remains in progress. The Verilator instructions below remain valid for the RTL reference.
 
@@ -17,7 +48,7 @@ for Homebrew dependencies, building and running the graphical Verilator
 reference on macOS. After installing Icarus and Verilator, run
 `bash native/rtl-test.sh` to test the shared RTL and the board-facing FPGA
 top separately. The current FPGA-specific video limitations are tracked
-in the [programmer's reference](PROGRAMMERS_REFERENCE.md#12-compatibility-and-maintenance).
+in the [programmer's reference](docs/PROGRAMMERS_REFERENCE.md#12-compatibility-and-maintenance).
 
 ## New machine setup (Ubuntu 24.04 / WSL2)
 
@@ -88,7 +119,7 @@ DEMO launches destructive standalone diagnostics, not the old graphics menu. Res
 | $C000–$DFFF | 8 KiB | Selectable ROM bank |
 | $E000–$FFFF | 8 KiB | Fixed ROM |
 
-Physical firmware capacity is 128 KiB: fifteen selectable banks (0–14) plus fixed ROM. Bank 15 and invalid selections read $EA in the banked window. $BFFD selects the bank; reset selects 0. Boot uploads the font from bank 0 $D800–$DFFF, then selects BASIC bank 1. Bank 2 contains SD/FAT16 firmware. Banks 3–5 contain the diagnostic image copied to RAM at $4000. Banks 6–14 are reserved. Fixed ROM contains console, KERNAL, interrupt dispatcher and BASIC extensions. See ROM_MAP.md for generated allocation. CPU-mapped banked RAM was removed; BPEEK/BPOKE tokens are reserved, not usable expansion commands.
+Physical firmware capacity is 128 KiB: fifteen selectable banks (0–14) plus fixed ROM. Bank 15 and invalid selections read $EA in the banked window. $BFFD selects the bank; reset selects 0. Boot uploads the font from bank 0 $D800–$DFFF, then selects BASIC bank 1. Bank 2 contains SD/FAT16 firmware. Banks 3–5 contain the diagnostic image copied to RAM at $4000. Banks 6–14 are reserved. Fixed ROM contains console, KERNAL, interrupt dispatcher and BASIC extensions. See [ROM map](docs/ROM_MAP.md) for generated allocation. CPU-mapped banked RAM was removed; BPEEK/BPOKE tokens are reserved, not usable expansion commands.
 
 | I/O range | Current use |
 |---|---|
@@ -104,7 +135,7 @@ Physical firmware capacity is 128 KiB: fifteen selectable banks (0–14) plus fi
 | $BF00–$BF35 | Direct browser extended video registers |
 | $BFFE–$BFFF | Reserved |
 
-Other I/O is currently unassigned; planned ranges are documented in ROADMAP.md. Do not switch ROM banks from code executing in the banked window. Firmware workspaces at the top of RAM are reserved; use the interpreter's memory limit rather than assuming all physical RAM is free.
+Other I/O is currently unassigned; planned ranges are documented in [the roadmap](docs/ROADMAP.md). Do not switch ROM banks from code executing in the banked window. Firmware workspaces at the top of RAM are reserved; use the interpreter's memory limit rather than assuming all physical RAM is free.
 
 ## Video
 
@@ -188,7 +219,7 @@ PLL, board constraints, VGA timing adaptation, clock-domain timing checks,
 synthesis and simulation are still required.
 
 
-Next: finish IRQ regression, four timers, RESTORE, REU main RAM DMA, asynchronous VRAM DMA, graphics command processor, KERNAL threads, sound and game/world physics. Physical motherboard, flash-loaded protected firmware RAM, POST and hardware debugger remain planned. ROADMAP.md records scope and checkpoints; no claim of physical hardware validation.
+Next: finish IRQ regression, four timers, RESTORE, REU main RAM DMA, asynchronous VRAM DMA, graphics command processor, KERNAL threads, sound and game/world physics. Physical motherboard, flash-loaded protected firmware RAM, POST and hardware debugger remain planned. [The roadmap](docs/ROADMAP.md) records scope and checkpoints; no claim of physical hardware validation.
 
 Timer diagnostics: DEMO H checks masked pending bits; 0–3 check one-shot IRQ delivery. RTL CI also checks periodic operation and priority. Validation pending.
 
