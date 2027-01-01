@@ -1,5 +1,16 @@
 # Development roadmap
 
+## Next milestone — software-first community preview
+
+The next release target is a **community developer preview before hardware
+commitment**. Ship a usable emulator and programming documentation, qualify the
+native and board-facing RTL in simulation, and gather real user feedback before
+purchasing an FPGA module or fabricating the carrier/case. Physical board
+bring-up and proposed new accelerators are not preview release blockers.
+See [community preview release gates and acceptance checklist](RELEASE_PREVIEW.md).
+Do not publish artifacts or change repository visibility until licensing and
+distribution provenance are reviewed and the owner approves the release.
+
 ## Active development — native functional emulator (2026-12-31)
 
 **Canonical specification:** [Programmer's reference](PROGRAMMERS_REFERENCE.md). Keep addresses, memory ownership, KERNAL ABI and feature parity current in the same commit as guest-visible changes. The emulator regression checks reference coverage, committed ROM anchors and audited source fingerprints.
