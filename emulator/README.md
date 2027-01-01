@@ -108,6 +108,22 @@ independent LOAD/RUN framebuffer verification; an existing changed card
 gets a uniquely named backup. It never overwrites a conflicting file.
 Use `--sd-image /path/to/card.img` for another image.
 
+For the scanline road and textured convex quad demos:
+
+```sh
+python3 scripts/install_affine_demo.py --demo road
+python3 scripts/install_affine_demo.py --demo quad
+./build/emulator/mgk1-emu
+```
+
+In BASIC, `CHDIR "GRAPHICS"`, then `LOAD "ROAD.BAS"` or
+`LOAD "QUAD.BAS"` and `RUN`. Road table construction takes longer
+than the quad; wait for the complete road before pressing a key.
+Try without modifying the persistent SD card using
+`--volatile-sd --script emulator/road-workload.txt` or
+`--volatile-sd --script emulator/quad-workload.txt`.
+
+
 
 ## Tests and benchmarks
 

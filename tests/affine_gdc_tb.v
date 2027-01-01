@@ -65,13 +65,22 @@ module affine_gdc_tb;
       @(negedge clk);vcs=0;
     end
   endtask
-  localparam CASES=35,CASE_BYTES=122;
+  `ifdef AFFINE_TRIANGLE
+  localparam CASES=12,LIST_BYTES=131;
+`else
+  localparam CASES=35,LIST_BYTES=54;
+`endif
+  localparam CASE_BYTES=2+LIST_BYTES+66;
   reg [7:0] bytes[0:CASES*CASE_BYTES-1];
   reg [7:0] actual;
   integer c,i,x,y,n,gdc_irqs=0;
   always @(posedge clk) if(!reset && gdc_irq)gdc_irqs=gdc_irqs+1;
   initial begin
+    `ifdef AFFINE_TRIANGLE
+    $readmemh("tests/affine_triangle_vectors.hex",bytes);
+`else
     $readmemh("tests/affine_vectors.hex",bytes);
+`endif
     repeat(10) @(negedge clk);reset=0;
     vw(8'hf4,1);
     // Atlas with nontrivial row stride and padding.
@@ -83,10 +92,10 @@ module affine_gdc_tb;
       ptr(18'h10fff);
       for(i=0;i<68;i=i+1)vw(8'hf3,8'ha5);
       ptr(18'h20000);
-      for(i=0;i<54;i=i+1)vw(8'hf3,bytes[n+2+i]);
+      for(i=0;i<LIST_BYTES;i=i+1)vw(8'hf3,bytes[n+2+i]);
       // Transfer each binary list using actual VRAM-to-REU DMA.
       rw(2,0);rw(3,0);rw(9,2);rw(4,0);rw(5,0);rw(6,0);
-      rw(7,54);rw(8,0);rw(1,8'h83);
+      rw(7,LIST_BYTES);rw(8,0);rw(1,8'h83);
       rr=0;#1;wait(reu_busy===1'b0);repeat(2) @(negedge clk);
       if(rq!==8'h02)$fatal(1,"affine DMA status %h",rq);
       vw(8'h37,0);vw(8'h38,0);vw(8'h39,0);
@@ -107,8 +116,8 @@ module affine_gdc_tb;
       if(actual!==8'ha5)$fatal(1,"affine lower guard");
       for(i=0;i<66;i=i+1)begin
         vread(actual);
-        if(actual!==bytes[n+56+i])
-          $fatal(1,"affine case %0d byte %0d actual=%h expected=%h",c,i,actual,bytes[n+56+i]);
+        if(actual!==bytes[n+2+LIST_BYTES+i])
+          $fatal(1,"affine case %0d byte %0d actual=%h expected=%h",c,i,actual,bytes[n+2+LIST_BYTES+i]);
       end
       vread(actual);if(actual!==8'ha5)$fatal(1,"affine upper guard");
     end
@@ -117,7 +126,7 @@ module affine_gdc_tb;
       vread(actual);
       if(actual!==(x<4?8'(4*y+x):8'hdd))$fatal(1,"texture mutated");
     end
-    $display("PASS affine 35 pixel/status vectors through actual video and REU DMA");
+    $display("PASS affine %0d pixel/status vectors through actual video and REU DMA",CASES);
     $finish;
   end
   initial begin #50000000;$fatal(1,"affine timeout");end

@@ -18,9 +18,13 @@ Verify the current HEAD, branches, PRs and CI with Git/GitHub before acting.
   passed there. User observed clipped
   rotation/shear: demo now derives full transformed bounds, verifies all 16
   corner texels, and has a safe persistent-card installer. Headless emulator,
-  installer, full emulator-only guest workload and documentation gates pass. Requalify updated
-  guest differential before merge. Next: affine scanline background (phase 2),
-  convex textured quadrilaterals/triangles and 3D polygons (phase 3).
+  installer, full emulator-only guest workload and documentation gates passed.
+  PR #12 merged. Current branch feature/affine-scanout-triangles adds mode 3
+  per-line VRAM texture scanout ($BF4A–59), GDC $08 textured triangles,
+  convex-quad helper and ROAD/QUAD demos. Local emulator oracle and scanout
+  regressions pass; independent RTL tests added and CI pending. Hardware
+  remains unqualified. Next: UV-aware 3D, BASIC wrappers, projective/strip
+  mapping, and a raycast benchmark.
   Owner requires [first-class BASIC access for all implemented hardware](BASIC_EXTENSIONS_PLAN.md),
   in parallel with these stages. FPU, MGK#, expansion and hardware remain proposals.
 

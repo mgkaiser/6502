@@ -1,5 +1,6 @@
 `ifndef VRAM_H
 `define VRAM_H
+`include "affine_scanout.v"
 
 /*
  * 256 KiB dual-port video RAM.
@@ -13,7 +14,11 @@
  *   Reads are synchronous; writes occur on the rising clock edge.
  */
 module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb, bitmap_base, char_base, fg_base, bg_base, color2_base, color3_base, glyph_base, scroll_x, scroll_y, map_width, map_height,
-            cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re, split_line,split_mode,split_enable,collision_clear,collisions,collision_select,collision_any,blit_start,blit_fill,blit_src,blit_dst,blit_width,blit_height,blit_src_stride,blit_dst_stride,blit_value,blit_busy);
+            scan_active,scan_config,scan_miss_toggle,cpu_addr, cpu_din, cpu_dout, cpu_we, cpu_re, split_line,split_mode,split_enable,collision_clear,collisions,collision_select,collision_any,blit_start,blit_fill,blit_src,blit_dst,blit_width,blit_height,blit_src_stride,blit_dst_stride,blit_value,blit_busy);
+  input scan_active;
+  input [119:0] scan_config;
+  output scan_miss_toggle;
+  assign scan_miss_toggle=1'b0;
   input [7:0] split_line;
  input [1:0] split_mode;
  input split_enable;
@@ -89,9 +94,43 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
       (glyph_pair == 2'd1) ? foreground :
       (glyph_pair == 2'd2) ? color2 : color3;
   wire [1:0] line_mode = split_enable && raster_y >= {1'b0,split_line} ? split_mode : display_mode;
+  // Reference renderer latches the next row's parameters at line start.
+  // Direct pixel-coordinate evaluation is for the asynchronous simulator;
+  // the board renderer uses incremental adds on its independent fetch port.
+  wire [8:0] scan_next_y=raster_y==9'd261?9'd0:raster_y+9'd1;
+  reg [8:0] scan_last_y;
+  reg [127:0] scan_rows[0:1];
+  reg [1:0] scan_valid;
+  wire [17:0] scan_row_addr=scan_config[113:96]+{5'b0,scan_next_y,4'b0};
+  integer sb;
+  always @(posedge clk)begin
+    if(reset)begin scan_last_y<=511;scan_valid<=0;end
+    else if(raster_y!=scan_last_y)begin
+      scan_last_y<=raster_y;
+      scan_valid[scan_next_y[0]]<=scan_active&&scan_next_y<240;
+      if(scan_active&&scan_next_y<240)
+        for(sb=0;sb<16;sb=sb+1)
+          scan_rows[scan_next_y[0]][sb*8+:8]<=mem[scan_row_addr+18'(sb)];
+    end
+  end
+  wire [127:0] scan_row=scan_rows[raster_y[0]];
+  wire signed [47:0] scan_u={{16{scan_row[31]}},scan_row[31:0]};
+  wire signed [47:0] scan_v={{16{scan_row[63]}},scan_row[63:32]};
+  wire signed [47:0] scan_du={{16{scan_row[95]}},scan_row[95:64]};
+  wire signed [47:0] scan_dv={{16{scan_row[127]}},scan_row[127:96]};
+  wire signed [47:0] scan_x=$signed({40'b0,pixel_x});
+  wire scan_sample_valid;
+  wire [17:0] scan_addr;
+  mgk_texture_address scan_mapper(.u(scan_u+scan_x*scan_du),.v(scan_v+scan_x*scan_dv),
+    .texture_base(scan_config[24+:24]),.width(scan_config[48+:16]),
+    .height(scan_config[64+:16]),.stride(scan_config[80+:16]),.flags(scan_config[0+:8]),
+    .valid(scan_sample_valid),.address(scan_addr));
+  wire scan_opaque=scan_active&&scan_valid[raster_y[0]]&&scan_sample_valid&&
+    (!scan_config[0]||mem[scan_addr]!=scan_config[8+:8]);
+  wire [7:0] scan_color=scan_opaque?mem[scan_addr]:scan_config[16+:8];
   wire [7:0] pixel_index =
       (line_mode == 2'd1) ? (glyph_bit ? foreground : background) :
-      (line_mode == 2'd2) ? multi_index : mem[pixel_addr];
+      (line_mode == 2'd2) ? multi_index : (line_mode==2'd3?scan_color:mem[pixel_addr]);
 `ifdef MGK1_NO_SPRITES
   wire [7:0] composite_index=pixel_index;
 `else
@@ -121,7 +160,7 @@ module VRAM(clk, reset, display_mode, pixel_x, pixel_y, raster_x, raster_y, rgb,
   wire [7:0] sc3 = mem[desc+18'd8];
   wire active_sprite = flags[0] && next_y < 9'd240 &&
                        dy < (flags[2] ? 9'd16 : 9'd8);
-  wire bg_opaque = line_mode==2'd1 ? glyph_bit : line_mode==2'd2 ? glyph_pair!=2'd0 : pixel_index!=8'd0;
+  wire bg_opaque = line_mode==2'd1 ? glyph_bit : line_mode==2'd2 ? glyph_pair!=2'd0 : line_mode==2'd3 ? scan_opaque : pixel_index!=8'd0;
   wire [7:0] composite_index =
       (bank_ready[raster_y[0]] && valid_pixels[{raster_y[0],pixel_x}][0] && !(valid_pixels[{raster_y[0],pixel_x}][1] && bg_opaque))
       ? sprite_pixels[{raster_y[0], pixel_x}] : pixel_index;

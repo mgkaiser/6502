@@ -1,10 +1,11 @@
 `ifndef MGK_AFFINE_BLITTER_H
 `define MGK_AFFINE_BLITTER_H
+`include "affine_scanout.v"
 // GDC list $07: inverse-mapped, nearest-neighbor indexed VRAM blit.
 // An accepted synchronous read is captured on the following clock even
 // when a higher-priority client owns the port then. Writes wait for grant.
 module mgk_affine_blitter(
- input clk,reset,start,input [415:0] payload,
+ input clk,reset,start,input [511:0] payload,input triangle,
  input grant,input [7:0] read_data,
  output request,write,output [17:0] addr,output [7:0] data,
  output reg done,error
@@ -48,57 +49,78 @@ module mgk_affine_blitter(
  reg [17:0] dest_row,dest_addr;
  reg signed [47:0] row_u,row_v,u,v;
  reg [7:0] texel;
- function automatic [10:0] map_axis;
-   input signed [31:0] coord;
-   input [15:0] limit;
-   input [1:0] amode;
-   begin
-     if(coord>=0 && coord<$signed({16'b0,limit}))
-       map_axis={1'b1,coord[9:0]};
-     else if(amode==2'd1)
-       map_axis={1'b1,(coord<0?10'd0:limit[9:0]-10'd1)};
-     else if(amode==2'd2)
-       map_axis={1'b1,coord[9:0]&(limit[9:0]-10'd1)};
-     else map_axis=0;
-   end
+ // $08 appends three signed i16 screen vertices. The guest
+ // supplies inverse Q16.16 gradients; edge functions mask the rectangle.
+ // Normalize winding and step exact signed edge values by addition.
+ wire signed [17:0] tx[0:2],ty[0:2];
+ genvar k;
+ generate for(k=0;k<3;k=k+1) begin: unpack_vertex
+   assign tx[k]={{2{payload[431+32*k]}},payload[416+32*k+:16]};
+   assign ty[k]={{2{payload[447+32*k]}},payload[432+32*k+:16]};
+ end endgenerate
+ function automatic signed [36:0] cross;
+   input signed [17:0] ax,ay,bx,by;
+   reg signed [35:0] m,n;
+   begin m=ax*by;n=ay*bx;cross={m[35],m}-{n[35],n};end
  endfunction
- // Upper signed bits implement FLOOR, including negative fractions.
- wire [10:0] mu=map_axis($signed(u[47:16]),sw,flags[2:1]);
- wire [10:0] mv=map_axis($signed(v[47:16]),sh,flags[4:3]);
- wire [25:0] source_row={16'b0,mv[9:0]}*{10'b0,ss};
- assign request=(state==SAMPLE && mu[10] && mv[10]) || state==STORE;
+ wire signed [36:0] area=cross(tx[1]-tx[0],ty[1]-ty[0],tx[2]-tx[0],ty[2]-ty[0]);
+ wire signed [36:0] start_edge[0:2],step_x[0:2],step_y[0:2];
+ wire [2:0] top_left,edge_inside;
+ reg signed [36:0] edge_value[0:2],edge_row[0:2];
+ generate for(k=0;k<3;k=k+1) begin: triangle_edge
+   localparam J=(k+1)%3;
+   wire signed [17:0] dx=area<0?tx[k]-tx[J]:tx[J]-tx[k];
+   wire signed [17:0] dy=area<0?ty[k]-ty[J]:ty[J]-ty[k];
+   wire signed [36:0] initial_edge=cross(tx[J]-tx[k],ty[J]-ty[k],cl-tx[k],ct-ty[k]);
+   assign start_edge[k]=area<0?-initial_edge:initial_edge;
+   assign step_x[k]=-$signed({{19{dy[17]}},dy});
+   assign step_y[k]=$signed({{19{dx[17]}},dx});
+   assign top_left[k]=(dy<0)||(dy==0&&dx>0);
+   assign edge_inside[k]=edge_value[k]>0||(edge_value[k]==0&&top_left[k]);
+ end endgenerate
+ wire covered=!triangle||(&edge_inside);
+ wire sample_valid;
+ wire [17:0] source_addr;
+ mgk_texture_address mapper(.u(u),.v(v),.texture_base(sb),.width(sw),.height(sh),
+   .stride(ss),.flags(flags),.valid(sample_valid),.address(source_addr));
+ assign request=(state==SAMPLE && sample_valid && covered) || state==STORE;
  assign write=state==STORE;
- assign addr=write?dest_addr:sb[17:0]+source_row[17:0]+{8'b0,mu[9:0]};
+ assign addr=write?dest_addr:source_addr;
  assign data=texel;
  task automatic next_pixel;
+   integer j;
    begin
      if(x+9'd1==right) begin
        if(y+9'd1==bottom) begin state<=IDLE;done<=1;end
        else begin
          x<=left;y<=y+9'd1;
          row_u<=row_u+duy;row_v<=row_v+dvy;u<=row_u+duy;v<=row_v+dvy;
+         if(triangle)for(j=0;j<3;j=j+1)begin edge_row[j]<=edge_row[j]+step_y[j];edge_value[j]<=edge_row[j]+step_y[j];end
          dest_row<=dest_row+{2'b0,ds};dest_addr<=dest_row+{2'b0,ds};
          state<=SAMPLE;
        end
      end else begin
        x<=x+9'd1;u<=u+dux;v<=v+dvx;dest_addr<=dest_addr+18'd1;
+       if(triangle)for(j=0;j<3;j=j+1)edge_value[j]<=edge_value[j]+step_x[j];
        state<=SAMPLE;
      end
    end
  endtask
+ integer j;
  always @(posedge clk) begin
    if(reset) begin state<=IDLE;done<=0;error<=0;end
    else begin
      done<=0;error<=0;
      case(state)
        IDLE: if(start) begin
-         if(invalid) begin done<=1;error<=1;end
+         if(invalid || (triangle && area==0)) begin done<=1;error<=1;end
          else if(cl>=cr || ct>=cb) done<=1;
          else begin
            left<=cl[8:0];x<=cl[8:0];y<=ct[8:0];right<=cr[8:0];bottom<=cb[8:0];
            skip_x<=sx[10:0];skip_y<=sy[10:0];row_u<=u0;row_v<=v0;
            dest_row<=db[17:0]+first_row[17:0]+{9'b0,cl[8:0]};
            dest_addr<=db[17:0]+first_row[17:0]+{9'b0,cl[8:0]};
+           if(triangle)for(j=0;j<3;j=j+1)begin edge_value[j]<=start_edge[j];edge_row[j]<=start_edge[j];end
            state<=ALIGN;
          end
        end
@@ -107,7 +129,7 @@ module mgk_affine_blitter(
          else if(skip_y!=11'd0) begin skip_y<=skip_y-11'd1;row_u<=row_u+duy;row_v<=row_v+dvy;end
          else begin u<=row_u;v<=row_v;state<=SAMPLE;end
        end
-       SAMPLE: if(!mu[10] || !mv[10]) next_pixel();
+       SAMPLE: if(!sample_valid || !covered) next_pixel();
                else if(grant) state<=CAPTURE;
        CAPTURE: if(flags[0] && read_data==key) next_pixel();
                 else begin texel<=read_data;state<=STORE;end

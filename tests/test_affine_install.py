@@ -22,8 +22,8 @@ def guest(card, script, text):
                 "--script", str(script), "--cycles", "20000000"])
 
 
-def install(card, ok=True):
-    return run([sys.executable, str(INSTALL), "--sd-image", str(card)], ok)
+def install(card, ok=True, demo="affine"):
+    return run([sys.executable, str(INSTALL), "--sd-image", str(card), "--demo", demo], ok)
 
 
 with tempfile.TemporaryDirectory(prefix="mgk-affine-inst-test-") as tmp:
@@ -64,3 +64,9 @@ with tempfile.TemporaryDirectory(prefix="mgk-affine-inst-test-") as tmp:
     install(fresh)
     assert fresh.stat().st_size == 4194304
     print("Affine persistent install, backup, user file, reload/render, collision and lock: PASS")
+    for name in ("quad", "road"):
+        assert "Installed and verified" in install(fresh, demo=name)
+        data = fresh.read_bytes()
+        assert "card unchanged" in install(fresh, demo=name)
+        assert fresh.read_bytes() == data
+    print("QUAD.BAS and ROAD.BAS persistent SAVE/LOAD/RUN and idempotence: PASS")

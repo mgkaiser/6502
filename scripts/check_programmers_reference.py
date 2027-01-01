@@ -18,6 +18,7 @@ SOURCES = (
     "6502_simulator.v",
     "ALU.v",
     "affine_blitter.v",
+    "affine_scanout.v",
     "build_basic.py",
     "build_rom.py",
     "bus_arbiter.v",

@@ -142,27 +142,81 @@ Address mode encoding 0=DISCARD, 1=CLAMP, 2=WRAP, 3=invalid. Entire record fetch
 
 ## 5. Scanline affine display (phase 2)
 
-A separate scanout mode/layer, not repeated framebuffer blits. Source descriptor: same base, dimensions, stride, addressing and key rules as V1. Global affine mode computes line origin U0+j*dUdy, V0+j*dVdy and horizontal increments. Per-line mode provides four signed Q16.16 values per line (U_start,V_start,dUdx,dVdx) in a REU-resident line table; proposed 16*240=3840 bytes. Exact pointers, enable/priority, border/clip region and register allocations require audit. Latch table pointer/base/descriptor at VBlank, double buffer or ensure stable contents; prefetch next line within guaranteed render deadlines. No table fetch can stall an entire CPU or cause silent raster timing drift. Define line-miss fallback (transparent layer for missed line, sticky diagnostic/optional IRQ; no reuse of wrong line) and compare against existing renderer overrun policy. When color-key/discard matches, expose configured lower layer/border; regular sprite priority must be specified and preserved. Coexist with existing split/copper-whitelisted controls; line parameters must be committed before renderer's line latch, optionally scheduled by future Copper. Shared sampler may need independent pipeline/ports for GDC and scanout; renderer service always reserved. Road/floor approximation via host/CPU supplying per-line scale/origin, no per-pixel reciprocal required. No perspective-correct per-pixel mapping in this phase.
+Implemented candidate: display mode 3 (or split mode 3) samples an indexed
+VRAM texture, independently of the GDC. A 3840-byte **VRAM** table (not REU)
+contains 240 rows, each four signed 32-bit little-endian Q16.16 values:
+U at X=0, V at X=0, dU/dX, dV/dX. Use identical V1 address modes and floor.
+The row for physical screen Y is fetched ahead of that line; scroll and
+bitmap page flip do not change coordinates. A global plane is obtained
+by generating those 240 records. The REU may stage tables via existing DMA.
+
+| Register | Meaning |
+|---|---|
+| $BF4A | Read active bit0, pending bit1, sticky config error bit2, sticky board line-miss bit3. Write bit0 publish shadow, bit1 disable at VBlank (mutually exclusive); W1C bits2/3. |
+| $BF4B | Flags (V1 encoding) |
+| $BF4C | Color key |
+| $BF4D | Fallback palette index |
+| $BF4E–50 | Source VRAM base LMH |
+| $BF51–52 | Source width (1–1024) |
+| $BF53–54 | Source height (1–1024) |
+| $BF55–56 | Source row stride |
+| $BF57–59 | Line table VRAM base LMH |
+
+Writes affect shadow only. A valid publish freezes shadow until VBlank;
+writes or commands while pending set config error (W1C still works).
+Invalid dimensions, stride, flag/address modes or source/table envelopes
+crossing $3F900 reject publication and preserve active configuration.
+Wrap dimensions must be powers of two. Disable preserves active fallback
+color; reset clears it to zero. The texture and table may share VRAM, but
+must remain stable for the displayed frame; double buffer to update safely.
+Sprite priority: opaque valid texels (including zero if not keyed)
+obscure behind-background sprites; keyed/discarded/disabled pixels use
+the configured fallback and are transparent to behind sprites. Other
+display modes can be selected on different lines via the existing split.
+There is not a second simultaneous background underneath mode 3.
+Board renderer uses its independent VRAM fetch port, incremental signed
+48-bit coordinates, 16-byte row prefetch and existing sprite scheduler.
+If the board misses its scanline deadline, black is presented by the
+existing invalid-line fallback and status bit3 is latched until W1C.
+Native RTL latches rows at the previous line's start; C++ takes a
+functional framebuffer snapshot and does not simulate line deadline
+misses or mid-frame table updates. Physical timing/resource fit remains
+unqualified.
+
+`GRAPHICS/ROAD.BAS` supplies a static perspective-like road by varying
+U step and V origin per scanline; the upper 84 rows are normal bitmap
+sky. No per-pixel CPU math. It is not a moving raycaster.
 
 ## 6. Textured polygons and 3D integration (phase 3)
 
-Add separate typed GDC list record(s), IDs and ABI pending. Preserve solid polygon records 4/5 unchanged. Initial textured primitive: triangle with screen-space XY and per-vertex UV, or vertices plus precomputed affine screen gradients; choose representation after resource analysis. First milestone for textured geometry can compute gradients in software, using existing half-open raster coverage and top-left convention; later hardware setup computes gradients once per triangle (wide signed division, degenerate triangles draw nothing or documented error). Use inverse screen-space U/V plane with identical clipping/sample/key rules and source/destination protection. Evaluate concave polygons via triangulation with shared-edge coverage, don't infer arbitrary affine UVs on non-coplanar quads; preserve painter ordering. Optional convex planar polygons if gradients shared and UVs affine. Extend REU geometry records with UV attributes, interpolate through near-plane/viewport clipping consistently, emit triangles or verified affine planes and respect GDC vertex limits. Define split/clipping seam behavior, list capacity, resource use and saturation/error handling. Affine texture mapping is not perspective-correct: large depth-spanning triangles distort; subdivision is a valid software/hardware mitigation. True perspective correction, mipmaps, bilinear filtering and per-pixel depth buffer are separate research, not implied by this document.
+Implemented candidate: typed GDC list record **$08**, 65 bytes total.
+The first 52 payload bytes exactly match $07; append six signed LE i16
+coordinates X0,Y0,X1,Y1,X2,Y2 at offsets 52,54,56,58,60,62. The
+rectangle is a clip/bounding box and defines the affine plane origin
+as for $07. Coverage is evaluated at integer screen XY, winding is
+normalized, positive edge functions are inside, and zero is included
+only for top/left edges (dy<0 or dy=0 and dx>0 in normalized winding).
+Degenerate zero-area geometry is an error even if completely clipped.
+Nonzero triangles with empty intersection complete successfully.
+Existing list budget, IRQ, key, sampler, range validation and
+CPU/REU priority remain unchanged. This is a list opcode, not a direct
+GDC command. No depth buffer or hardware gradient division.
 
 ### 6.1 Four-corner texture mapping (owner priority)
 
 An affine transform maps a source rectangle to a **parallelogram**. A general
 convex quadrilateral (including a trapezoid) cannot be represented by a
-single affine record. Add a four-corner texture primitive to phase 3, after
-scanline affine backgrounds. Specify ordered clockwise/counterclockwise
+single affine record. The first four-corner texture helper generates a pair of $08 records. Specify ordered clockwise/counterclockwise
 screen corners paired with the four source UV corners, clip the full bounds,
 and reject degenerate, crossed or concave quadrilaterals in the initial
 convex-quad API. Do not silently crop to the source rectangle or silently
 reorder UVs.
 
-- First implement textured triangles and a quad helper that splits at a
+- The initial quad helper in `GRAPHICS/build_affine_scene_demo.py` splits at a
   deterministic diagonal, uses half-open shared-edge coverage, and
   interpolates UVs without cracks or double writes. This is piecewise affine:
-  coordinates agree along the diagonal, gradients can differ, and a
+  ideal coordinates agree along the diagonal (Q16.16 quantization can
+  introduce a small sampling difference), gradients can differ, and a
   trapezoidal wall may exhibit visible perspective distortion.
 - For stronger pseudo-3D quality, plan a projective quad mapping mode:
   U=(a*x+b*y+c)/(g*x+h*y+1), V=(d*x+e*y+f)/(g*x+h*y+1).
@@ -181,7 +235,7 @@ reorder UVs.
   negative origin and color-key behavior.
 - Include a first-class BASIC quad and texture API in the corresponding
   integration batch. See [BASIC coverage plan](BASIC_EXTENSIONS_PLAN.md).
-  This is a design commitment, not yet an opcode, register or token ABI.
+  This is a design commitment, not yet a BASIC token ABI.
 
 ## 7. Raycasting and optional column-depth masking
 
@@ -190,6 +244,27 @@ A generic grid-based first-person raycaster benchmark (original demo assets; no 
 Proposed separate optional billboard depth-mask extension: per-frame 256 unsigned 16-bit wall-depth values (512 bytes) stored in REU and optionally cached on chip before object draws. Candidate normalized unsigned Q8.8 distance, smaller=nearer; zero reserved near bound or invalid (final encoding to be defined with CPU raycaster), explicit no-wall far sentinel, equal depth wall wins. Per-object depth compared per destination column, skip hidden columns without VRAM reads/writes (color-key still applies). Use consistent corrected distance convention across raycast and objects. This is a column visibility mask for vertical full wall columns, not a per-pixel Z-buffer or arbitrary 3D occlusion. Initial software can clip/split sprite strips into visible spans without changing V1 ABI; allocate separate descriptor/command after benchmarking. Partial-height walls and per-pixel occlusion require later design. Raycast/DDA hardware command is strictly optional future exploration.
 
 ## 8. Verification and staged acceptance
+
+Current candidate checks: 12 independent triangle vectors (including shared
+edge, reversed winding, extreme coordinates, key, invalid and truncated
+records); scanout public-register transaction and full RGB line comparison
+between both RTL backends, including split, sprite priority, wrap/clamp,
+shadow lock and disable. Emulator tests pass locally. The new RTL tests
+are wired into CI; physical qualification remains open.
+
+Run original demos from repository root:
+```sh
+make -C emulator -j2 all
+./build/emulator/mgk1-emu --volatile-sd --script emulator/road-workload.txt
+./build/emulator/mgk1-emu --volatile-sd --script emulator/quad-workload.txt
+```
+For the shared persistent image, close both engines first and use
+`python3 scripts/install_affine_demo.py --demo road` and
+`python3 scripts/install_affine_demo.py --demo quad`. The installer stages
+and reloads each program, backs up the original image, and rejects
+conflicting files. In either engine, CHDIR "GRAPHICS", LOAD "ROAD.BAS"
+or LOAD "QUAD.BAS", RUN. Press a key to return to text mode.
+
 
 - Independent rational/integer reference oracle for signed fixed-point floor, clipping and address modes. Capture exact texture and destination bytes; compare deterministic RTL/native emulator, including preserved background. Tests: identity, non-square source/stride/atlas, upscale/downscale, 90/180/270 degree rotation plus arbitrary angle, mirror/shear/zero steps, repeated/wrapped/clamped/discarded texture coords including negatives and invalid non-power-of-two wrap, key enabled/disabled including index 0, all transparent, offscreen edge/fully clipped, original-origin clipping, extreme signed inputs, invalid dimensions/bounds/reserved region/overlap/truncated list, mixed GDC records/FF and one IRQ, CPU/DMA contention/read/write stalls, reset mid-record/final write and correct scheduled flip. Golden graphics must use original patterns, not protected game assets.
 - Compare list-byte fetch, VRAM before/after, command status, IRQ and ordering (cycle-accurate where specified; disclose functional emulator approximations). Test all renderer modes and no corruption to palette/descriptors/other pages or firmware. Confirm native Mac/CI build and board RTL signoff; verify BRAM/DSP/LUT utilization, timing closure and actual hardware video before declaring FPGA acceptance.
