@@ -6,7 +6,7 @@ The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independe
 
 ### Start here
 - [Programmer's reference](docs/PROGRAMMERS_REFERENCE.md) — CPU, memory, zero page, I/O, VRAM, KERNAL ABI and compatibility.
-- [BASIC language reference](docs/BASIC.md) — language syntax, MGK extensions and examples.
+- [BASIC language and extension reference](docs/BASIC.md) — complete syntax, MGK extensions, examples, token ABI and maintenance gate.
 - [Native emulator](emulator/README.md) — install, build, test and run.
 - [Native Verilator / FPGA simulation](native/README.md) — RTL reference setup, testing and benchmarks.
 - [Regression procedure](tests/REGRESSION.md) — functional and parity validation.

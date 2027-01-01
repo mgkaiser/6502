@@ -13,6 +13,8 @@ distribution provenance are reviewed and the owner approves the release.
 
 ## Active development — native functional emulator (2026-12-31)
 
+**BASIC language contract:** [BASIC language and extension reference](BASIC.md). Maintain the syntax, examples, token ABI and validation status alongside firmware changes. The BASIC documentation gate checks the locked tokens, every extension syntax entry and audited interpreter/console/SD source fingerprints.
+
 **Canonical specification:** [Programmer's reference](PROGRAMMERS_REFERENCE.md). Keep addresses, memory ownership, KERNAL ABI and feature parity current in the same commit as guest-visible changes. The emulator regression checks reference coverage, committed ROM anchors and audited source fingerprints.
 
 - **macOS RTL portability (2027-01-01):** user-provided Icarus 13.0 log at d0ef5e5 passed ROM banking, IRQ and timers, then failed elaborating REU due to declarations after use (Icarus also segfaulted). Reorder forward-referenced declarations in REU, math, native/FPGA video and both tops, plus geometry bulk testbench; no RTL behavior or API change intended. Add macOS RTL CI using Homebrew Icarus/Verilator and the existing `native/rtl-test.sh` gate. Rerun on the user's Mac before board-facing BASIC/SD integration.
