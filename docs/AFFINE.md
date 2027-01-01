@@ -3,7 +3,8 @@
 Status: V1 affine blitter implemented in the C++ emulator and the shared GDC
 RTL used by both simulator and FPGA video backends. Opcode $07 is allocated
 for REU GDC **list records only**; direct opcode $07 remains invalid. No
-MMIO, ROM entry point or BASIC token was added. C++ device oracle (35 vectors)
+MMIO or fixed ROM entry point was added. BASIC AFFSRC/AFFDST/AFFMAT/AFFBLIT
+now build and submit records synchronously; see [BASIC reference](BASIC.md#affine-texture-blits). C++ device oracle (35 vectors)
 and a typed BASIC four-panel demo passed locally against the published ROM.
 User macOS RTL and all CI gates passed on e6c95ca (PR #12), including
 native/board guest differential. The corrected full-bounds demo and installer
@@ -46,7 +47,7 @@ Use signed 32-bit Q16.16 parameters (range -32768 to <32768 texels; 1.0=$0001000
 
 ## 3. GDC command-list integration (V1 ABI)
 
-Reuse GDC REU command-list submission ($BF36 opcode 3, existing pointer/byte budget and source 4 IRQ). Existing direct 0/1/2/6, list 0/1/2/4/5/6 and FF terminator keep meanings. Allocated **list-record opcode $07**; direct $07 remains invalid in V1. No new MMIO required for first milestone; KERNAL list submit/wait/status works unchanged. A future convenience wrapper or BASIC command is not allocated here.
+Reuse GDC REU command-list submission ($BF36 opcode 3, existing pointer/byte budget and source 4 IRQ). Existing direct 0/1/2/6, list 0/1/2/4/5/6 and FF terminator keep meanings. Allocated **list-record opcode $07**; direct $07 remains invalid in V1. No new MMIO required for first milestone; KERNAL list submit/wait/status works unchanged. The BASIC wrapper uses the same list ABI without new MMIO.
 
 Fixed record: one opcode byte, followed by this 52-byte little-endian payload (offsets relative to payload, total record 53 bytes; all unsigned unless noted).
 
@@ -73,7 +74,7 @@ Fixed record: one opcode byte, followed by this 52-byte little-endian payload (o
 | 44 | 4 | dUdy, signed Q16.16 |
 | 48 | 4 | dVdy, signed Q16.16 |
 
-Address mode encoding 0=DISCARD, 1=CLAMP, 2=WRAP, 3=invalid. Entire record fetched and validated before its first destination write. No nested lists. Existing byte-budget/truncation, REU bounds, FF, malformed record and sticky error semantics; a failure terminates list and retains writes of prior completed records. Busy covers record decode, queued read/write and final commit; source 4 completion/error notification once per list under current IRQ policy. On reset cancel unfinished work/clear engine state according to existing GDC reset semantics; never claim rolled-back pixels. Preserve existing manual/automatic list ownership, auto-render and page-flip completion semantics. The ca65 definitions are in firmware/kernal.inc; offsets are relative to the payload (after opcode). For V1, emit affine records from native applications or a builder routine; exact BASIC syntax deferred.
+Address mode encoding 0=DISCARD, 1=CLAMP, 2=WRAP, 3=invalid. Entire record fetched and validated before its first destination write. No nested lists. Existing byte-budget/truncation, REU bounds, FF, malformed record and sticky error semantics; a failure terminates list and retains writes of prior completed records. Busy covers record decode, queued read/write and final commit; source 4 completion/error notification once per list under current IRQ policy. On reset cancel unfinished work/clear engine state according to existing GDC reset semantics; never claim rolled-back pixels. Preserve existing manual/automatic list ownership, auto-render and page-flip completion semantics. The ca65 definitions are in firmware/kernal.inc; offsets are relative to the payload (after opcode). Native applications can emit records directly; BASIC can use AFFSRC/AFFDST/AFFMAT/AFFBLIT.
 
 ### Examples (local destination coordinates)
 

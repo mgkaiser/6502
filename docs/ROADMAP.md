@@ -22,6 +22,16 @@ this roadmap preserves detailed development history and future designs.
 
 Owner-approved backlog item only; implementation deferred. Allocate sprite descriptor byte 5 bit 7 ($80) to optional right-edge clipping. When set, suppress that sprite's pixels at screen X=248–255, leaving X=0–247 available; when clear, preserve current behavior. Keep eight-bit unsigned X/Y coordinates, existing wraparound, and full-width background/character/bitmap rendering. No global border or coordinate bias. Sprites positioned at X=248–255 are fully hidden, including expanded sprites. Apply clipping before sprite priority composition; explicitly define collision behavior before implementation. Maintain emulator, native RTL and FPGA parity, document the flag and BASIC access, and test boundaries, expansion, priority and mixed clipped/unclipped sprites. No implementation or preview release authorized by this entry.
 
+## BASIC affine access (2027-01-01)
+
+First-class affine texture operations: AFFSRC, AFFDST, AFFMAT and AFFBLIT
+(tokens $E8–$EB), preserving existing synchronous BLIT syntax. Uses existing
+GDC list opcode $07, caller-owned 54-byte REU scratch and a private page-2
+record. Ordinary BASIC numbers convert to signed Q16.16 without manual POKEs.
+See [BASIC reference](BASIC.md#affine-texture-blits) and
+[coverage backlog](BASIC_EXTENSIONS_PLAN.md). Native/board firmware parity
+must be requalified; no RTL changes or public preview.
+
 ## Active development — native functional emulator (2026-12-31)
 
 **Owner priority — comprehensive BASIC access:** [hardware coverage plan](BASIC_EXTENSIONS_PLAN.md). Existing hardware and future affine stages get first-class BASIC wrappers; POKE-only access does not complete a feature.

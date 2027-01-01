@@ -23,7 +23,12 @@ Verify the current HEAD, branches, PRs and CI with Git/GitHub before acting.
   guest differential before merge. Next: affine scanline background (phase 2),
   convex textured quadrilaterals/triangles and 3D polygons (phase 3).
   Owner requires [first-class BASIC access for all implemented hardware](BASIC_EXTENSIONS_PLAN.md),
-  in parallel with these stages. FPU, MGK#, expansion and hardware remain proposals.
+  in parallel with these stages. BASIC affine wrappers ($E8–$EB) build and pass local firmware/C++
+  regression, including 8 pixel assertions, typed LIST round-trip, exact
+  Q16.16 record checks, invalid arguments and existing disk persistence.
+  See [syntax](BASIC.md#affine-texture-blits). The ROM and SD seed have been
+  rebuilt; native/board guest qualification pending for the new firmware. FPU, MGK#,
+  expansion and hardware remain proposals.
 
 ## Qualification checkpoint
 

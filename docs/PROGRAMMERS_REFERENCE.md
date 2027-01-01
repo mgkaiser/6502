@@ -180,7 +180,8 @@ and extension work bytes below are not part of a packed four-byte value.
 | $0204–$0210 | Console/bank/firmware scratch; not public scratch |
 | $0211–$021F | Graphics console scratch |
 | $0220–$0229 | REU wrapper scratch (addresses, length, operation) |
-| $022A–$02FF | No public allocation established |
+| $022A–$0268 | BASIC affine wrapper private record (54 bytes) and conversion/REU scratch |
+| $0269–$02FF | No public allocation established |
 | $BB00–$BB7F | Eight 16-byte BASIC sprite-service records (not the 64 hardware VRAM descriptors) |
 | $BB80–$BB83 | Sprite-service scratch |
 | $BB84 | Deferred RESTORE request |
@@ -445,8 +446,12 @@ Direct opcodes 4/5/7 are invalid.
 
 The opcode is followed by 52 little-endian payload bytes. Total 53 bytes
 per record, plus at least a following FF list terminator. No new I/O
-register, fixed ROM stub, or BASIC keyword. The existing K_GDC_LIST submit,
-wait and status calls and IRQ source 4 remain unchanged.
+register or fixed ROM stub. The existing K_GDC_LIST submit, wait and status
+calls and IRQ source 4 remain unchanged. BASIC now provides AFFSRC,
+AFFDST, AFFMAT and AFFBLIT (tokens $E8–$EB) to construct and synchronously
+submit this record without POKEs. AFFBLIT requires an explicit caller-owned
+54-byte REU scratch range; it does not reserve REU invisibly. See
+[BASIC affine syntax](BASIC.md#affine-texture-blits).
 
 | Offset | Bytes | Field |
 |---:|---:|---|
@@ -1110,7 +1115,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `6502_simulator.v` | `18970c3f77df85697c964892a4527c633c753564` |
 | `ALU.v` | `8d05fc03b0f982a556e5fb8ef9b22d0b8de1ee5a` |
 | `affine_blitter.v` | `31ea4d3c83fd8fb34ee35462341df05a845e1ab7` |
-| `build_basic.py` | `70268e47db7c70a81b784cb46237063a90895f58` |
+| `build_basic.py` | `a4ef2a5220037cede2bf7ac65f48b8cdd422e4ed` |
 | `build_rom.py` | `f14e61768723d78afa3022820f412704e5175251` |
 | `bus_arbiter.v` | `95ce79aea75df6568fbf2651272fa398b2286a9b` |
 | `common/sd_image.hpp` | `cfbcce29cd32715ed22c7d05e852e342c727ece4` |
@@ -1127,7 +1132,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `emulator/sdl.cpp` | `dba878c847283314d217190ccbef3a6934872c3b` |
 | `emulator/status.hpp` | `856490d6ea4b184b4e8e58c49c1eeaea5069583f` |
 | `firmware/bankcall.s` | `c21e1cf94fb5c69cba547cdd0613c264d3add7bf` |
-| `firmware/basic/extensions.s` | `6f5135e020cb4bf63477df4cda7574ef0ba349b5` |
+| `firmware/basic/extensions.s` | `1240fa1d750864bc690c96734c347c2b959a27d9` |
 | `firmware/console.cfg` | `e2f27fe329afe50bb784c230bf56a160f2d91e51` |
 | `firmware/console.s` | `40a6df8e60a81443e5e3b7c5488c17b2893c9349` |
 | `firmware/geometry.inc` | `30999e5627ba6f2fa14ca0990e7e39d3a272bb09` |

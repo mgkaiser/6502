@@ -22,7 +22,7 @@ available but do not count as a convenient BASIC interface.
 | Hardware blitter | BLIT basic bitmap copy (blocking) | Arbitrary VRAM surfaces/stride, fill, async submit/busy/wait/status, bounds and safe overlap guidance. |
 | 64 hardware sprites | SPRITE, SPRMOVE, SPRANIM, SPRSTOP, SPRBUSY for the eight firmware-managed slots | All 64 descriptors, image address, colors, 1/2bpp, enable/hide, expand, flip, priority, collision bitmap/query/clear, optional collision events; retain legacy eight-slot animation contracts, evaluate expanding service separately. |
 | GDC | LINE; raw list submission via POKE | Direct outline/fill/clear, polygon point arrays, list builder and REU submission, asynchronous completion/error/query, palette-index and drawing-surface control. |
-| Affine blitter | Raw $07 lists; AFFINE.BAS example | Texture/surface objects or descriptors, color key/address modes, signed transforms, calculate full transformed bounds, scale/rotate/skew/reflect with pivot, optional user clip rectangle; append to GDC list or run/wait. |
+| Affine blitter | AFFSRC, AFFDST, AFFMAT, AFFBLIT (synchronous); raw $07 lists | Automatic full transformed bounds, named scale/rotate/skew/reflect with pivot, optional user clip rectangle; append to GDC list or async run/wait. |
 | Expansion RAM | REUSAVE, REULOAD, REUVSAVE, REUVLOAD, REUFILL, REUWAIT, REUBUSY(), REUSTATUS(), REUSIZE() | Safer descriptor/list builders, synchronous and asynchronous modes, status/error clearing, block/asset helpers and explicit ownership of scratch memory. Avoid duplicating existing working commands. |
 | Math accelerator | Software BASIC arithmetic/trig; hardware access via native wrappers/POKE | Hardware signed/unsigned 16-bit multiply, Q8.8 multiply/divide/reciprocal, 32/16 divide and remainder, hardware sine/cosine, explicit fractional/overflow/divide-by-zero behavior. Keep floating-point BASIC semantics unless explicitly documented. |
 | 3D / geometry / presentation | Native geometry demos and raw REU descriptors | Vector/matrix/transform/project/clip, bulk polygon, material/light/object/scene building, sorted lists, asynchronous geometry, camera control, double-buffer/auto-render/flip and status. Provide high-level objects and REU-backed data rather than requiring hundreds of POKEs per frame. |
@@ -53,7 +53,7 @@ exception (e.g. internal ROM banking or privileged ISR implementation).
 
 ## ABI and qualification
 
-- Audit the existing 104 token assignments and reserved values, parser
+- Audit the existing 108 token assignments and reserved values, parser
   dispatch, ROM bank space, interpreter workspace and linker map. Do not
   renumber or silently activate reserved tokens. Consider an extensible
   subcommand grammar if the token space or ROM budget makes one token per
