@@ -213,15 +213,15 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
   // CPU data accesses have priority. Renderer retains its separate fetch port.
   assign dma_grant = !reset && dma_request && !vram_cpu_write && !vram_cpu_read;
   assign dma_dout = vram_cpu_data;
-  wire gdc_request,gdc_grant;
+  wire gdc_request,gdc_grant,gdc_we;
   wire [17:0] gdc_addr;
   assign gdc_grant = !reset && gdc_request && !dma_grant && !vram_cpu_write && !vram_cpu_read && !blit_busy;
 `ifdef MGK1_NO_GDC
-  assign gdc_request=0; assign gdc_addr=0; assign gdc_data=0; assign gdc_dout=8'hff;
+  assign gdc_request=0;assign gdc_we=0; assign gdc_addr=0; assign gdc_data=0; assign gdc_dout=8'hff;
   assign gdc_event=0; assign list_request=0; assign list_addr=0;
   assign raster_ready=1; assign raster_done=0; assign raster_error=auto_start;
 `else
-  mgk_gdc gdc(.clk(clk),.reset(reset),.cs(cs && reg_addr>=8'h36 && reg_addr<=8'h3f),.we(we),.reg_addr(reg_addr[3:0]),.din(din),.dout(gdc_dout),.request(gdc_request),.grant(gdc_grant),.addr(gdc_addr),.data(gdc_data),.event_irq(gdc_event),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start&&auto_ready&&!auto_reject),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(raster_ready),.auto_done(raster_done),.auto_error(raster_error));
+  mgk_gdc gdc(.clk(clk),.reset(reset),.cs(cs && reg_addr>=8'h36 && reg_addr<=8'h3f),.we(we),.reg_addr(reg_addr[3:0]),.din(din),.dout(gdc_dout),.request(gdc_request),.grant(gdc_grant),.addr(gdc_addr),.data(gdc_data),.vram_we(gdc_we),.vram_din(vram_cpu_data),.event_irq(gdc_event),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start&&auto_ready&&!auto_reject),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(raster_ready),.auto_done(raster_done),.auto_error(raster_error));
 `endif
   hvsync_generator #(.PIXEL_DIV(PIXEL_DIV)) hvsync_gen (
     .clk(clk),
@@ -266,8 +266,8 @@ module video_chip_fpga(clk, fast_clk, reset, cs, reg_addr, we, din, dout, hsync,
     .cpu_addr(dma_grant ? dma_addr : gdc_grant ? gdc_addr : vram_address),
     .cpu_din(dma_grant ? dma_din : gdc_grant ? gdc_data : din),
     .cpu_dout(vram_cpu_data),
-    .cpu_we(vram_cpu_write || (dma_grant && dma_we) || gdc_grant),
-    .cpu_re(vram_cpu_read || (dma_grant && !dma_we))
+    .cpu_we(vram_cpu_write || (dma_grant && dma_we) || (gdc_grant && gdc_we)),
+    .cpu_re(vram_cpu_read || (dma_grant && !dma_we) || (gdc_grant && !gdc_we))
   );
 
   // Browser pixel format: opaque ABGR (0xFFBBGGRR).

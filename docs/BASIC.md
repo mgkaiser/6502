@@ -251,10 +251,16 @@ semantics. These helpers are not generic arbitrary-page graphics routines.
 ```
 
 Direct hardware page flips, collision status, additional GDC operations
-(rectangles, fills, command lists and polygons), geometry and the integer
+(rectangles, fills, command lists, polygons and affine blits), geometry and the integer
 math accelerator are available through documented MMIO and KERNAL services,
 not separate BASIC keywords. See [hardware access](#hardware-access-and-memory)
 and the [Programmer's reference](PROGRAMMERS_REFERENCE.md).
+
+Affine blits are available via the hardware list record $07 and existing
+`POKE`, `VPOKE` and `REUSAVE`; there is no new BASIC keyword. The
+[affine reference](AFFINE.md) defines the byte record and includes the
+`GRAPHICS/affine.bas` example (scale, mirror, rotate, shear).
+
 
 ## Autonomous sprites
 
@@ -500,8 +506,8 @@ DEMO exits BASIC to standalone diagnostics; save first and reset afterwards.
 
 Do not assume later dialect commands (ELSE, WHILE, OPEN, PRINT#, etc.).
 Sound, standalone destructive native execution, direct SD-to-REU,
-proposed affine/FPU/MGK# functionality have no active BASIC keywords in
-this revision. The token ABI is MGK-specific, so saved files are not
+and proposed FPU/MGK# functionality have no active BASIC keywords in this
+revision. Affine blits use GDC REU lists instead of a BASIC keyword. The token ABI is MGK-specific, so saved files are not
 guaranteed interoperable with other dialects. Standard optional forms
 listed above are source-derived inherited syntax, not individually tested
 in every case.

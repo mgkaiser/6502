@@ -1,8 +1,9 @@
 `ifndef MGK_GDC_H
 `define MGK_GDC_H
+`include "affine_blitter.v"
 // Asynchronous inclusive Bresenham line, 256x240 indexed bitmap.
 module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
- output reg [7:0] dout,output request,input grant,output [17:0] addr,output [7:0] data,output reg event_irq,output list_request,output [23:0] list_addr,input [7:0] list_data,input list_valid,list_error,input auto_start,input [23:0] auto_addr,input [15:0] auto_length,output auto_ready,output auto_done,output auto_error);
+ output reg [7:0] dout,output request,input grant,output [17:0] addr,output [7:0] data,output vram_we,input [7:0] vram_din,output reg event_irq,output list_request,output [23:0] list_addr,input [7:0] list_data,input list_valid,list_error,input auto_start,input [23:0] auto_addr,input [15:0] auto_length,output auto_ready,output auto_done,output auto_error);
 `ifdef MGK1_NO_GDC_POLYGON
  localparam POLYGON_ENABLED=0;
 `else
@@ -14,14 +15,24 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  assign auto_ready=!busy;
  assign auto_done=auto_owned&&!busy&&done;
  assign auto_error=auto_owned&&!busy&&error;
- reg [2:0] op,state;
+ reg [2:0] op;
+ reg [3:0] state;
  reg [7:0] left_x,right_x,top_y,bottom_y;
  reg [23:0] pc;
  reg [15:0] remaining;
  reg [3:0] field;
  reg list_mode;
  reg [7:0] args[0:7];
- localparam DRAW=3'd0,FETCH=3'd1,SETUP=3'd2,POLYFETCH=3'd3,POLYTEST=3'd4,POLYEDGE=3'd5,SCAN=3'd6,DIVIDE=3'd7;
+ localparam DRAW=4'd0,FETCH=4'd1,SETUP=4'd2,POLYFETCH=4'd3,POLYTEST=4'd4,POLYEDGE=4'd5,SCAN=4'd6,DIVIDE=4'd7,AFFETCH=4'd8,AFSTART=4'd9,AFRUN=4'd10;
+ reg [5:0] affine_index;
+ reg [415:0] affine_payload;
+ wire affine_request,affine_we,affine_done,affine_error;
+ wire [17:0] affine_addr;
+ wire [7:0] affine_data;
+ mgk_affine_blitter affine(.clk(clk),.reset(reset),.start(busy && state==AFSTART),
+   .payload(affine_payload),.grant(grant && busy && state==AFRUN),.read_data(vram_din),
+   .request(affine_request),.write(affine_we),.addr(affine_addr),.data(affine_data),
+   .done(affine_done),.error(affine_error));
  reg [7:0] vx[0:15],vy[0:15];
  reg [4:0] vertices,vi,ei;
  reg [255:0] crossings;
@@ -31,7 +42,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg [8:0] accum;
  reg [7:0] next_x;
  reg parity;
- assign list_request=busy && (state==FETCH || state==POLYFETCH);
+ assign list_request=busy && (state==FETCH || state==POLYFETCH || state==AFFETCH);
  assign list_addr=pc;
  reg [7:0] x,y,tx,ty,color;
  reg [17:0] base;
@@ -40,9 +51,10 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  wire visible = y<8'd240;
  wire edge_pixel=x==left_x || x==right_x || y==top_y || y==bottom_y;
  wire draw_pixel=visible && ((POLYGON_ENABLED && state==SCAN) ? (parity ^ crossings[x]) : (op!=3'd1 || edge_pixel));
- assign request=busy && (state==DRAW || state==SCAN) && draw_pixel;
- assign addr=base+{2'b0,y,x};
- assign data=color;
+ assign request=busy && ((state==AFRUN)?affine_request:((state==DRAW || state==SCAN) && draw_pixel));
+ assign addr=state==AFRUN?affine_addr:base+{2'b0,y,x};
+ assign data=state==AFRUN?affine_data:color;
+ assign vram_we=state==AFRUN?affine_we:1'b1;
  integer i;
  always @* begin
    dout=8'hff;
@@ -84,7 +96,8 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          pc<=pc+24'd1;remaining<=remaining-16'd1;
          if(field==0) begin
            if(list_data==8'hff) begin busy<=0;done<=1;event_irq<=active_irq;end
-           else if(list_data>8'd6 || list_data==8'd3) begin busy<=0;error<=1;event_irq<=active_irq;end
+           else if(list_data>8'd7 || list_data==8'd3) begin busy<=0;error<=1;event_irq<=active_irq;end
+           else if(list_data==8'd7) begin op<=3'd7;affine_index<=0;state<=AFFETCH;end
            else begin op<=list_data[2:0];field<=1;end
          end else begin
            args[field-4'd1]<=list_data;
@@ -92,6 +105,20 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
            else field<=field+4'd1;
          end
        end
+     end
+     if(busy && state==AFFETCH) begin
+       if(remaining==0 || list_error) begin busy<=0;error<=1;event_irq<=active_irq;end
+       else if(list_valid) begin
+         pc<=pc+24'd1;remaining<=remaining-16'd1;
+         affine_payload[{affine_index,3'b000}+:8]<=list_data;
+         if(affine_index==6'd51) state<=AFSTART;
+         else affine_index<=affine_index+6'd1;
+       end
+     end
+     if(busy && state==AFSTART) state<=AFRUN;
+     if(busy && state==AFRUN && affine_done) begin
+       if(affine_error) begin busy<=0;error<=1;event_irq<=active_irq;end
+       else state<=FETCH;
      end
      if(busy && state==SETUP) begin : active_setup
        reg [7:0] cmd_x1;

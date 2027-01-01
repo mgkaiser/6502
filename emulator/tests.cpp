@@ -674,6 +674,45 @@ void spi_tests(const std::filesystem::path& root){
     CHECK(m.spi.card.sectors_written()==1);
     std::cout<<"SPI init, busy clocks, read/write, bounds, incomplete-block handling: PASS\n";
 }
+void affine_tests(){
+    std::ifstream vectors("tests/affine_vectors.hex");
+    if(!vectors){vectors.clear();vectors.open("../tests/affine_vectors.hex");}
+    CHECK(vectors.good());
+    Machine m;m.reset();
+    constexpr u32 src=0x30000,dst=0x11000;
+    unsigned count=0,length,status,byte;
+    while(vectors>>std::hex>>length>>status){
+        for(unsigned y=0;y<4;++y)for(unsigned x=0;x<7;++x)m.vram[src+y*7+x]=x<4?u8(y*4+x):0xdd;
+        std::fill_n(m.vram.begin()+dst-1,68,u8(0xa5));
+        for(unsigned i=0;i<54;++i){CHECK(bool(vectors>>byte));m.reu_memory[i]=u8(byte);}
+        std::array<u8,66> expected{};
+        for(auto& v:expected){CHECK(bool(vectors>>byte));v=u8(byte);}
+        m.write(0xbf88,16);m.write(0xbf3f,1);
+        for(unsigned i=0;i<3;++i)m.write(0xbf37+i,0);
+        m.write(0xbf3a,u8(length));m.write(0xbf3b,0);m.write(0xbf36,25);
+        unsigned clocks=0;
+        while(m.gdc.busy&&clocks<20000){
+            // Interrupt reads/stores with unrelated CPU VRAM accesses.
+            if(clocks%7==0)m.read(0xbff3);
+            m.advance(1);++clocks;
+        }
+        CHECK(m.read(0xbf36)==status);
+        CHECK(m.pending&16);CHECK(std::equal(expected.begin(),expected.end(),m.vram.begin()+dst));
+        CHECK(m.vram[dst-1]==0xa5&&m.vram[dst+66]==0xa5);
+        for(unsigned y=0;y<4;++y)for(unsigned x=0;x<7;++x)CHECK(m.vram[src+y*7+x]==(x<4?y*4+x:0xdd));
+        m.write(0xbf88,16);m.advance(10);CHECK(!(m.pending&16));++count;
+    }
+    CHECK(count==35);
+    // Reset cancels an accepted read/store, without rolling back prior writes.
+    std::fill_n(m.vram.begin()+dst,66,u8(0xa5));
+    // Last vector was identity; resubmit with the terminator included.
+    m.write(0xbf3a,54);m.write(0xbf36,25);
+    for(unsigned i=0;i<500&&m.gdc.stage!=Machine::Gdc::Stage::AffineWrite;++i)m.advance(1);
+    CHECK(m.gdc.stage==Machine::Gdc::Stage::AffineWrite);
+    m.reset();m.vram[dst]=0xa5;m.advance(200);
+    CHECK(!m.gdc.busy&&m.read(0xbf36)==0&&m.vram[dst]==0xa5);
+    std::cout<<"GDC affine: 35 independent pixel/status vectors, CPU contention, IRQ and reset: PASS\n";
+}
 void math_tests(){
     Machine m;m.reset();
     auto w=[&](unsigned reg,u8 v){m.write(u16(0xbfb0+reg),v);};
@@ -1078,7 +1117,7 @@ int main(int argc,char** argv){
         status_tests();
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
-        blitter_tests();sprite_tests();reu_tests();geometry_tests();gdc_tests();gdc_list_tests();math_tests();
+        blitter_tests();sprite_tests();reu_tests();geometry_tests();gdc_tests();gdc_list_tests();affine_tests();math_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);

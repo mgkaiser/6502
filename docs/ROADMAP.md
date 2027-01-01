@@ -472,9 +472,9 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 
 2026-12-02: Extend automated GDC list regression with exhaustive pixel assertions for triangle diagonal, two adjacent triangles partitioning a square, and a concave L clipped at bottom of display. CI/browser results pending.
 
-## Proposed subproject: affine texture engine (2026-12-31)
+## Affine texture engine (2026-12-31; V1 implementation 2027-01-01)
 
-- Design scope only; prioritize existing emulator/FPGA parity before implementation. See [affine engine specification](AFFINE.md) for proposed fixed-point math, record layout, bounds, transparency, bandwidth, tests and milestones.
+- Owner selected affine V1 following the emulator/FPGA workload checkpoint. List-only $07 implemented in C++ and both shared RTL video backends, with shared 35-case pixel/status oracle and original BASIC demo. Local C++ tests and typed demo pass; RTL and guest differential qualification required, no physical board acceptance. See [affine engine specification](AFFINE.md).
 - Milestone 1: asynchronous GDC affine blitter for large indexed bitmap objects and full-screen rotozoom, scaling/reflection/rotation/shear, programmable color key (no destination read), clipped destination and independent discard/clamp/wrap source modes, Q16.16 inverse mapping with incremental U/V and scanline origins. Start with VRAM-resident nearest-neighbor sampling; candidate new GDC list record $07 (not allocated yet), existing command-list/IRQ/presentation API unchanged.
 - Milestone 2: affine scanout background with per-line origins/horizontal steps for perspective-like road/floor effects and sprite layering; explicit prefetch, priority and renderer deadline handling. Milestone 3: affine textured triangles/polygons and UV-aware integration into existing autonomous 3D scene pipeline. Perspective-correct texture interpolation and per-pixel depth are deferred.
 - Support an original grid-based first-person raycasting benchmark: CPU ray traversal and distance math, GDC textured vertical strips, transparent scaled billboards, software visibility clipping initially; optional 256-column wall-depth mask for billboard occlusion. Dedicated hardware raycasting is exploratory only. Include scaled roadside-object and rotating-object demos.

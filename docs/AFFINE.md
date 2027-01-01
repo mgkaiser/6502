@@ -1,6 +1,14 @@
-# MGK-1 affine texture engine — proposed architecture
+# MGK-1 affine texture engine — architecture and V1 implementation
 
-Status: approved design scope requested 2026-12-31; specification only. No opcode, MMIO, ABI or hardware allocation is finalized by this document. Implement after current native-emulator/FPGA parity; validate in the native emulator, native RTL reference and board-facing FPGA. Preserve existing GDC/blitter, sprite, REU, firmware and presentation behavior. The [roadmap](ROADMAP.md) tracks priority; the programmer reference on the active emulator branch documents the existing GDC list ABI.
+Status: V1 affine blitter implemented in the C++ emulator and the shared GDC
+RTL used by both simulator and FPGA video backends. Opcode $07 is allocated
+for REU GDC **list records only**; direct opcode $07 remains invalid. No
+MMIO, ROM entry point or BASIC token was added. C++ device oracle (35 vectors)
+and a typed BASIC four-panel demo passed locally against the published ROM.
+RTL and guest differential qualification is required before treating parity
+as tested; physical timing/resource fit has not been measured. Phases 2
+and 3 remain designs. See the [programmer reference](PROGRAMMERS_REFERENCE.md)
+and [project state](PROJECT_STATE.md).
 
 ## 1. Purpose and staged scope
 
@@ -31,14 +39,14 @@ Use signed 32-bit Q16.16 parameters (range -32768 to <32768 texels; 1.0=$0001000
 - Source and destination base are 18-bit VRAM offsets encoded as 24-bit little-endian values with high six bits zero. Whole declared source/destination surfaces must be below reserved sprite/palette region $3F900 (exclusive); reject arithmetic overflow or out-of-range envelope before writes. The byte envelope is base through base+(height-1)*stride+(width-1), inclusive. Separate sprite/palette registers are not valid texture/storage surfaces. No silent 18-bit wrap. Destination surface initially width 1..256, height 1..240, stride >= width, as usual for GDC displayable bitmaps; do not assume stride = width or base is onscreen.
 - Independent U/V outside-texture behaviors: DISCARD (no write; default), CLAMP to closest edge, WRAP (initial hardware guarantee only power-of-two dimension per wrapped axis, floor coordinate modulo dimension, including negatives). Reject unsupported wrap sizes at validation; arbitrary modulo is future optional. DISCARD is distinct from color-key zero and active on either invalid axis.
 - Optional color key compares the sampled indexed byte to an independently programmable 8-bit key (default disabled; key value arbitrary, including 0). Matching texel suppresses destination write. Disabled color key draws all indices including zero. This is binary transparency, not alpha blending, and requires no destination read. Invalid-source DISCARD likewise preserves destination.
-- Destination rectangle uses signed X/Y relative to the surface, unsigned positive width/height (proposed 1..1024 each); clip against surface bounds. Empty clipped rectangles succeed without memory accesses after parameter validation. A clipped rectangle keeps original mapping phase. Caller chooses rectangle/bounding box for transformed object; rotation does not automatically expand bounds. Bounds, dimensions and reserved bits are checked even for fully clipped operations.
+- Destination rectangle uses signed X/Y relative to the surface, unsigned positive width/height (1..1024 each); clip against surface bounds. Empty clipped rectangles succeed without memory accesses after parameter validation. A clipped rectangle keeps original mapping phase. Caller chooses rectangle/bounding box for transformed object; rotation does not automatically expand bounds. Bounds, dimensions and reserved bits are checked even for fully clipped operations.
 - V1 rejects overlapping source/destination **declared surface envelopes** (conservative, including padding). Use separate regions/pages or stage into scratch VRAM; not in-place affine memmove. Transparent objects with separate immutable source may overlay arbitrary earlier destination content. Software must not edit texture data or command list during active operation; source/destination ownership rules apply through completion. Cache/repeated-row fast paths permitted only if same observable write order, content, defined visibility and arbitration; don't suppress required writes or allow stale data between commands. No alpha blending, filtering, palette remap, compressed textures, direct REU texture reads or mipmaps initially; REU->VRAM DMA can stage assets.
 
-## 3. Proposed GDC command-list integration (V1 ABI candidate)
+## 3. GDC command-list integration (V1 ABI)
 
-Reuse GDC REU command-list submission ($BF36 opcode 3, existing pointer/byte budget and source 4 IRQ). Existing direct 0/1/2/6, list 0/1/2/4/5/6 and FF terminator keep meanings. Candidate unused **list-record opcode $07**, subject to allocation audit; direct $07 remains invalid in V1. No new MMIO required for first milestone; KERNAL list submit/wait/status works unchanged. A future convenience wrapper or BASIC command is not allocated here.
+Reuse GDC REU command-list submission ($BF36 opcode 3, existing pointer/byte budget and source 4 IRQ). Existing direct 0/1/2/6, list 0/1/2/4/5/6 and FF terminator keep meanings. Allocated **list-record opcode $07**; direct $07 remains invalid in V1. No new MMIO required for first milestone; KERNAL list submit/wait/status works unchanged. A future convenience wrapper or BASIC command is not allocated here.
 
-Proposed fixed record: one opcode byte, followed by this 52-byte little-endian payload (offsets relative to payload, total record 53 bytes; all unsigned unless noted).
+Fixed record: one opcode byte, followed by this 52-byte little-endian payload (offsets relative to payload, total record 53 bytes; all unsigned unless noted).
 
 | Offset | Bytes | Field |
 |---:|---:|---|
@@ -63,7 +71,7 @@ Proposed fixed record: one opcode byte, followed by this 52-byte little-endian p
 | 44 | 4 | dUdy, signed Q16.16 |
 | 48 | 4 | dVdy, signed Q16.16 |
 
-Address mode encoding 0=DISCARD, 1=CLAMP, 2=WRAP, 3=invalid. Entire record fetched and validated before its first destination write. No nested lists. Existing byte-budget/truncation, REU bounds, FF, malformed record and sticky error semantics; a failure terminates list and retains writes of prior completed records. Busy covers record decode, queued read/write and final commit; source 4 completion/error notification once per list under current IRQ policy. On reset cancel unfinished work/clear engine state according to existing GDC reset semantics; never claim rolled-back pixels. Preserve existing manual/automatic list ownership, auto-render and page-flip completion semantics. Version the public programmer reference/ca65 definitions once ABI allocated. For V1, emit affine records from native applications or a builder routine; exact BASIC syntax deferred.
+Address mode encoding 0=DISCARD, 1=CLAMP, 2=WRAP, 3=invalid. Entire record fetched and validated before its first destination write. No nested lists. Existing byte-budget/truncation, REU bounds, FF, malformed record and sticky error semantics; a failure terminates list and retains writes of prior completed records. Busy covers record decode, queued read/write and final commit; source 4 completion/error notification once per list under current IRQ policy. On reset cancel unfinished work/clear engine state according to existing GDC reset semantics; never claim rolled-back pixels. Preserve existing manual/automatic list ownership, auto-render and page-flip completion semantics. The ca65 definitions are in firmware/kernal.inc; offsets are relative to the payload (after opcode). For V1, emit affine records from native applications or a builder routine; exact BASIC syntax deferred.
 
 ### Examples (local destination coordinates)
 
@@ -80,6 +88,41 @@ Address mode encoding 0=DISCARD, 1=CLAMP, 2=WRAP, 3=invalid. Entire record fetch
 - 256x240x60 = 3,686,400 candidate destination pixels/s. Worst-case opaque V1 consumes at least 3.6864M source byte reads + 3.6864M destination byte writes/s = 7.3728 MB/s, before address setup, descriptor/command fetch, blanking, transparency, contention and bus protocol. At 30 FPS minimum 3.6864 MB/s combined. Do not equate host emulator speed with physical bus bandwidth. Report candidate, opaque and discarded pixels, actual granted bytes, elapsed guest cycles, renderer deadline misses and frame slots. Target one candidate per two available byte transactions, not a guarantee; scale-only paths may reduce fetches with repeated texels or rows, subject to coherence.
 - Default 256 KiB VRAM: two 256x240 8bpp pages consume 122,880 bytes; page spacing is 64 KiB, so reserving two aligned pages consumes 128 KiB. Remaining VRAM must also hold tile/glyph assets and texture atlas; reserve descriptor/palette top region and don't conflict with live maps or firmware. Use REU asset staging; no extra physical memory commitment without synthesis/resource validation. If three pages reserved, texture budget tighter.
 - Existing schedule at 60/30/20/15 FPS; permit lower stable cadence, count missed deadlines, never advance guest clocks or drop hardware effects because host skip-presented frames. Emulator timing can be optimized but must preserve ordered observable effects and compare with RTL under deterministic input.
+
+### V1 implementation notes and interactive demo
+
+- Fetch the 53-byte command on the existing REU reader. Validate widened
+  surface envelopes and all fields before accessing VRAM. Clipped U/V
+  setup adds the skipped X and Y steps over at most 2046 clocks.
+- For opaque candidates, V1 takes a granted texture read, one registered
+  capture clock, and a granted write. Keyed texels skip the write; discarded
+  coordinates skip both port transactions. Row origins and U/V use signed
+  48-bit accumulators in RTL (64-bit in the emulator). Texture address
+  calculation includes a 10-by-16-bit texel-row/stride multiplication;
+  coordinate stepping does not use per-pixel multiplication. No pipeline
+  throughput or synthesis resource claim.
+- At 8 MHz absent contention, a full 256x240 opaque frame needs at least
+  184,320 master clocks for the three candidate phases alone (about 23 ms,
+  under 44 full-screen draws/s before fetch/setup/other delays). This is
+  not a measured display FPS or a physical timing guarantee.
+- Original four-panel BASIC source: [GRAPHICS/affine.bas](../GRAPHICS/affine.bas).
+  The companion commands type this source in the guest, no SD writes:
+  ```sh
+  make -C emulator -j4 all
+  ./build/emulator/mgk1-emu --volatile-sd --script emulator/affine-workload.txt
+  ```
+  Top left scale, top right mirror, bottom left rotation, bottom right shear.
+  Press any key to return to text. The demo uses CPU RAM $9000, REU $000000,
+  texture VRAM $30000 and bitmap $10000; run in a fresh session.
+  On newly generated SD media it can also be loaded after
+  `CHDIR "GRAPHICS"` with `LOAD "AFFINE.BAS"`, then `RUN`.
+  Existing shared persistent cards are not overwritten.
+- Regression: `python3 tests/affine_vectors.py --check`,
+  `make -C emulator test` and `bash native/rtl-test.sh`.
+  The shared vectors compare all destination bytes including padding and
+  verify source preservation. Both video backends use their actual REU DMA
+  and MMIO readback paths. The full guest differential adds the BASIC
+  demo's complete indexed/RGB framebuffer and list bytes.
 
 ## 5. Scanline affine display (phase 2)
 

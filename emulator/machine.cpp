@@ -260,7 +260,10 @@ void Machine::gdc_fetch(bool list_available){
         return;
     }
     auto byte=gdc.fetch_byte;gdc.fetch_latched=false;++gdc.pc;--gdc.remaining;
-    if(gdc.stage==Stage::PolyFetch){
+    if(gdc.stage==Stage::AffineFetch){
+        gdc.affine.payload[gdc.field++]=byte;
+        if(gdc.field==gdc.affine.payload.size()){gdc.field=0;gdc.stage=Stage::AffineSetup;}
+    }else if(gdc.stage==Stage::PolyFetch){
         if(!gdc.field){
             gdc.vx[gdc.vi]=byte;gdc.field=1;
             gdc.scan_left=std::min(gdc.scan_left,int(byte));gdc.scan_right=std::max(gdc.scan_right,int(byte));
@@ -271,8 +274,9 @@ void Machine::gdc_fetch(bool list_available){
         }
     }else if(!gdc.field){
         if(byte==0xff){finish_gdc(false);return;}
-        if(byte>6||byte==3){finish_gdc(true);return;}
-        gdc.op=byte;gdc.field=1;
+        if(byte>7||byte==3){finish_gdc(true);return;}
+        gdc.op=byte;
+        if(byte==7){gdc.field=0;gdc.stage=Stage::AffineFetch;}else gdc.field=1;
     }else{
         gdc.args[gdc.field-1]=byte;
         if(gdc.field==8){gdc.field=0;gdc.stage=Stage::Setup;}
@@ -302,6 +306,89 @@ void Machine::gdc_setup(){
         gdc.right=width-1;gdc.bottom=height-1;
     }
     gdc.stage=Stage::Draw;
+}
+// List-only affine record, signed Q16.16 inverse map. All address
+// arithmetic is validated before clipping, including overlapping envelopes.
+void Machine::gdc_affine_setup(){
+    using Stage=Gdc::Stage;
+    auto& a=gdc.affine;
+    auto le=[&](unsigned offset,unsigned n){
+        u32 value=0;
+        for(unsigned i=0;i<n;++i)value|=u32(a.payload[offset+i])<<(8*i);
+        return value;
+    };
+    auto sign16=[&](unsigned offset){auto n=le(offset,2);return int(n)-(n&0x8000?65536:0);};
+    auto sign32=[&](unsigned offset){auto n=le(offset,4);return std::int64_t(n)-(n&0x80000000?0x100000000LL:0);};
+    a.flags=a.payload[0];a.key=a.payload[1];
+    a.src=le(2,3);a.sw=le(5,2);a.sh=le(7,2);a.ss=le(9,2);
+    u32 dest=le(11,3);
+    a.ds=le(14,2);unsigned dw=le(16,2),dh=le(18,2);
+    int rx=sign16(20),ry=sign16(22),rw=int(le(24,2)),rh=int(le(26,2));
+    auto um=(a.flags>>1)&3,vm=(a.flags>>3)&3;
+    auto pow2=[](unsigned n){return n&&!(n&(n-1));};
+    a.error=true;gdc.stage=Stage::AffineDone;
+    if((a.flags&0xe0)||um==3||vm==3||!a.sw||a.sw>1024||!a.sh||a.sh>1024||a.ss<a.sw||
+       !dw||dw>width||!dh||dh>height||a.ds<dw||rw<1||rw>1024||rh<1||rh>1024||
+       (um==2&&!pow2(a.sw))||(vm==2&&!pow2(a.sh)))return;
+    u64 send=u64(a.src)+u64(a.sh-1)*a.ss+a.sw-1;
+    u64 dend=u64(dest)+u64(dh-1)*a.ds+dw-1;
+    if(send>=0x3f900||dend>=0x3f900||(a.src<=dend&&dest<=send))return;
+    a.error=false;
+    int left=std::max(rx,0),top=std::max(ry,0),right=std::min(rx+rw,int(dw)),bottom=std::min(ry+rh,int(dh));
+    if(left>=right||top>=bottom)return;
+    a.left=a.x=unsigned(left);a.y=unsigned(top);a.right=unsigned(right);a.bottom=unsigned(bottom);
+    a.skip_x=unsigned(left-rx);a.skip_y=unsigned(top-ry);
+    a.row_u=sign32(28);a.row_v=sign32(32);
+    a.dux=sign32(36);a.dvx=sign32(40);a.duy=sign32(44);a.dvy=sign32(48);
+    a.dest_addr=a.dest_row=dest+a.y*a.ds+a.left;
+    gdc.stage=Stage::AffineAlign;
+}
+void Machine::gdc_affine_next(){
+    using Stage=Gdc::Stage;
+    auto& a=gdc.affine;
+    if(++a.x==a.right){
+        if(++a.y==a.bottom){gdc.stage=Stage::AffineDone;return;}
+        a.x=a.left;a.row_u+=a.duy;a.row_v+=a.dvy;a.u=a.row_u;a.v=a.row_v;
+        a.dest_row+=a.ds;a.dest_addr=a.dest_row;
+    }else{a.u+=a.dux;a.v+=a.dvx;++a.dest_addr;}
+    gdc.stage=Stage::AffineSample;
+}
+void Machine::gdc_affine_cycle(bool grant){
+    using Stage=Gdc::Stage;
+    auto& a=gdc.affine;
+    auto map=[](std::int64_t q,unsigned n,unsigned mode){
+        // C++ signed division truncates: explicitly implement floor.
+        auto i=q>=0?q/65536:-((-q+65535)/65536);
+        if(i>=0&&i<n)return int(i);
+        if(mode==1)return i<0?0:int(n-1);
+        if(mode==2)return int(std::uint64_t(i)&(n-1));
+        return -1;
+    };
+    switch(gdc.stage){
+    case Stage::AffineSetup:gdc_affine_setup();break;
+    case Stage::AffineAlign:
+        if(a.skip_x){--a.skip_x;a.row_u+=a.dux;a.row_v+=a.dvx;}
+        else if(a.skip_y){--a.skip_y;a.row_u+=a.duy;a.row_v+=a.dvy;}
+        else{a.u=a.row_u;a.v=a.row_v;gdc.stage=Stage::AffineSample;}
+        break;
+    case Stage::AffineSample:{
+        int sx=map(a.u,a.sw,(a.flags>>1)&3),sy=map(a.v,a.sh,(a.flags>>3)&3);
+        if(sx<0||sy<0)gdc_affine_next();
+        else if(grant){a.texel=vread(a.src+unsigned(sy)*a.ss+unsigned(sx));gdc.stage=Stage::AffineCapture;}
+        break;
+    }
+    case Stage::AffineCapture:
+        if((a.flags&1)&&a.texel==a.key)gdc_affine_next();
+        else gdc.stage=Stage::AffineWrite;
+        break;
+    case Stage::AffineWrite:
+        if(grant){vwrite(a.dest_addr,a.texel);gdc_affine_next();}
+        break;
+    case Stage::AffineDone:
+        if(a.error)finish_gdc(true);else gdc_record_done();
+        break;
+    default:break;
+    }
 }
 void Machine::gdc_polygon(bool grant){
     using Stage=Gdc::Stage;
@@ -365,8 +452,9 @@ void Machine::gdc_polygon(bool grant){
 void Machine::gdc_cycle(bool grant,bool list_available){
     using Stage=Gdc::Stage;
     if(gdc.starting){gdc.starting=false;return;}
-    if(gdc.stage==Stage::Fetch||gdc.stage==Stage::PolyFetch){gdc_fetch(list_available);return;}
+    if(gdc.stage==Stage::Fetch||gdc.stage==Stage::PolyFetch||gdc.stage==Stage::AffineFetch){gdc_fetch(list_available);return;}
     if(gdc.stage==Stage::Setup){gdc_setup();return;}
+    if(gdc.stage>=Stage::AffineSetup){gdc_affine_cycle(grant);return;}
     if(gdc.stage!=Stage::Draw){gdc_polygon(grant);return;}
     // Rectangles scan the full bounds; outline interiors and clipped rows
     // advance without a VRAM grant, just like visible polygon edge clipping.

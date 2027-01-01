@@ -68,8 +68,16 @@ struct Machine : Bus {
     } geometry;
     // Direct GDC and REU-backed command lists share the same rasterizer.
     struct Gdc {
-        enum class Stage {Setup,Draw,Fetch,PolyFetch,PolyEdge,PolyTest,Divide,Scan};
+        enum class Stage {Setup,Draw,Fetch,PolyFetch,PolyEdge,PolyTest,Divide,Scan,AffineFetch,AffineSetup,AffineAlign,AffineSample,AffineCapture,AffineWrite,AffineDone};
         std::array<u8,8> cfg{},args{};
+        struct Affine {
+            std::array<u8,52> payload{};
+            u32 src=0,dest_row=0,dest_addr=0;
+            unsigned sw=0,sh=0,ss=0,ds=0,left=0,right=0,bottom=0,x=0,y=0,skip_x=0,skip_y=0;
+            u8 flags=0,key=0,texel=0;
+            std::int64_t row_u=0,row_v=0,u=0,v=0,dux=0,dvx=0,duy=0,dvy=0;
+            bool error=false;
+        } affine;
         bool busy=false,done=false,error=false,irq_enable=false,active_irq=false;
         bool starting=false,list_mode=false,fetch_latched=false;
         Stage stage=Stage::Setup;
@@ -128,6 +136,9 @@ private:
     void gdc_cycle(bool grant,bool list_available);
     void gdc_fetch(bool list_available);
     void gdc_setup();
+    void gdc_affine_setup();
+    void gdc_affine_cycle(bool grant);
+    void gdc_affine_next();
     void gdc_line(int x1,int y1,int x2,int y2);
     void gdc_record_done();
     void gdc_polygon(bool grant);

@@ -17,6 +17,7 @@ SOURCES = (
     "6502_fpga.v",
     "6502_simulator.v",
     "ALU.v",
+    "affine_blitter.v",
     "build_basic.py",
     "build_rom.py",
     "bus_arbiter.v",
