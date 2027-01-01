@@ -130,10 +130,51 @@ to both. PGO training explicitly uses volatile media.
 
 ## Cross-engine regression
 
-From the repository root, run `bash native/differential-test.sh`. This builds
-a separate headless model and compares original guest programs, VRAM, REU
-lists, and isolated SD images against the independent emulator. The complete
-log is written to `build/results.txt`. Physical FPGA tests remain separate.
+From the repository root, run:
+
+```sh
+bash native/differential-test.sh
+```
+
+This builds a separate headless model and compares the independent emulator
+with the native RTL. A second target runs **the very same guest workloads**
+against the actual board-facing FPGA top:
+
+```sh
+# Short initial firmware/SPI/keyboard/disk gate:
+bash native/fpga-test.sh --boot-only
+# Full board-facing qualification, including graphics:
+bash native/fpga-test.sh
+```
+
+Both scripts accept `JOBS=4` (or another appropriate build parallelism).
+They require CMake, a C++17 compiler and Verilator; neither SDL nor a physical
+FPGA is required. The board fixture holds reset while mounting the isolated
+card, drives phase-related system and 4× renderer clocks at the production
+`PIXEL_DIV=4` setting, and attaches the existing SDHC model to the actual
+external SPI pins. Logical keyboard strokes use the real FIFO handshake.
+The only host writes to guest-visible backing storage are initial card
+mounts; there is no test ROM replacement or MMIO/VRAM injection.
+
+The boot-only run checks the production BASIC prompt, typed arithmetic,
+directory listing, mkdir/chdir/save/load/run, byte-identical 4 MiB card
+images, opposite-engine reopen, delete/rmdir/catalog and final card equality.
+The default board script runs the boot-only gate first, then the full run.
+The full run additionally executes the five original BASIC suites, compares
+GDCLIST indexed pixels, actual RGB raster and REU input, checks both paused
+CAMERA pages/lists, verifies the SPACE sprite movement/animation endpoints
+and rendered pixels, and compares all four DMASHOW REU pages and the
+completed DMA playback; palette restoration and return to BASIC are checked.
+Differences in host FPS, exact device-cycle timing and animation phases are
+not failures unless they violate the tested guest behavior.
+
+Each script replaces the familiar `build/results.txt`, so the same SCP
+command continues to work. CI runs native and board pairwise comparisons as
+separate jobs; both use the emulator as the common oracle and the same
+committed ROM and SD preload. Board firmware acceptance requires the
+board job to pass; no synthesis, physical SD/USB/HDMI or board timing
+claim is implied. The full dual-clock test can be substantially slower
+than the native or emulator regression.
 
 For subsystem benchmarks, run `bash native/benchmark-isolation.sh` or `bash native/benchmark-geometry.sh`. Record the Verilator version and machine alongside results.
 

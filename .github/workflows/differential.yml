@@ -8,7 +8,7 @@ permissions:
 jobs:
   differential:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Install Verilator and CMake
@@ -20,4 +20,21 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: differential-results
+          path: build/results.txt
+
+  board-firmware:
+    name: Board-facing FPGA firmware (Verilator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Verilator and CMake
+        run: sudo apt-get update && sudo apt-get install -y verilator cmake
+      - name: Boot production ROM and run SPI, BASIC and graphics differential
+        run: bash native/fpga-test.sh
+      - name: Upload board-facing results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fpga-firmware-results
           path: build/results.txt
