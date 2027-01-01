@@ -17,6 +17,11 @@ the owner explicitly resumes that milestone. The compact
 [project state](PROJECT_STATE.md) is the starting point for new sessions;
 this roadmap preserves detailed development history and future designs.
 
+
+## Backlog — optional per-sprite right-edge clipping (2027-01-01)
+
+Owner-approved backlog item only; implementation deferred. Allocate sprite descriptor byte 5 bit 7 ($80) to optional right-edge clipping. When set, suppress that sprite's pixels at screen X=248–255, leaving X=0–247 available; when clear, preserve current behavior. Keep eight-bit unsigned X/Y coordinates, existing wraparound, and full-width background/character/bitmap rendering. No global border or coordinate bias. Sprites positioned at X=248–255 are fully hidden, including expanded sprites. Apply clipping before sprite priority composition; explicitly define collision behavior before implementation. Maintain emulator, native RTL and FPGA parity, document the flag and BASIC access, and test boundaries, expansion, priority and mixed clipped/unclipped sprites. No implementation or preview release authorized by this entry.
+
 ## Active development — native functional emulator (2026-12-31)
 
 **BASIC language contract:** [BASIC language and extension reference](BASIC.md). Maintain the syntax, examples, token ABI and validation status alongside firmware changes. The BASIC documentation gate checks the locked tokens, every extension syntax entry and audited interpreter/console/SD source fingerprints.
