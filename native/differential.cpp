@@ -299,16 +299,18 @@ template<class E> void sprite_demo(E& e,Snapshot& result){
     // Require all four real descriptors, observe both animation glyphs,
     // and reach the programmed endpoint, without comparing transient phase.
     std::array<unsigned,4> glyph_seen{};
+    std::array<bool,4> movement_seen{};
     wait(e,[&]{
         bool finished=true;
         for(unsigned n=0;n<4;++n){
             unsigned d=base+n*16;
             if((e.vram(d+5)&1)&&e.vram(d+3)==0x60&&e.vram(d+1)==40+40*n){
-                auto glyph=e.vram(d+2);
+                auto glyph=e.vram(d+2),sx=e.vram(d);
                 if(glyph==0||glyph==8)glyph_seen[n]|=1u<<(glyph/8);
+                if(sx>0&&sx<240)movement_seen[n]=true;
             }
             finished=finished&&(e.vram(d+5)&1)&&e.vram(d)==240&&
-                e.vram(d+1)==40+40*n&&glyph_seen[n]==3;
+                e.vram(d+1)==40+40*n&&glyph_seen[n]==3&&movement_seen[n];
         }
         return finished;
     },"SPACE four moving/animating sprites reach target",40000000,8192);
@@ -323,7 +325,7 @@ template<class E> void sprite_demo(E& e,Snapshot& result){
         result["SPACE endpoints"].push_back(static_cast<std::uint8_t>(e.vram(base+16*n+1)));
     }
     e.key('X');wait(e,[&]{
-        if(e.mode()!=1||e.console().find("\nOK\n")==std::string::npos)return false;
+        if(e.mode()!=1||e.console().find("RUN\n\nOK\n")==std::string::npos)return false;
         for(unsigned n=0;n<4;++n)if(e.vram(base+16*n+5)&1)return false;
         return true;
     },"SPACE key exit and disabled sprites");
@@ -358,10 +360,10 @@ template<class E> void slideshow(E& e,Snapshot& result){
         std::cout<<"DMASHOW playback slot "<<slot<<" verified"<<std::endl;
     }
     require(seen==15,"DMASHOW missing playback pages");
-    for(unsigned n=0;n<4;++n){
+    for(unsigned n=0;n<4;++n)
         for(unsigned p=0;p<n;++p)require(pages[n]!=pages[p],"DMASHOW duplicate pages");
+    for(unsigned n=0;n<4;++n)
         result["DMASHOW REU page "+std::to_string(n)]=std::move(pages[n]);
-    }
     e.key('X');
     // MODE 1 happens before the BASIC palette-restore loop. An old OK
     // prompt may already be visible, so require the new RUN prompt and
