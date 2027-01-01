@@ -1,3 +1,3 @@
-# Local writable development SD card and its lock/atomic-save files.
-# Do not commit user data from interactive development.
-/build/sdcard.img*
+# Generated build products, logs, test output and local persistent SD data.
+# Keep the build directory and all its contents out of version control.
+/build/

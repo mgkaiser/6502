@@ -1,4 +1,10 @@
-# MGK-1 community preview (software-first)
+# MGK-1 community preview (software-first, deferred)
+
+**Status: ON HOLD by owner decision, 2027-01-01.** This is a future checklist,
+not the current development milestone. Do not prepare or publish a preview,
+create release tags, solicit public feedback, change visibility, or commit to
+hardware until the owner explicitly resumes this plan. Internal project work
+and simulation qualification continue; see [project state](PROJECT_STATE.md).
 
 ## Objective
 
@@ -20,7 +26,7 @@ require the owner's approval after the release checklist is reviewed.
 | Usable emulator | Native macOS and Linux startup, keyboard, stable display modes, BASIC prompt, sprites, math/geometry demos and SD save/load. Linux SDL CI and Apple Silicon host evidence are already available; rerun on the release candidate. |
 | Portable install | Tested quick start with few dependencies, source archive and convenient packaged emulator for supported hosts where redistribution permits. Verify clean-machine startup; Windows/WSL2 is optional and must be labeled tested or untested. No FPGA toolchain needed for ordinary emulator users. |
 | Existing capability qualification | All four CI gates green: emulator, shared/FPGA RTL, emulator↔native differential, firmware. Retain byte-identical indexed frame/list and SD comparisons. Require the separate board-facing Verilator firmware job (`bash native/fpga-test.sh`) to boot original BASIC through the external SPI pins, accept keyboard commands, save/reopen/delete and exercise the existing graphics workloads against the common emulator oracle. If that qualification is blocked, explicitly disclose the gap and obtain owner approval before releasing an emulator-only preview. |
-| Learnability | Plain-language quick start, controls, sample BASIC and ca65 programs, directory navigation (CHDIR "GRAPHICS"), demo instructions and screenshots; canonical memory/zero-page/I/O/VRAM/KERNAL reference. Document the BASIC and assembly build paths, SD persistence, and safe isolated tests. |
+| Learnability | Plain-language quick start, controls, sample BASIC and ca65 programs, directory navigation (CHDIR "GRAPHICS"), demo instructions and screenshots; canonical memory/zero-page/I/O/VRAM/KERNAL reference and [living BASIC language manual](BASIC.md) covering every implemented token and extension. Document the BASIC and assembly build paths, SD persistence, and safe isolated tests. |
 | Release hygiene | Versioned artifacts tied to a tested commit, consistent generated ROM/SD inputs, basic install/smoke checks, checksums, known issues, no personal SD data, credentials or local-home paths. Explain how to report OS/version, build, reproduction steps, screenshots and `build/results.txt`. |
 | Licensing and provenance | Verify permission to distribute all source, generated firmware, upstream BASIC components, CPU core, fonts, examples, SD assets and packaged dependencies. Establish the project's license and third-party notices before publishing; do not assume that repository access or upstream availability grants redistribution permission. Owner selects the project license after review. If rights are unclear, omit affected artifacts or use separately permitted build inputs. |
 
@@ -36,9 +42,9 @@ GDCLIST indexed and RGB frames, sprite checks, and initial/saved/cleaned
 cards. BASIC firmware, emulator and both shared/FPGA RTL platform jobs
 also passed. This is not physical-board certification. Merge the
 qualified changes into main, then repeat the gates on the release
-candidate. The next work is steps 3–4 below, not additional accelerators.
+candidate if and when the owner resumes the preview. Steps 3–5 below are deferred; continue internal development.
 
-## Immediate implementation order
+## Implementation order when preview is resumed
 
 1. **Initial qualification passed:** Board-facing FPGA simulation: run the new headless Verilator wrapper of
    `top_fpga` with phase-related clocks, real board SPI pins attached to the

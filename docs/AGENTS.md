@@ -1,7 +1,16 @@
 # MGK-1 repository development instructions
 
-- Read docs/PROGRAMMERS_REFERENCE.md and the active docs/ROADMAP.md section before
-  changing the guest machine. The independent C++ emulator is the primary
+- Start with docs/PROJECT_STATE.md, which records the current decisions,
+  validated baseline, workflows and open gaps. Verify live Git/PR/CI state
+  rather than treating old chat or the snapshot as current remote status.
+  Read only relevant sections of docs/PROGRAMMERS_REFERENCE.md, docs/BASIC.md
+  and docs/ROADMAP.md as needed before changing the guest machine. Avoid
+  scanning the full historical roadmap when the current snapshot suffices.
+- Update docs/PROJECT_STATE.md in the same change whenever priorities,
+  milestones, validation evidence, unresolved defects, or test commands
+  change. Replace obsolete entries; do not append a chat transcript.
+  Keep the snapshot under 100 lines, link to detail, and distinguish tested
+  facts from proposals. The independent C++ emulator is the primary
   application-development target; Verilator is the RTL reference, and
   further simulator performance tuning is backlog unless requested.
 - Update docs/PROGRAMMERS_REFERENCE.md **in the same commit** as any change
@@ -28,3 +37,18 @@
   the FPGA top and FPGA-specific video/REU/list tests are distinct from
   the emulator regression. Record known differences and untested hardware
   features explicitly; never infer FPGA acceptance from emulator tests.
+
+- Maintain docs/BASIC.md as the canonical BASIC language and extension
+  reference. Any change to a BASIC keyword, grammar, argument range,
+  error behavior, command implementation or token ABI must update the
+  applicable syntax, examples, restrictions and validation status in the
+  same commit. Add or update the relevant regression; do not renumber
+  existing tokens or repurpose reserved tokens silently.
+- Run `python3 scripts/check_basic_reference.py`. Its token and syntax tables
+  must match firmware/basic/tokens.lock; the audited source fingerprints
+  cover the builder, extension implementation, console and SD services.
+  After reviewing behavior and updating the manual, run
+  `python3 scripts/check_basic_reference.py --refresh-fingerprints`.
+  Include new BASIC-defining sources in the checker. Do not refresh hashes
+  merely to silence a failing check. The firmware workflow and emulator
+  regression both enforce this gate.

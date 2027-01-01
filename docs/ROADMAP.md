@@ -1,17 +1,25 @@
 # Development roadmap
 
-## Next milestone — software-first community preview
+## Current milestone — continued internal development
 
-The next release target is a **community developer preview before hardware
-commitment**. Ship a usable emulator and programming documentation, qualify the
-native and board-facing RTL in simulation, and gather real user feedback before
-purchasing an FPGA module or fabricating the carrier/case. Physical board
-bring-up and proposed new accelerators are not preview release blockers.
-See [community preview release gates and acceptance checklist](RELEASE_PREVIEW.md).
-Do not publish artifacts or change repository visibility until licensing and
-distribution provenance are reviewed and the owner approves the release.
+**Owner decision (2027-01-01): the community preview is deferred.** MGK-1's
+tested emulator, native Verilator and board-facing FPGA firmware workloads
+are now functionally qualified in simulation, but the project is not yet
+ready for a public preview. Continue internal development and qualification
+on the coherent main branch. Do not publish preview artifacts, create a
+preview tag, change repository visibility, solicit external feedback,
+or commit to hardware on the basis of this checkpoint. Select the next
+development feature with the owner rather than assuming a release freeze or
+a release schedule.
+
+The [deferred preview checklist](RELEASE_PREVIEW.md) is retained for when
+the owner explicitly resumes that milestone. The compact
+[project state](PROJECT_STATE.md) is the starting point for new sessions;
+this roadmap preserves detailed development history and future designs.
 
 ## Active development — native functional emulator (2026-12-31)
+
+**BASIC language contract:** [BASIC language and extension reference](BASIC.md). Maintain the syntax, examples, token ABI and validation status alongside firmware changes. The BASIC documentation gate checks the locked tokens, every extension syntax entry and audited interpreter/console/SD source fingerprints.
 
 **Canonical specification:** [Programmer's reference](PROGRAMMERS_REFERENCE.md). Keep addresses, memory ownership, KERNAL ABI and feature parity current in the same commit as guest-visible changes. The emulator regression checks reference coverage, committed ROM anchors and audited source fingerprints.
 
@@ -35,7 +43,7 @@ distribution provenance are reviewed and the owner approves the release.
 - Execute instructions and advance devices using virtual master-cycle deadlines, preserving ordered guest-observable state. Document approximate timing, keep RTL unchanged as reference, compare regression outputs and state, and qualify later 65CE02/APU enhancements separately.
 - Keep benchmark results at `build/results.txt`; use 10,000 master cycles between scripted keystrokes by default in the emulator and enter GRAPHICS before running graphics demos. The initial headless smoke benchmark is not equivalent to the full Verilator CAMERA workload.
 
-- **Board-facing firmware integration round:** add a test-only Verilator fixture for the unmodified FPGA top, phase-related 4× renderer clock, actual SD SPI pins and logical keyboard handshake. Share the native differential guest test. Boot-only gate checks BASIC arithmetic, catalog, create/save/load/run, byte-identical persistent SD images and opposite-engine reopen/delete/rmdir. Full gate additionally executes the five existing BASIC suites, compares GDCLIST indexed/RGB images, both paused CAMERA pages/lists, SPACE endpoint/glyph/renderer checks, and all four DMASHOW REU playback pages and restored palette. Run `bash native/fpga-test.sh --boot-only` before the full `bash native/fpga-test.sh`; the dedicated CI job and native differential gate both use isolated media and `build/results.txt`. **Accepted 2027-01-01:** the user's Mac Verilator 5.054 log at e954723 passed the boot-only and full board-facing gates, all 43 BASIC assertions, both CAMERA pages/lists, all four DMASHOW pages, exact GDCLIST indexed/RGB comparison, sprite endpoint/glyph/pixel tests and byte-identical initial/saved/cleaned SD images. Both native and board-facing [differential CI jobs](https://github.com/mgkaiser/6502/actions/runs/53171845690) passed; emulator, shared/FPGA RTL (Linux/macOS) and firmware CI are green. The tested software-first three-target simulation qualification is complete. Physical synthesis/timing/board bring-up remains unqualified. Next: consolidate the tested changes into main and prepare the community preview (clean installation, demo catalog, examples, release packaging, licensing and reproducibility).
+- **Board-facing firmware integration round:** add a test-only Verilator fixture for the unmodified FPGA top, phase-related 4× renderer clock, actual SD SPI pins and logical keyboard handshake. Share the native differential guest test. Boot-only gate checks BASIC arithmetic, catalog, create/save/load/run, byte-identical persistent SD images and opposite-engine reopen/delete/rmdir. Full gate additionally executes the five existing BASIC suites, compares GDCLIST indexed/RGB images, both paused CAMERA pages/lists, SPACE endpoint/glyph/renderer checks, and all four DMASHOW REU playback pages and restored palette. Run `bash native/fpga-test.sh --boot-only` before the full `bash native/fpga-test.sh`; the dedicated CI job and native differential gate both use isolated media and `build/results.txt`. **Accepted 2027-01-01:** the user's Mac Verilator 5.054 log at e954723 passed the boot-only and full board-facing gates, all 43 BASIC assertions, both CAMERA pages/lists, all four DMASHOW pages, exact GDCLIST indexed/RGB comparison, sprite endpoint/glyph/pixel tests and byte-identical initial/saved/cleaned SD images. Both native and board-facing [differential CI jobs](https://github.com/mgkaiser/6502/actions/runs/53171845690) passed; emulator, shared/FPGA RTL (Linux/macOS) and firmware CI are green. The tested software-first three-target simulation qualification is complete. Physical synthesis/timing/board bring-up remains unqualified. Next: consolidate the tested changes into main and continue internal development as directed. The community preview is on hold pending explicit owner approval.
 
 **Integration target — one main branch, three execution targets:** the
 functional emulator, native Verilator RTL reference and board-facing FPGA
