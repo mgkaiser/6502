@@ -1,4 +1,10 @@
-# MGK-1 community preview (software-first)
+# MGK-1 community preview (software-first, deferred)
+
+**Status: ON HOLD by owner decision, 2027-01-01.** This is a future checklist,
+not the current development milestone. Do not prepare or publish a preview,
+create release tags, solicit public feedback, change visibility, or commit to
+hardware until the owner explicitly resumes this plan. Internal project work
+and simulation qualification continue; see [project state](PROJECT_STATE.md).
 
 ## Objective
 
@@ -19,20 +25,36 @@ require the owner's approval after the release checklist is reviewed.
 | One coherent source tree | Build from a clean checkout of main; ROM/SD fixture, emulator, native Verilator reference, FPGA top, programmer reference and tests use the same documented guest ABI. Preserve known timing differences. |
 | Usable emulator | Native macOS and Linux startup, keyboard, stable display modes, BASIC prompt, sprites, math/geometry demos and SD save/load. Linux SDL CI and Apple Silicon host evidence are already available; rerun on the release candidate. |
 | Portable install | Tested quick start with few dependencies, source archive and convenient packaged emulator for supported hosts where redistribution permits. Verify clean-machine startup; Windows/WSL2 is optional and must be labeled tested or untested. No FPGA toolchain needed for ordinary emulator users. |
-| Existing capability qualification | All four CI gates green: emulator, shared/FPGA RTL, emulator↔native differential, firmware. Retain byte-identical indexed frame/list and SD comparisons. A separate board-facing Verilator harness should boot original BASIC over simulated SPI, accept keyboard commands, save/reload and exercise the existing graphics workloads. If that qualification is blocked, explicitly disclose the gap and obtain owner approval before releasing an emulator-only preview. |
+| Existing capability qualification | All four CI gates green: emulator, shared/FPGA RTL, emulator↔native differential, firmware. Retain byte-identical indexed frame/list and SD comparisons. Require the separate board-facing Verilator firmware job (`bash native/fpga-test.sh`) to boot original BASIC through the external SPI pins, accept keyboard commands, save/reopen/delete and exercise the existing graphics workloads against the common emulator oracle. If that qualification is blocked, explicitly disclose the gap and obtain owner approval before releasing an emulator-only preview. |
 | Learnability | Plain-language quick start, controls, sample BASIC and ca65 programs, directory navigation (CHDIR "GRAPHICS"), demo instructions and screenshots; canonical memory/zero-page/I/O/VRAM/KERNAL reference and [living BASIC language manual](BASIC.md) covering every implemented token and extension. Document the BASIC and assembly build paths, SD persistence, and safe isolated tests. |
 | Release hygiene | Versioned artifacts tied to a tested commit, consistent generated ROM/SD inputs, basic install/smoke checks, checksums, known issues, no personal SD data, credentials or local-home paths. Explain how to report OS/version, build, reproduction steps, screenshots and `build/results.txt`. |
 | Licensing and provenance | Verify permission to distribute all source, generated firmware, upstream BASIC components, CPU core, fonts, examples, SD assets and packaged dependencies. Establish the project's license and third-party notices before publishing; do not assume that repository access or upstream availability grants redistribution permission. Owner selects the project license after review. If rights are unclear, omit affected artifacts or use separately permitted build inputs. |
 
-## Immediate implementation order
+## Qualification checkpoint — 2027-01-01
 
-1. Board-facing FPGA simulation: build a headless Verilator wrapper of
+**Existing feature simulation qualification: passed at e954723.** The
+user's native macOS FPGA-top log and the
+[Linux native + board differential CI](https://github.com/mgkaiser/6502/actions/runs/53171845690) passed
+both boot/storage and full graphics workloads. All 43 BASIC assertions,
+both CAMERA indexed pages and lists, all four DMASHOW indexed pages,
+GDCLIST indexed and RGB frames, sprite checks, and initial/saved/cleaned
+4 MiB SD images matched; the engines reopened and cleaned each other's
+cards. BASIC firmware, emulator and both shared/FPGA RTL platform jobs
+also passed. This is not physical-board certification. Merge the
+qualified changes into main, then repeat the gates on the release
+candidate if and when the owner resumes the preview. Steps 3–5 below are deferred; continue internal development.
+
+## Implementation order when preview is resumed
+
+1. **Initial qualification passed:** Board-facing FPGA simulation: run the new headless Verilator wrapper of
    `top_fpga` with phase-related clocks, real board SPI pins attached to the
-   simulated card, keyboard handshake and isolated SD backing. Boot the
-   unmodified ROM to BASIC and verify the basic disk and keyboard workflows.
-2. Run the shared regression and graphics programs on all applicable execution
-   targets (including CAMERA, GDC lists, sprites and DMA). Compare guest
-   results at meaningful milestones, not wall-clock timings or FPS. Keep
+   simulated card, keyboard handshake and isolated SD backing. First qualify
+   `bash native/fpga-test.sh --boot-only`; correct any demonstrated firmware
+   boot, SD or keyboard integration defects.
+2. **Initial qualification passed:** Run `bash native/differential-test.sh` and `bash native/fpga-test.sh` in
+   full. The shared workload includes CAMERA, GDC lists, sprites and DMA,
+   indexed/RGB data and opposite-engine persistent-card handoff. Compare
+   guest outcomes, not wall-clock timings or FPS. Keep
    `build/results.txt` stable.
 3. Finish clean-checkout setup, demo catalog, programming examples, release
    packaging and documentation; test with people who did not build MGK-1.

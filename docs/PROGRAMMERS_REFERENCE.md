@@ -766,7 +766,7 @@ backups. Existing images do not automatically receive new preload
 files. Headless/scripted/bounded tests use volatile media unless
 `--sd-image PATH` is explicitly specified; `--volatile-sd` requests a
 fresh copy. This is host backing, not a different guest filesystem API.
-Actual cross-engine handoff still needs the Verilator host test.
+Both native RTL↔emulator and board-top SPI-backed isolated cross-engine handoffs passed differential CI; see the board-facing qualification below.
 
 ## 10. BASIC and native application development
 
@@ -898,6 +898,62 @@ cycle timing, host FPS, or physical FPGA acceptance. The test uses temporary
 cards, never the interactive shared image, and writes `build/results.txt`.
 The first complete cross-engine CI run passed ([run 53049245842](https://github.com/mgkaiser/6502/actions/runs/53049245842)) on integration candidate ff5965f: all 43 original BASIC checks, three 61,440-byte indexed frames, both 44-byte generated CAMERA lists, 25-byte GDCLIST input, completion status and both 4 MiB SD images matched. Each engine reopened the card saved by the other. This is guest-visible functional evidence, not a cycle-exact or physical hardware qualification.
 
+### Board-facing full-firmware simulation
+
+```sh
+bash native/fpga-test.sh --boot-only
+bash native/fpga-test.sh
+```
+
+The separate Verilator target wraps the unmodified `top_fpga` with the
+existing SDHC model connected through its external SPI pins. The board
+default PIXEL_DIV=4 is retained; the renderer clock is four times the
+system clock, phase-related as in the FPGA RTL testbenches. The board
+system clock is nominally 19,429,920 Hz; pacing/timeout budgets are normalized
+to 8 MHz reference cycles, while sprite and page-flip tests wait on guest
+milestones. This does not change either target's actual guest timing.
+
+Both differential binaries share a C++ guest workload implementation;
+the native↔emulator and FPGA↔emulator comparisons are independent CI gates.
+The board test mounts temporary 4 MiB images during reset, types through
+the logical keyboard handshake, reads the actual card/pixel/device outputs,
+and never injects program bytes or bypasses production firmware.
+The updated shared workload checks arithmetic, CATALOG, directory
+creation, save/load/run, opposite-engine reopen, deletion and directory
+cleanup, comparing backing images before writes, after save and after
+cleanup. Board pin activity is counted and required on disk workflows.
+The full workload also compares the five BASIC suites, GDCLIST indexed
+frame and actual RGB raster, CAMERA paused pages and REU lists, SPACE
+sprite endpoints and rendered pixels, and all four DMASHOW transfer pages
+with key exit/palette restoration. Tests use bounded waits and the same
+stable log path.
+
+**Qualification status — passed (2027-01-01):**
+
+On 2027-01-01, the user-provided native macOS log for `e954723`
+(Verilator 5.054) passed both the board boot-only gate and the complete
+board-facing differential suite. All 43 BASIC assertions passed on both
+engines. Both 61,440-byte CAMERA pages and both 44-byte REU command
+lists, all four 61,440-byte DMASHOW pages, the 61,440-byte GDCLIST
+indexed framebuffer, 184,320-byte actual GDCLIST RGB raster, 25-byte
+GDCLIST input and completion status matched. SPACE movement, animation,
+four displayed endpoint pixels, glyph bytes and key exit passed.
+Initial, saved and post-cleanup 4 MiB SD images matched byte-for-byte in
+both the boot-only and full tests, including opposite-engine reopen,
+LOAD/RUN, DELETE, RMDIR and CATALOG. During the full board workload the
+external SPI pins carried 1,567,736 selected rising edges; opposite-engine
+reopen used another 181,997 selected rising edges.
+The [Linux differential CI](https://github.com/mgkaiser/6502/actions/runs/53171845690) also passed both the
+native-reference and board-facing firmware jobs on that same commit;
+the emulator, shared/FPGA RTL (including macOS), and BASIC firmware
+workflows all passed.
+
+These results qualify the tested firmware and guest workloads across
+the three simulated execution targets. They do not establish cycle-exact
+timing, all future peripheral behavior, synthesis, BRAM inference, or
+physical FPGA/SD/USB/HDMI operation. Re-run the acceptance gates on the
+community preview release candidate.
+
 ## 12. Compatibility and maintenance
 
 | Feature | Functional emulator | Native RTL reference |
@@ -953,9 +1009,12 @@ Physical SD uses SPI pins, not a host card model. Board-facing clocking
 uses PIXEL_DIV=4, unlike the native 8 MHz reference. Run
 `bash native/rtl-test.sh` for shared RTL, actual CPU board-top MMIO/keyboard
 tests, FPGA/REU/GDC list integration, and comparative FPGA display
-scanlines including the full 64-sprite overlap case. RTL CI passed on 57f3f13 ([run 53077162976](https://github.com/mgkaiser/6502/actions/runs/53077162976)): actual CPU MMIO/FIFO/NMI, GDC/REU integration, fill/copy arbitration, five exact 256-pixel scanlines and the full 64-sprite collision bitmap. Complete guest firmware boot on the board-facing top,
-synthesis, BRAM inference, physical SD/USB/HDMI and board timing remain
-separate acceptance milestones.
+scanlines including the full 64-sprite overlap case. RTL CI passed on 57f3f13 ([run 53077162976](https://github.com/mgkaiser/6502/actions/runs/53077162976)): actual CPU MMIO/FIFO/NMI, GDC/REU integration, fill/copy arbitration, five exact 256-pixel scanlines and the full 64-sprite collision bitmap. The full-firmware differential target passed on the board-facing top in
+Linux CI and the user's native macOS Verilator run on e954723 (see above).
+The tested original firmware boots with real modeled SPI pin traffic,
+keyboard, graphics, sprites, DMA and persistent media. Synthesis, BRAM
+inference, physical SD/USB/HDMI and board timing remain separate
+acceptance milestones.
 
 **Host toolchain portability:** a macOS Icarus Verilog 13.0 run stopped at
 REU elaboration because internal signals were referenced before declaration.

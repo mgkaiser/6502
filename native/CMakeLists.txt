@@ -63,3 +63,20 @@ if(MGK1_DIFFERENTIAL)
   add_test(NAME cross_engine COMMAND mgk1-differential)
   set_tests_properties(cross_engine PROPERTIES WORKING_DIRECTORY "${RTL}")
 endif()
+
+# Separate model: the native reference remains independently qualified.
+# No diagnostic feature-disable flags: the physical top uses its defaults.
+option(MGK1_FPGA_DIFFERENTIAL "Build board-facing firmware/SPI regression" OFF)
+if(MGK1_FPGA_DIFFERENTIAL)
+  add_executable(mgk1-fpga-differential differential.cpp
+    ../emulator/cpu.cpp ../emulator/machine.cpp ../emulator/geometry.cpp ../emulator/sd.cpp)
+  target_compile_features(mgk1-fpga-differential PRIVATE cxx_std_17)
+  target_compile_definitions(mgk1-fpga-differential PRIVATE MGK1_DIFF_FPGA)
+  verilate(mgk1-fpga-differential SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/fpga_fixture.v"
+    TOP_MODULE mgk_fpga_fixture PREFIX Vmgk_fpga_fixture INCLUDE_DIRS "${RTL}"
+    VERILATOR_ARGS -Wno-fatal --threads 1)
+  add_test(NAME fpga_boot_spi COMMAND mgk1-fpga-differential --boot-only)
+  set_tests_properties(fpga_boot_spi PROPERTIES WORKING_DIRECTORY "${RTL}")
+  add_test(NAME fpga_firmware_differential COMMAND mgk1-fpga-differential)
+  set_tests_properties(fpga_firmware_differential PROPERTIES WORKING_DIRECTORY "${RTL}")
+endif()

@@ -5,6 +5,7 @@ The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independe
 ## Documentation
 
 ### Start here
+- [Current project state](docs/PROJECT_STATE.md) — concise handoff, tested baseline, active directions, commands and open gaps.
 - [Programmer's reference](docs/PROGRAMMERS_REFERENCE.md) — CPU, memory, zero page, I/O, VRAM, KERNAL ABI and compatibility.
 - [BASIC language and extension reference](docs/BASIC.md) — complete syntax, MGK extensions, examples, token ABI and maintenance gate.
 - [Native emulator](emulator/README.md) — install, build, test and run.
@@ -21,7 +22,7 @@ The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independe
 
 ### Roadmap and design proposals
 - [Development roadmap](docs/ROADMAP.md) — project priorities, progress and history.
-- [Software-first community preview](docs/RELEASE_PREVIEW.md) — release gates and feedback plan.
+- [Deferred community preview checklist](docs/RELEASE_PREVIEW.md) — future release gates; not the current milestone.
 - [MGK# language](docs/MGKSHARP.md) — proposed programming language and compiler.
 - [Floating-point coprocessor](docs/COPROCESSOR.md) — proposed hardware math and instruction interface.
 - [Affine engine](docs/AFFINE.md) — proposed affine graphics accelerator.
@@ -39,7 +40,7 @@ The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independe
 
 The [programmer's reference](docs/PROGRAMMERS_REFERENCE.md) is the canonical CPU, zero-page, I/O, VRAM and fixed-ROM API map. Update it with every guest-visible change; run `python3 scripts/check_programmers_reference.py` to check for drift.
 
-Native functional emulator: [build and usage](emulator/README.md). It runs BASIC including the existing 17-test regression, defaults to an interactive SDL window, and shares the persistent SD card at `build/sdcard.img` with the updated native Verilator SDL simulator. Hardware peripheral parity remains in progress. The Verilator instructions below remain valid for the RTL reference.
+Native functional emulator: [build and usage](emulator/README.md). It runs BASIC including the existing 17-test regression, defaults to an interactive SDL window, and shares the persistent SD card at `build/sdcard.img` with the updated native Verilator SDL simulator. The tested emulator, shared RTL and board-facing FPGA firmware workloads match; physical hardware qualification remains outstanding. The Verilator instructions below remain valid for the RTL reference. The community preview is deferred by the owner.
 
 ## macOS setup and FPGA RTL simulation
 

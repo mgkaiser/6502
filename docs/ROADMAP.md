@@ -1,15 +1,21 @@
 # Development roadmap
 
-## Next milestone — software-first community preview
+## Current milestone — continued internal development
 
-The next release target is a **community developer preview before hardware
-commitment**. Ship a usable emulator and programming documentation, qualify the
-native and board-facing RTL in simulation, and gather real user feedback before
-purchasing an FPGA module or fabricating the carrier/case. Physical board
-bring-up and proposed new accelerators are not preview release blockers.
-See [community preview release gates and acceptance checklist](RELEASE_PREVIEW.md).
-Do not publish artifacts or change repository visibility until licensing and
-distribution provenance are reviewed and the owner approves the release.
+**Owner decision (2027-01-01): the community preview is deferred.** MGK-1's
+tested emulator, native Verilator and board-facing FPGA firmware workloads
+are now functionally qualified in simulation, but the project is not yet
+ready for a public preview. Continue internal development and qualification
+on the coherent main branch. Do not publish preview artifacts, create a
+preview tag, change repository visibility, solicit external feedback,
+or commit to hardware on the basis of this checkpoint. Select the next
+development feature with the owner rather than assuming a release freeze or
+a release schedule.
+
+The [deferred preview checklist](RELEASE_PREVIEW.md) is retained for when
+the owner explicitly resumes that milestone. The compact
+[project state](PROJECT_STATE.md) is the starting point for new sessions;
+this roadmap preserves detailed development history and future designs.
 
 ## Active development — native functional emulator (2026-12-31)
 
@@ -17,7 +23,7 @@ distribution provenance are reviewed and the owner approves the release.
 
 **Canonical specification:** [Programmer's reference](PROGRAMMERS_REFERENCE.md). Keep addresses, memory ownership, KERNAL ABI and feature parity current in the same commit as guest-visible changes. The emulator regression checks reference coverage, committed ROM anchors and audited source fingerprints.
 
-- **macOS RTL portability (2027-01-01):** user-provided Icarus 13.0 log at d0ef5e5 passed ROM banking, IRQ and timers, then failed elaborating REU due to declarations after use (Icarus also segfaulted). Reorder forward-referenced declarations in REU, math, native/FPGA video and both tops, plus geometry bulk testbench; no RTL behavior or API change intended. Add macOS RTL CI using Homebrew Icarus/Verilator and the existing `native/rtl-test.sh` gate. Rerun on the user's Mac before board-facing BASIC/SD integration.
+- **macOS RTL portability (2027-01-01):** user-provided Icarus 13.0 log at d0ef5e5 passed ROM banking, IRQ and timers, then failed elaborating REU due to declarations after use (Icarus also segfaulted). Reorder forward-referenced declarations in REU, math, native/FPGA video and both tops, plus geometry bulk testbench; no RTL behavior or API change intended. Add macOS RTL CI using Homebrew Icarus/Verilator and the existing `native/rtl-test.sh` gate. The user subsequently passed all 19 testbenches on macOS Icarus 13.0/Verilator 5.054; both OS CI jobs passed before board-facing BASIC/SD integration.
 
 **Priority pivot:** the independent C++ emulator is now the primary application-development target, alongside the Verilator reference simulator and eventual FPGA. Further Verilator performance tuning is backlog; no change to the underlying FPGA architecture is required merely to accelerate host simulation. FPGA synthesis, board bring-up and formal timing closure remain outstanding.
 
@@ -36,6 +42,8 @@ distribution provenance are reviewed and the owner approves the release.
 - FPGA feature-parity round: correct board top decode and logical keyboard FIFO/RESTORE, carry the established video register contract into the dual-clock renderer, programmable bases/maps/scroll/split, sprite flip/priority/opacity and sticky collision IRQ (line mailboxes), synchronous VRAM fill/copy blitter yielding to CPU and REU. Added actual CPU MMIO/keyboard/NMI test and FPGA-vs-native scanline/VRAM differential including all 64 expanded sprites and blitter interference. Shared RTL and FPGA CI passed on 57f3f13 ([run 53077162976](https://github.com/mgkaiser/6502/actions/runs/53077162976)): real CPU MMIO/FIFO/NMI, REU/GDC handshake, strided blitter with CPU/REU priority, 1,280 exact RGB pixels across five scanlines, all 64 expanded sprites and collision flags. No physical FPGA or exact cycle parity claim. Remaining work: boot the board-facing top with full firmware and a modeled SPI card, board transport/clock/reset constraints, BRAM/resource inference, synthesis, final video output and timing closure. New accelerators remain deferred until the parity milestone is qualified.
 - Execute instructions and advance devices using virtual master-cycle deadlines, preserving ordered guest-observable state. Document approximate timing, keep RTL unchanged as reference, compare regression outputs and state, and qualify later 65CE02/APU enhancements separately.
 - Keep benchmark results at `build/results.txt`; use 10,000 master cycles between scripted keystrokes by default in the emulator and enter GRAPHICS before running graphics demos. The initial headless smoke benchmark is not equivalent to the full Verilator CAMERA workload.
+
+- **Board-facing firmware integration round:** add a test-only Verilator fixture for the unmodified FPGA top, phase-related 4× renderer clock, actual SD SPI pins and logical keyboard handshake. Share the native differential guest test. Boot-only gate checks BASIC arithmetic, catalog, create/save/load/run, byte-identical persistent SD images and opposite-engine reopen/delete/rmdir. Full gate additionally executes the five existing BASIC suites, compares GDCLIST indexed/RGB images, both paused CAMERA pages/lists, SPACE endpoint/glyph/renderer checks, and all four DMASHOW REU playback pages and restored palette. Run `bash native/fpga-test.sh --boot-only` before the full `bash native/fpga-test.sh`; the dedicated CI job and native differential gate both use isolated media and `build/results.txt`. **Accepted 2027-01-01:** the user's Mac Verilator 5.054 log at e954723 passed the boot-only and full board-facing gates, all 43 BASIC assertions, both CAMERA pages/lists, all four DMASHOW pages, exact GDCLIST indexed/RGB comparison, sprite endpoint/glyph/pixel tests and byte-identical initial/saved/cleaned SD images. Both native and board-facing [differential CI jobs](https://github.com/mgkaiser/6502/actions/runs/53171845690) passed; emulator, shared/FPGA RTL (Linux/macOS) and firmware CI are green. The tested software-first three-target simulation qualification is complete. Physical synthesis/timing/board bring-up remains unqualified. Next: consolidate the tested changes into main and continue internal development as directed. The community preview is on hold pending explicit owner approval.
 
 **Integration target — one main branch, three execution targets:** the
 functional emulator, native Verilator RTL reference and board-facing FPGA

@@ -42,8 +42,9 @@ make -C emulator -j2 all
 The window boots the committed ROM to an OK prompt. Its host status bar shows
 selected CPU clock, real-time speed and FPS; it is not guest screen memory.
 The normal BASIC boot has 47,103 bytes available at cold boot, and a 32-column by 30-row
-text console. The board-facing FPGA RTL is tested separately; a complete
-BASIC/SD boot on that top is still a release qualification task.
+text console. The separately clocked board-facing FPGA RTL also boots this
+production BASIC ROM and passes the tested SD workflows through modeled SPI
+pins; physical hardware qualification remains separate.
 
 Enter immediate statements at OK, or prefix statements with line numbers to
 store a program. Re-enter a line number with new text to replace it; enter
@@ -347,9 +348,10 @@ RUN
 ```
 
 Return to root with CHDIR "..". The FPGA's physical SPI slot will use
-actual media; full original-firmware boot and disk acceptance on the
-board-facing top are not yet established. Emulator/native-Verilator
-cross-engine persistent-image handoff has passed differential CI.
+actual media. The board-facing Verilator fixture passes original-firmware
+boot, disk operations and byte-identical persistent SD image handoff through
+the actual SPI pins; physical SD card operation is not yet established.
+Both native-Verilator and board-facing differential CI passed against the emulator.
 
 ## REU expansion RAM and DMA
 
@@ -508,7 +510,10 @@ The published emulator and native RTL differential suite passed the
 original five BASIC workload suites and compared indexed VRAM, command
 lists and isolated SD images. This is functional evidence, not a claim
 of cycle-exact emulation or physical FPGA operation. The board-facing RTL
-peripheral regressions pass separately; full firmware integration is next.
+peripheral and full-firmware differential regressions have passed in Linux CI
+and the user's native macOS Verilator 5.054 run at e954723. All 43 BASIC
+assertions, indexed/RGB graphics, sprites, REU pages and persistent SD
+handoff matched for the tested workloads.
 Run from root on isolated media:
 
 | Guest workload | Expected result / purpose |
@@ -534,6 +539,9 @@ Host-side checks from the repository root:
 python3 scripts/check_basic_reference.py
 bash emulator/test.sh
 bash native/rtl-test.sh
+bash native/differential-test.sh
+bash native/fpga-test.sh --boot-only
+bash native/fpga-test.sh
 ```
 
 See [regression procedure](../tests/REGRESSION.md) and the
