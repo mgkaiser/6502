@@ -56,7 +56,7 @@ vvp build/rtl/fpga_video
 ```
 
 The board-facing top implements the extended video contract and logical keyboard FIFO. FPGA testbench success is not proof of synthesis, timing closure, full BASIC boot or physical-board acceptance.
-See the [programmer's reference](../PROGRAMMERS_REFERENCE.md) for parity gaps.
+See the [programmer's reference](../docs/PROGRAMMERS_REFERENCE.md) for parity gaps.
 
 ## New machine setup (Ubuntu 24.04 / WSL2)
 

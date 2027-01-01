@@ -1,12 +1,23 @@
 # Development roadmap
 
+## Next milestone — software-first community preview
+
+The next release target is a **community developer preview before hardware
+commitment**. Ship a usable emulator and programming documentation, qualify the
+native and board-facing RTL in simulation, and gather real user feedback before
+purchasing an FPGA module or fabricating the carrier/case. Physical board
+bring-up and proposed new accelerators are not preview release blockers.
+See [community preview release gates and acceptance checklist](RELEASE_PREVIEW.md).
+Do not publish artifacts or change repository visibility until licensing and
+distribution provenance are reviewed and the owner approves the release.
+
 ## Active development — native functional emulator (2026-12-31)
 
 **Canonical specification:** [Programmer's reference](PROGRAMMERS_REFERENCE.md). Keep addresses, memory ownership, KERNAL ABI and feature parity current in the same commit as guest-visible changes. The emulator regression checks reference coverage, committed ROM anchors and audited source fingerprints.
 
 **Priority pivot:** the independent C++ emulator is now the primary application-development target, alongside the Verilator reference simulator and eventual FPGA. Further Verilator performance tuning is backlog; no change to the underlying FPGA architecture is required merely to accelerate host simulation. FPGA synthesis, board bring-up and formal timing closure remain outstanding.
 
-- Emulator in [emulator/](emulator/README.md), based on RTL graphics checkpoint 094ca9a: current ROM, CPU/memory, backgrounds, keyboard, IRQs/timers, SPI SDHC and asynchronous blitter. Console scroll now works. Existing TESTS/ALL.BAS loaded through the actual FAT16 firmware reports PASS 17 / FAIL 0; BASIC disk create/save/load/delete and persistent-image reopen pass. GRAPHICS/CAMERA.PRG BLOAD verified at this initial checkpoint (execution is validated below).
+- Emulator in [emulator/](../emulator/README.md), based on RTL graphics checkpoint 094ca9a: current ROM, CPU/memory, backgrounds, keyboard, IRQs/timers, SPI SDHC and asynchronous blitter. Console scroll now works. Existing TESTS/ALL.BAS loaded through the actual FAT16 firmware reports PASS 17 / FAIL 0; BASIC disk create/save/load/delete and persistent-image reopen pass. GRAPHICS/CAMERA.PRG BLOAD verified at this initial checkpoint (execution is validated below).
 - Default interactive executable is windowed SDL (software rendering; X11 forwarding errors are explicit); SDL dummy frame presentation and BASIC typing tested; user confirmed real XQuartz text and modes 1/2 output. Interactive emulator and updated native Verilator SDL simulator use one raw `build/sdcard.img` with exclusive writer lock and atomic replacement; bounded/scripted/headless/PGO workloads remain volatile unless explicitly given a path. Shared file adapter/lock round-trip passed with a synthetic RTL storage array, and both native harnesses passed interface syntax checks. Actual Verilator build and cross-engine regression (`bash native/shared-sd-test.sh`) remain pending on the host.
 - Interactive emulator status bar reports selected CPU MHz, percentage of real-time clock pacing, effective MHz and new guest FPS every half-second. Host-only; no changes to guest VRAM, raster, firmware or performance benchmark path. Rate/overlay unit tests and SDL dummy presentation pass at 8 MHz (100%, 97.9 FPS), 4 MHz (100%, 97.8 FPS) and uncapped (>100%). User observed the live status bar over XQuartz at 16% speed and 16 FPS, exposing an 80K-cycle per-render pacing cap. SDL loop now catches up to wall-clock deadlines (bounded virtual/host slices), with frame skipping instead of CPU slowdown. A dummy 62 ms display delay test gives 100% CPU pacing at 14.8 FPS; User subsequently confirmed the emulator is up to speed; exact host/backend rates for that confirmation were not supplied.
 - Bitmap mode fix: user reported mode 0 black with tile/text working. Direct PLOT was verified; LINE was trapped waiting on the unimplemented GDC status register. Direct GDC line/rectangle/fill/clear now implemented with busy/done/error, source 4 IRQ, clipping and CPU/blitter arbitration. Tests render the original GRAPHICS/GDC.BAS (20,650 nonblack pixels) and return to text on key; real window bitmap acceptance pending. REU-based command lists were deferred at this checkpoint and are implemented below.
@@ -80,7 +91,7 @@ Authoritative status: update this section with every implementation commit; dist
 - **Validation pending:** assemble firmware, regenerate ROM/SD images, verify graphics commands and demos, run existing BASIC regressions. Do not treat source changes as a published working ROM until CI succeeds and runtime tests pass.
 - Next: verify graphics and existing sprite support, then interrupt-driven sprite movement and frame cycling as needed. FPGA parity, synthesis and timing remain unverified.
 
-This roadmap tracks proposed improvements and implementation progress. See README.md for the current register map. Preserve the existing browser simulator, CPU register interface, VRAM addresses, three display modes, 64 sprites and saved demo ROMs wherever possible. The experimental FPGA backend has not yet been simulation- or synthesis-validated.
+This roadmap tracks proposed improvements and implementation progress. See [the root README](../README.md) for the current register map. Preserve the existing browser simulator, CPU register interface, VRAM addresses, three display modes, 64 sprites and saved demo ROMs wherever possible. The experimental FPGA backend has not yet been simulation- or synthesis-validated.
 
 ## Planned: companion native emulator and 65CE02 CPU (2026-12-21)
 
@@ -224,7 +235,7 @@ BASIC: bank 1 interpreter, fixed console BIOS, bank 0 font, fixed startup config
 
 ## MGK extension firmware
 
-See [extension reference](firmware/basic/README.md). Banks 2–6 are assembled reserved stubs for storage, graphics, monitor, sound and expansion. Fixed BIOS jump entries $FFD0/$FFD3/$FFD6/$FFD9/$FFDC provide CLS/COLOR/LOCATE/DEMO/bankcall. The initial bankcall is non-reentrant and calls entry $8000 only. Runtime verification is pending.
+See [extension reference](../firmware/basic/README.md). Banks 2–6 are assembled reserved stubs for storage, graphics, monitor, sound and expansion. Fixed BIOS jump entries $FFD0/$FFD3/$FFD6/$FFD9/$FFDC provide CLS/COLOR/LOCATE/DEMO/bankcall. The initial bankcall is non-reentrant and calls entry $8000 only. Runtime verification is pending.
 
 ### Arithmetic regression
 - User reproduced `?1+1` failing with `?SN ERROR IN 11736`, independent of VRAM and loops. Identified upstream OSI FRM_STACK2 return-address increment without page carry as a plausible layout-sensitive cause; selected upstream carry-aware implementation locally. Rebuild and runtime confirmation pending; do not mark resolved until arithmetic and FOR/NEXT tests pass.
@@ -270,7 +281,7 @@ Deliver a real FPGA-module-based motherboard/carrier PCB, editable KiCad schemat
 The 128 KiB system ROM shall be implemented as hardware-write-protected shadow RAM loaded from persistent SPI flash at cold boot. Keep only minimal immutable bootstrap/recovery logic in the FPGA configuration, preferably a Verilog state machine. Hold the 65C02 in reset, select and validate the firmware image (length/version/checksum), copy all 128 KiB, enable write protection against CPU and DMA, then release reset. CPU map remains $C000–$DFFF banked and $E000–$FFFF fixed. Separate firmware updates from FPGA synthesis/configuration. Support USB and SD updates, with JTAG emergency recovery; retain factory recovery and current/previous flash slots, verify inactive slot before activating, and provide a physical recovery button. Optional controlled per-bank unlock and RP2040 direct shadow-RAM upload for development; default locked, fixed recovery protected. Exact flash partition, memory placement and unlock protocol pending FPGA selection and implementation. Test corrupt image, interrupted update, recovery, and write protection.
 
 ## Interrupt controller
-Approved 32-source IRQ controller at $BF80–$BF8F; see [interrupt specification](firmware/INTERRUPTS.md). Implement during architecture migration, including KERNAL dispatch and tests; sprite NMI migrated to VBLANK IRQ. Core implemented; final diagnostic retest pending.
+Approved 32-source IRQ controller at $BF80–$BF8F; see [interrupt specification](../firmware/INTERRUPTS.md). Implement during architecture migration, including KERNAL dispatch and tests; sprite NMI migrated to VBLANK IRQ. Core implemented; final diagnostic retest pending.
 
 ## NMI / RESTORE
 Reserve NMI for user-initiated RESTORE/debug break, not normal peripherals. Dedicated debounced physical RESTORE button, optional keyboard shortcut; generate one NMI edge per press, independent of IRQ masks and CPU I flag. Fixed firmware recovery handler restores bank, console and interrupt configuration, safely quiesces autonomous sprite/DMA operations, and returns to BASIC READY preserving program when interpreter state permits; otherwise warm restart. Do not interrupt storage writes unsafely; preserve filesystem integrity and report recovery limitations. Optional debugger interception. RESET and cold-boot firmware recovery remain separate. All routine peripheral interrupts use IRQ. Test SEI loops, banked execution, DMA stalls, repeated presses and recovery during disk activity. Implementation pending.
@@ -280,7 +291,7 @@ Cold boot: immutable bootstrap verifies firmware image integrity and shadow RAM 
 
 ## Additional approved system requirements
 - Hardware debugger: independent host interface, halt/resume/single-step at instruction boundaries, CPU register inspection, RAM/VRAM access, execution breakpoints and data watchpoints, shadow firmware upload, at least 256 bus transaction trace entries. Define safe arbitration and debugger access controls.
-- Expansion connector: buffered 3.3 V peripheral bus, address/data, read/write, IRQ, WAIT, power/ground; reserve $BFD0–$BFDF for indexed expansion access. Electrical pinout, timing and protection TBD; no hot plugging assumed.
+- Expansion connector: proposed slot-aware, FPGA-master 3.3 V SPI peripheral bus with four independently selected logical slots and two initial internal card positions, stackable keyed mezzanine or riser/backplane, separate per-slot IRQ, power/ground and no hot plugging. Preserve $BFD0–$BFDF reserved indexed expansion window and proposed PIC source 14; each slot has its own 16-bit local address space. Include bounded discovery/ID, deterministic arbitration/error handling and expandable 3D-printed enclosure. Exact connector/pinout, protocol, current, clearance and ABI are provisional. See [slot-aware expansion specification](../hardware/carrier-rev-a/EXPANSION.md). This refines the previous parallel address/data bus concept; no implementation or procurement authorized.
 - Battery-backed RTC and persistent configuration; BASIC DATE$/TIME$ and FAT16 timestamps. RTC validity and battery failure handling.
 - Programmable CPU clock enable: target 1, 4, 8, 16 MHz and maximum timing-closed speed; independent video/audio/timer/DMA timing. Actual rates subject to synthesis.
 - Four programmable hardware timers and 32-source IRQ controller at $BF80–$BF8F. Pending/enable/ack 32-bit little-endian bitmaps at $BF80/84/88; vector $BF8C returns lowest enabled pending ID or $FF; global enable bit 0 at $BF8D. Event latches set even masked, set wins simultaneous ACK; level sources clear only when device condition resolves. Fixed KERNAL dispatcher preserves A/X/Y and bank, separates BRK, uses 32 RAM handler pointers, bounded dispatch. Sources 0 VBLANK, 1 raster, 2 keyboard, 3 REU, 4 blitter, 5 sprite movement, 6 sprite animation, 7 collision, 8 audio, 9–12 timers, 13 UART, 14 expansion; remaining reserved. NMI exclusively RESTORE/debug, not routine peripherals. Migrate sprite NMI to IRQ. Exact timer registers and ABI addresses TBD.
@@ -292,7 +303,7 @@ Cold boot: immutable bootstrap verifies firmware image integrity and shadow RAM 
 All requirements are design scope, not completed implementations. Register allocations outside explicitly reserved ranges, component selection, electrical details and performance targets require validation. Preserve rollback checkpoint and existing software compatibility where practical.
 
 ## World, camera and physics subsystem
-Approved: [world, camera, collision and physics specification](firmware/WORLD_PHYSICS.md). Pair-specific pixel collision, offscreen simulation, platform physics and extended maps with independent camera. Implementation pending.
+Approved: [world, camera, collision and physics specification](../firmware/WORLD_PHYSICS.md). Pair-specific pixel collision, offscreen simulation, platform physics and extended maps with independent camera. Implementation pending.
 
 ### Migration implementation checkpoint
 CPU top-level decode migrated to BF00 I/O, C000 banked ROM and E000 fixed ROM; CPU-mapped expansion RAM removed. This intermediate source commit is not bootable until ROM module, firmware, generated images and tests are migrated. BPEEK/BPOKE token IDs reserved, implementation removal pending.
@@ -491,7 +502,7 @@ Roadmap only; no immediate implementation.
 - BASIC BLOAD, BSAVE and BRUN for native binary files on SD. Define syntax, explicit load/save addresses and lengths, optional executable header/load and entry addresses, bounds checking, protected memory exclusions, disk errors, and behavior on return to BASIC. Preserve existing BASIC LOAD/SAVE format and token IDs. Define a safe standalone execution mode for programs that overwrite BASIC workspace.
 - Provide an MGK-1 cc65 target/profile: ca65/ld65 configuration for current RAM/ROM/I/O map, startup (crt0), stack/zero-page allocation, BSS initialization, executable packaging compatible with BLOAD/BRUN, and documented calling conventions. Include C headers for KERNAL, video/GDC, REU, IRQ, timers and disk; assembly wrappers and runtime/library integration for console and file I/O. Distinguish standalone RAM applications from ROM-bank builds and BASIC-callable routines.
 - Supply reproducible cl65 or equivalent build commands, Makefile/example projects, a minimal hello-world and graphics/DMA demo, and CI compile/link plus emulator regression tests for binary round trips, invalid ranges, entry/return behavior and C runtime startup.
-- Keep linker layout, reserved workspace, KERNAL ABI and BASIC.md/README synchronized with the architecture; evaluate upstream cc65 target contribution after local support is stable.
+- Keep linker layout, reserved workspace, KERNAL ABI and `docs/BASIC.md`/`README.md` synchronized with the architecture; evaluate upstream cc65 target contribution after local support is stable.
 
 2026-12-02: RTL CI blocked by outdated positional video testbench ports. Convert to named connections, tie unused DMA/list inputs low. Add BASIC triangle edge checks. CI acceptance pending.
 

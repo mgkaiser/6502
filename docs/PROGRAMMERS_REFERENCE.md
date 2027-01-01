@@ -211,6 +211,8 @@ RAM. Unmapped registers generally read $FF and ignore writes; the miscellaneous
 video backing registers can instead retain writes without a defined effect.
 High bytes of 18-bit addresses use bits 1:0 only.
 
+The proposed future [slot-aware expansion interface](../hardware/carrier-rev-a/EXPANSION.md) preserves the roadmap reservation $BFD0–$BFDF and proposed PIC source 14. These remain reserved in the current implementation; do not use the proposed relative offsets as a live ABI until implemented and qualified.
+
 <!-- io-map:start -->
 | Address | Access | Function |
 |---|---|---|
@@ -555,7 +557,7 @@ reserve 64*N+10 output bytes; sorted mode approximates painter ordering.
 Scene byte43 bit7 enables lighting, bit6 selects 122-byte object-local
 records with matrix/translation appended, bit5 auto-rasterizes,
 bit4 auto-presents when bit5 is set (aligned page 0–2, not currently
-active). See [geometry API](GRAPHICS/geometry_api.md) for complete
+active). See [geometry API](../GRAPHICS/geometry_api.md) for complete
 descriptor layout, record formats, clipping and algorithm limits.
 Do not confuse this with the CPU-side K_GEO descriptor below.
 Serialize geometry, DMA, list reads and automatic raster/presentation;
@@ -643,7 +645,7 @@ cycle-exact comparison or physical FPGA validation is claimed.
 
 ## 8. Fixed ROM KERNAL ABI
 
-Include [firmware/kernal.inc](firmware/kernal.inc) in ca65 assembly.
+Include [firmware/kernal.inc](../firmware/kernal.inc) in ca65 assembly.
 Call with JSR unless explicitly noted. A/X/Y and flags are volatile
 unless specified; disk/bank wrappers restore caller bank. These
 services are non-reentrant; do not call from IRQ. Synchronous wrappers
@@ -716,7 +718,7 @@ bytes: near depth at 48, mask at 50, intersection XYZ 14–19 for
 crossing endpoints, clobbers 20–23 and 52–53. Keep operands in range:
 fixed-point arithmetic wraps on overflow; no saturation guarantee.
 Math/geometry callers serialize the math unit. A/X/Y volatile unless
-specified, C indicates error for geometry wrappers. See [KERNAL.md](firmware/KERNAL.md)
+specified, C indicates error for geometry wrappers. See [KERNAL.md](../firmware/KERNAL.md)
 for additional examples and historical validation details.
 
 ## 9. Disk and executable files
@@ -872,8 +874,8 @@ SCP retrieval command. Final test images:
 `build/emulator/screen.ppm` (text), `build/emulator/bitmap.ppm` (GDC demo),
 `build/emulator/sprites.ppm` (SPACE.BAS), `build/emulator/dma.ppm` (DMASHOW.BAS),
 `build/emulator/list.ppm` (GDCLIST.BAS). Tests are isolated from the persistent
-interactive card. See [emulator/README.md](emulator/README.md) for
-details and [native/README.md](native/README.md) for the RTL simulator.
+interactive card. See [emulator/README.md](../emulator/README.md) for
+details and [native/README.md](../native/README.md) for the RTL simulator.
 The emulator consumes committed prebuilt ROM and SD initialization
 files; no Verilator or firmware toolchain is required to build it.
 Rebuilding firmware is a separate procedure in the root README.
@@ -971,15 +973,15 @@ Run `python3 scripts/check_programmers_reference.py` to check without
 refreshing. This cannot prove every
 semantic assertion; regression and code review remain essential.
 
-Primary implementation sources: [top-level decode](6502_simulator.v),
-[FPGA top](6502_fpga.v), [FPGA video](video_chip_fpga.v), [FPGA VRAM](vram_fpga.v),
-[ROM](rom.v), [video](video_chip.v), [VRAM](vram.v), [GDC](gdc.v),
-[REU](reu.v), [math](math_accel.v), [PIC](irq_controller.v),
-[timers](timers.v), [console](firmware/console.s), [BASIC extensions](firmware/basic/extensions.s),
-[SD driver](firmware/sd.s), [ROM builder](build_basic.py),
-[emulator machine](emulator/machine.cpp). Historical supplements:
-[REU](firmware/REU.md), [interrupts](firmware/INTERRUPTS.md),
-[KERNAL](firmware/KERNAL.md), [roadmap](ROADMAP.md).
+Primary implementation sources: [top-level decode](../6502_simulator.v),
+[FPGA top](../6502_fpga.v), [FPGA video](../video_chip_fpga.v), [FPGA VRAM](../vram_fpga.v),
+[ROM](../rom.v), [video](../video_chip.v), [VRAM](../vram.v), [GDC](../gdc.v),
+[REU](../reu.v), [math](../math_accel.v), [PIC](../irq_controller.v),
+[timers](../timers.v), [console](../firmware/console.s), [BASIC extensions](../firmware/basic/extensions.s),
+[SD driver](../firmware/sd.s), [ROM builder](../build_basic.py),
+[emulator machine](../emulator/machine.cpp). Historical supplements:
+[REU](../firmware/REU.md), [interrupts](../firmware/INTERRUPTS.md),
+[KERNAL](../firmware/KERNAL.md), [roadmap](ROADMAP.md).
 
 <!-- audited-sources:start -->
 Audited implementation files (Git blob SHA-1; maintained by the checker):
