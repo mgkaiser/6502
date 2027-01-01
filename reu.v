@@ -14,6 +14,11 @@ module mgk_reu #(parameter A=18)(
  output [7:0] vram_din,input [7:0] vram_dout,input vram_grant,input list_request,input [23:0] list_addr,output [7:0] list_data,output list_valid,list_error,output auto_start,output [23:0] auto_addr,output [15:0] auto_length,input auto_ready,input auto_done,input auto_error,output auto_present,output [1:0] auto_page);
  reg [7:0] mem [0:(1<<A)-1];
  assign list_error=list_request && ({1'b0,list_addr}>=(25'd1<<A));
+`ifdef MGK1_NO_GEOMETRY
+ wire [4:0] geom_cfg_state=0;
+`else
+ reg [4:0] geom_cfg_state;
+`endif
  reg list_ready;
  reg [7:0] list_byte;
  assign list_valid=list_ready && list_request && !list_error;
@@ -34,15 +39,14 @@ module mgk_reu #(parameter A=18)(
  reg [2:0] operation;
  reg [1:0] vram_hi;
  reg [17:0] video_addr;
+ wire [16:0] length = len_cfg==0 ? 17'd65536 : {1'b0,len_cfg};
  wire [18:0] video_end={1'b0,vram_hi,host_cfg}+length;
  reg irq_enable,done,error;
  reg [2:0] state;
  localparam IDLE=0,READ=1,WRITE=2;
- wire [16:0] length = len_cfg==0 ? 17'd65536 : {1'b0,len_cfg};
  wire [24:0] reu_end={1'b0,reu_cfg}+{8'b0,length};
  wire [16:0] host_end={1'b0,host_cfg}+length;
 `ifdef MGK1_NO_GEOMETRY
- wire [4:0] geom_cfg_state=0;
  reg geom_error_latch;
  wire geom_done_latch=0;
  assign auto_start=0; assign auto_addr=0; assign auto_length=0; assign auto_present=0; assign auto_page=0;
@@ -55,7 +59,7 @@ module mgk_reu #(parameter A=18)(
   end
  end
 `else
- reg [4:0] geom_cfg_state;
+ reg [351:0] geom_desc;
  reg scene_mode,scene_sort,sort_pass;
  reg [8:0] sort_face,sort_scan;
  reg [7:0] sort_best;
@@ -68,6 +72,18 @@ module mgk_reu #(parameter A=18)(
  reg [23:0] scene_src,scene_dst;
  reg [4:0] scene_n;
  reg [7:0] scene_color;
+ wire [23:0] surface_base={4'b0,geom_desc[347:344],geom_desc[343:328]};
+ reg geom_polygon_mode,poly_start,poly_cull,poly_view,view_start,poly_gdc;
+ reg [7:0] gdc_index;
+ reg [6:0] poly_index;
+ reg [767:0] poly_vertices;
+ wire poly_busy,poly_done,poly_error;
+ wire [4:0] poly_count;
+ wire [815:0] poly_result;
+ wire view_busy,view_done,view_error;
+ wire [4:0] view_count;
+ wire [1007:0] view_result;
+ wire [4:0] final_count=poly_view?view_count:poly_count;
  wire scene_light=scene_mode&&geom_desc[351];
  assign auto_start=geom_cfg_state==28;
  assign auto_addr=geom_desc[24+:24];
@@ -76,7 +92,6 @@ module mgk_reu #(parameter A=18)(
  assign auto_page=surface_base[17:16];
  wire scene_auto=scene_mode&&geom_desc[349];
  wire scene_objects=scene_mode&&geom_desc[350];
- wire [23:0] surface_base={4'b0,geom_desc[347:344],geom_desc[343:328]};
  wire [23:0] face_stride=scene_objects?24'd122:24'd98;
  reg [191:0] object_transform;
  reg [4:0] object_byte,object_vertex;
@@ -91,8 +106,6 @@ module mgk_reu #(parameter A=18)(
  wire [24:0] scene_src_end={1'b0,geom_desc[0+:24]}+({9'b0,geom_desc[48+:16]}*{1'b0,face_stride});
  wire [24:0] scene_dst_end={1'b0,geom_desc[24+:24]}+({9'b0,geom_desc[48+:16]}*25'd64)+25'd10;
  wire [7:0] clear_byte=gdc_index==0?8'd2:gdc_index==3?8'd255:gdc_index==4?8'd239:gdc_index==5?geom_desc[320+:8]:gdc_index==6?geom_desc[328+:8]:gdc_index==7?geom_desc[336+:8]:gdc_index==8?surface_base[23:16]:8'd0;
- reg geom_polygon_mode,poly_start,poly_cull,poly_view,view_start,poly_gdc;
- reg [7:0] gdc_index;
  wire split=final_count>16;
  wire [7:0] first_len=split?8'd41:8'd9+{2'b0,final_count,1'b0};
  wire [7:0] second_len=8'd9+(({3'b0,final_count}-8'd14)<<1);
@@ -144,15 +157,6 @@ module mgk_reu #(parameter A=18)(
  endcase
  end
  end
- reg [6:0] poly_index;
- reg [767:0] poly_vertices;
- wire poly_busy,poly_done,poly_error;
- wire [4:0] poly_count;
- wire [815:0] poly_result;
- wire view_busy,view_done,view_error;
- wire [4:0] view_count;
- wire [1007:0] view_result;
- wire [4:0] final_count=poly_view?view_count:poly_count;
  function [7:0] result_byte;
  input [13:0] bit_index;
  begin
@@ -176,15 +180,14 @@ module mgk_reu #(parameter A=18)(
 `endif
  reg [17:0] geom_desc_ptr;
  reg [5:0] geom_desc_index;
- reg [351:0] geom_desc;
  reg geom_project_mode;
  reg geom_start,geom_done_latch,geom_error_latch;
  wire geom_bulk_busy,geom_bulk_done,geom_bulk_error;
  wire geom_mem_request,geom_mem_write;
  wire [23:0] geom_mem_addr;
  wire [7:0] geom_mem_wdata;
- wire [7:0] geom_mem_rdata=(geom_mem_request && !geom_mem_write && !geom_mem_fault)?mem[geom_mem_addr[A-1:0]]:8'd0;
  wire geom_mem_fault=geom_mem_request && (geom_mem_addr >= (24'd1<<A));
+ wire [7:0] geom_mem_rdata=(geom_mem_request && !geom_mem_write && !geom_mem_fault)?mem[geom_mem_addr[A-1:0]]:8'd0;
  assign busy=(state!=IDLE)||(geom_cfg_state!=0)||geom_bulk_busy;
 `ifdef MGK1_NO_BULK
  assign geom_bulk_busy=0; assign geom_bulk_done=0; assign geom_bulk_error=1; assign geom_mem_request=0; assign geom_mem_write=0; assign geom_mem_addr=0; assign geom_mem_wdata=0;
@@ -197,13 +200,13 @@ module mgk_reu #(parameter A=18)(
   .rdata(geom_mem_rdata),.ready(geom_mem_request),.fault(geom_mem_fault),.project_enable(geom_project_mode),.focal(geom_desc[256+:16]),.near_z(geom_desc[272+:16]),.center_x(geom_desc[288+:16]),.center_y(geom_desc[304+:16]));
 `endif
 `endif
+ reg [7:0] reu_read;
  assign ram_request=(state!=IDLE) && operation<2;
  assign ram_addr=host;
  assign vram_addr=video_addr;
  assign vram_din=reu_read;
  assign vram_request=!reset && ((operation==3 && state==READ)||(operation==4 && state==WRITE));
  assign vram_we=operation==4;
- reg [7:0] reu_read;
  assign ram_din=reu_read;
  assign ram_we=!reset && grant && state==WRITE && operation==1;
  always @* begin

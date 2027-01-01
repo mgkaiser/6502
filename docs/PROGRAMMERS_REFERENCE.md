@@ -957,6 +957,14 @@ scanlines including the full 64-sprite overlap case. RTL CI passed on 57f3f13 ([
 synthesis, BRAM inference, physical SD/USB/HDMI and board timing remain
 separate acceptance milestones.
 
+**Host toolchain portability:** a macOS Icarus Verilog 13.0 run stopped at
+REU elaboration because internal signals were referenced before declaration.
+The RTL declaration order is made explicit in the REU, math, native/FPGA
+video controllers and both tops, with a matching geometry testbench fix.
+No register definition, expression, sequential operation, timing, or guest ABI
+is intentionally changed. The macOS RTL CI job runs the same regression script;
+physical qualification remains separate.
+
 Maintenance rule: **every change that affects guest-visible addresses,
 bit meanings, ABI, memory ownership, file formats, timing or emulator
 parity must update this reference in the same commit.** Add new
@@ -988,8 +996,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 
 | Source | Audited blob |
 |---|---|
-| `6502_fpga.v` | `0a64ebabce7519835174e4839bd40c9748b91dbc` |
-| `6502_simulator.v` | `6307d6377e75c4ab364fc51f816f6f1da4cb8b19` |
+| `6502_fpga.v` | `661f034d5fe856f6b8a52e448dd6d091d43005b8` |
+| `6502_simulator.v` | `18970c3f77df85697c964892a4527c633c753564` |
 | `ALU.v` | `8d05fc03b0f982a556e5fb8ef9b22d0b8de1ee5a` |
 | `build_basic.py` | `70268e47db7c70a81b784cb46237063a90895f58` |
 | `build_rom.py` | `f14e61768723d78afa3022820f412704e5175251` |
@@ -1023,18 +1031,18 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `hvsync_generator.v` | `40c04e7a76b4d6f3e9af0d235475c16ba47bf4d2` |
 | `irq_controller.v` | `f3ae93fb8d7e668efdab1ab97747452d920302c3` |
 | `keyboard.v` | `daa750a2c96049421881936e85e1d3761bbca2ff` |
-| `math_accel.v` | `7b1c54cc51bd5b23875533d859b655195bffe5bc` |
+| `math_accel.v` | `75676d7f2664a3fe86f5def99255f24e7e5c21de` |
 | `native/main.cpp` | `1b3225aa78b5d4bc8aa81289d41c5060f70c7fe3` |
 | `native/sd_backing.hpp` | `7b4caa0f572177ddc49d1fa34b3c77ecd135f83b` |
 | `native/sdl.cpp` | `fcb834fec49d1d5145015da412b57c7d2737b509` |
 | `ram.v` | `300bfd5ed89907635e4ad978e47d58ebad819332` |
-| `reu.v` | `4e75e31fcca9a46dbcd188bb9cf2f181a2704af7` |
+| `reu.v` | `b8618310685b7bf126645d2eb3dc5a31ca585f4e` |
 | `rom.v` | `583303c1bc0cd6fd3b86d69fe057bb45be73dfe2` |
 | `sd_card_sim.v` | `7968895f12f391c7320267416ab188514fa1f72f` |
 | `spi_controller.v` | `9326992c93c255fc41ca59ec18790351d86cc1ef` |
 | `timers.v` | `297c8f561637561c7a495b937b89d75ae8d15be6` |
-| `video_chip.v` | `cc5a4ab27c7be1e22d7cd9b77979d19636a95d60` |
-| `video_chip_fpga.v` | `8f00041371c578ce3a4c0c7e6c786f70ac06e643` |
+| `video_chip.v` | `c5d96ffcf6485d940ea6e46902e1b8985c9bae70` |
+| `video_chip_fpga.v` | `c9d558b0b25e5f9557c58d8b3f5ac9f453185626` |
 | `viewport_clip.v` | `155711abea032368003c85d22f6fde4e874d45b8` |
 | `viewport_edge.v` | `c5c2eb9e78e966f9f72479533bf28a1e224e9949` |
 | `vram.v` | `54e148c1f1ca4308efcb22d726e19e94950ac917` |

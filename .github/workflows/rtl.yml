@@ -106,3 +106,20 @@ jobs:
         run: |
           iverilog -g2012 -I. -s fpga_video_tb -o /tmp/fpga_video tests/fpga_video_tb.v
           vvp /tmp/fpga_video
+
+  macos:
+    name: macOS RTL (Homebrew)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Homebrew simulators
+        run: brew install icarus-verilog verilator
+      - name: Run shared RTL and board-facing tests
+        run: bash native/rtl-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macos-rtl-results
+          path: build/results.txt
+          if-no-files-found: warn

@@ -41,7 +41,7 @@ The script runs the checked-in Icarus functional regressions, the clocked
 FPGA-top CPU/MMIO/keyboard smoke, FPGA-video/REU/GDC integration test using actual
 DMA and list handshakes, and FPGA-vs-native extended-video scanline and blitter test; it also compiles and Verilator-lints both tops.
 It writes `build/results.txt` (same retrieval location, replaces the
-previous test log) and uses no persistent SD media. The new board-facing regressions passed in RTL CI on 57f3f13. They require an actual Icarus/Verilator installation.
+previous test log) and uses no persistent SD media. The board-facing regressions passed in RTL CI on 57f3f13. The macOS CI job runs this same script with Homebrew Icarus and Verilator; a declaration-order portability fix addresses the reported Icarus 13.0 elaboration failure. They require an actual Icarus/Verilator installation.
 
 For only the FPGA simulations:
 

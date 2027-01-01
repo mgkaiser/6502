@@ -20,13 +20,13 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   input [7:0] keycode;
   output keystrobe;
   reg [2:0] restore_sync;
-  always @(posedge clk) if(reset) restore_sync<=3'b111; else restore_sync<={restore_sync[1:0],restore_n};
 
   parameter PIXEL_DIV = 4;
   input clk, fast_clk, reset;
   output hsync, vsync;
   output [31:0] rgb;
 
+  always @(posedge clk) if(reset) restore_sync<=3'b111; else restore_sync<={restore_sync[1:0],restore_n};
   // 65C02 program memory bus.
   wire [15:0] addr_bus;
   wire [7:0] data_bus_in;
@@ -61,6 +61,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .din(data_bus_out),.speed(cpu_mhz),.tick(cpu_tick));
   wire [15:0] ram_addr = dma_grant ? dma_addr : addr_bus;
   mgk_bus_arbiter arb(.clk(clk),.reset(reset),.request(dma_request),.grant(dma_grant),.ready(ready));
+  wire [7:0] ram_data;
   mgk_reu reu(.clk(clk),.reset(reset),.cs(reu_select && cpu_access),.we(write_enable),
     .addr(addr_bus[3:0]),.din(data_bus_out),.dout(reu_data),.busy(dma_busy),
     .event_irq(dma_event),.grant(dma_grant),.ram_addr(dma_addr),.ram_din(dma_data),
@@ -68,7 +69,6 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .vram_request(video_dma_request),.vram_we(video_dma_we),.vram_addr(video_dma_addr),
     .vram_din(video_dma_din),.vram_dout(video_dma_dout),.vram_grant(video_dma_grant),.list_request(list_request),.list_addr(list_addr),.list_data(list_data),.list_valid(list_valid),.list_error(list_error),.auto_start(auto_start),.auto_addr(auto_addr),.auto_length(auto_length),.auto_ready(auto_ready),.auto_done(auto_done),.auto_error(auto_error),.auto_present(auto_present),.auto_page(auto_page));
 
-  wire [7:0] ram_data;
   wire [7:0] rom_data;
   reg [7:0] rom_bank;
   wire bank_select = addr_bus == 16'hBFFD;
