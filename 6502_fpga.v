@@ -10,10 +10,15 @@
 `include "ram.v"
 `include "rom.v"
 `include "video_chip_fpga.v"
+`include "keyboard.v"
 
-module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mosi, sd_miso, restore_n);
+module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mosi, sd_miso, restore_n, keycode, keystrobe);
   output sd_cs_n, sd_sclk, sd_mosi;
   input sd_miso, restore_n;
+  // Logical keyboard FIFO handshake, synchronous to clk. Physical USB/MCU
+  // transport and any asynchronous input conditioning belong in the board wrapper.
+  input [7:0] keycode;
+  output keystrobe;
   reg [2:0] restore_sync;
   always @(posedge clk) if(reset) restore_sync<=3'b111; else restore_sync<={restore_sync[1:0],restore_n};
 
@@ -31,7 +36,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   // New CPU map: 48 KiB less I/O, 8 KiB banked, 8 KiB fixed.
   wire io_select = addr_bus[15:8] == 8'hBF;
   wire legacy_io = addr_bus[15:4] == 12'hBFF;
-  wire gdc_select = addr_bus>=16'hBF36 && addr_bus<=16'hBF49;
+  wire video_select = (addr_bus>=16'hBF40 && addr_bus<=16'hBF49) || (addr_bus[15:6] == 10'h2FC) || (addr_bus[15:3] == 13'h17FE) || addr_bus==16'hBFFF;
   wire ram_select = addr_bus < 16'hBF00;
   wire rom_select = addr_bus >= 16'hC000;
   wire list_request,list_valid,list_error;
@@ -97,7 +102,10 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   wire irq_select = addr_bus[15:4] == 12'hBF8;
   wire vblank_event, raster_event, collision_event,gdc_event;
   wire legacy_nmi, legacy_irq;
-  wire [7:0] io_read_data;
+  wire [7:0] io_read_data, keyboard_data;
+  wire keyboard_restore;
+  wire keyboard_select = legacy_io && (addr_bus[3:0]>=4'd8 && addr_bus[3:0]<=4'd10);
+  keyboard kbd(.clk(clk),.reset(reset),.keycode(keycode),.keystrobe(keystrobe),.cs(cpu_access && keyboard_select),.we(write_enable),.addr(addr_bus[1:0]),.din(data_bus_out),.dout(keyboard_data),.restore(keyboard_restore));
 
   wire spi_select = addr_bus == 16'hBFFB || addr_bus == 16'hBFFC;
   wire [7:0] spi_data;
@@ -109,7 +117,8 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
                        bank_select ? rom_bank :
                        reu_select ? reu_data :
                        spi_select ? spi_data :
-                       (legacy_io || gdc_select) ? io_read_data :
+                       keyboard_select ? keyboard_data :
+                       video_select ? io_read_data :
                        irq_select ? irq_data :
                        addr_bus==16'hBFED ? cpu_mhz :
                        addr_bus==16'hBFEC ? PIXEL_DIV :
@@ -140,7 +149,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
   
   wire nmi, irq, irq_ack;
   wire sync;
-  assign nmi=restore_sync[2] && !restore_sync[1];
+  assign nmi=(restore_sync[2] && !restore_sync[1]) || keyboard_restore;
   irq_controller intc(.clk(clk),.reset(reset),.cs(cpu_access && (irq_select)),.we(write_enable),.addr(addr_bus[3:0]),.din(data_bus_out),.dout(irq_data),.sources({19'b0,timer_events,1'b0,collision_event,2'b0,gdc_event,dma_event,1'b0,raster_event,vblank_event}),.irq(irq));
 
   cpu_65c02 cpu (
@@ -161,7 +170,7 @@ module top_fpga(clk, fast_clk, reset, hsync, vsync, rgb, sd_cs_n, sd_sclk, sd_mo
     .fast_clk(fast_clk),
     .clk(clk),
     .reset(reset),
-    .cs(cpu_access && ((legacy_io || gdc_select) && !bank_select && !spi_select)),
+    .cs(cpu_access && video_select),
     .reg_addr(addr_bus[7:0]),
     .we(write_enable),
     .din(data_bus_out),

@@ -102,3 +102,7 @@ jobs:
         run: |
           iverilog -g2012 -I. -s fpga_gdc_tb -o /tmp/fpga_gdc tests/fpga_gdc_tb.v
           vvp /tmp/fpga_gdc
+      - name: FPGA extended video differential regression
+        run: |
+          iverilog -g2012 -I. -s fpga_video_tb -o /tmp/fpga_video tests/fpga_video_tb.v
+          vvp /tmp/fpga_video

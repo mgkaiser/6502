@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
 project(mgk1_native LANGUAGES CXX)
+# Honor Homebrew's VERILATOR_ROOT on modern CMake while retaining 3.16 support.
+if(POLICY CMP0144)
+  cmake_policy(SET CMP0144 NEW)
+endif()
 find_package(verilator REQUIRED HINTS $ENV{VERILATOR_ROOT})
 set(MGK1_THREADS 1 CACHE STRING "Verilator model threads")
 set(MGK1_VERILATOR_OPT "" CACHE STRING "Additional Verilator optimization flags")

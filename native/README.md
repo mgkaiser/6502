@@ -38,14 +38,12 @@ bash native/rtl-test.sh
 ```
 
 The script runs the checked-in Icarus functional regressions, the clocked
-FPGA-top smoke, and an FPGA-video/REU/GDC integration test using actual
-DMA and list handshakes; it also compiles and Verilator-lints both tops.
+FPGA-top CPU/MMIO/keyboard smoke, FPGA-video/REU/GDC integration test using actual
+DMA and list handshakes, and FPGA-vs-native extended-video scanline and blitter test; it also compiles and Verilator-lints both tops.
 It writes `build/results.txt` (same retrieval location, replaces the
-previous test log) and uses no persistent SD media. New FPGA tests are
-also wired into RTL CI. They require an actual Icarus/Verilator
-installation; the emulator-only build host has not executed them.
+previous test log) and uses no persistent SD media. The new board-facing regressions passed in RTL CI on 57f3f13. They require an actual Icarus/Verilator installation.
 
-For only the two FPGA simulations:
+For only the FPGA simulations:
 
 ```sh
 mkdir -p build/rtl
@@ -53,11 +51,11 @@ iverilog -g2012 -I. -s fpga_top_tb -o build/rtl/fpga_top tests/fpga_top_tb.v
 vvp build/rtl/fpga_top
 iverilog -g2012 -I. -s fpga_gdc_tb -o build/rtl/fpga_gdc tests/fpga_gdc_tb.v
 vvp build/rtl/fpga_gdc
+iverilog -g2012 -I. -s fpga_video_tb -o build/rtl/fpga_video tests/fpga_video_tb.v
+vvp build/rtl/fpga_video
 ```
 
-The board-facing top still lacks several extended video features and
-keyboard input. FPGA testbench success is not proof of synthesis,
-timing closure, full BASIC boot or physical-board acceptance.
+The board-facing top implements the extended video contract and logical keyboard FIFO. FPGA testbench success is not proof of synthesis, timing closure, full BASIC boot or physical-board acceptance.
 See the [programmer's reference](../PROGRAMMERS_REFERENCE.md) for parity gaps.
 
 ## New machine setup (Ubuntu 24.04 / WSL2)
