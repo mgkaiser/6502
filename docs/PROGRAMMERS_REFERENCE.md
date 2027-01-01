@@ -1018,7 +1018,7 @@ community preview release candidate.
 | REU + VRAM DMA | Implemented, 5 commands; BASIC 10/10, KERNAL and four-page slideshow tested; arbitration approximate | Implemented |
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons | Implemented; LIST.BAS 5/5, KERNAL and rectangle/triangle demo tested | Implemented |
-| GDC affine list $07 | Implemented; 35 oracle vectors and typed demo pass locally | Shared and board-facing RTL implemented; new RTL/guest differential gates pending qualification |
+| GDC affine list $07 | Implemented; 35 oracle vectors and typed demo pass locally | Both actual video/REU backends passed 35 oracle vectors on user macOS e6c95ca; updated demo guest differential pending |
 | Math accelerator (integer, Q8.8, trig) | Implemented; all 8 commands, 256 trig phases, original BASIC hardware tests 6/6 and 5/5, KERNAL wrappers | Implemented |
 | REU geometry (including automatic scene submit/present) | Implemented; bulk, polygon, scene, object, lighting, sorted and auto modes; CAMERA.PRG tested; timing approximate | Implemented; sorted-object stride corrected, RTL CI aa73021 passed; physical board qualification pending |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |

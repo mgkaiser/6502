@@ -5,6 +5,9 @@ MGK BASIC is adapted from Microsoft 6502 BASIC (OSI configuration), with
 MGK-specific console, graphics, keyboard, sprite, FAT16 disk, REU DMA and
 native executable support. This manual describes the implemented firmware,
 not every command found in other BASIC dialects or planned MGK features.
+The [BASIC hardware coverage plan](BASIC_EXTENSIONS_PLAN.md) tracks the
+owner-directed expansion to every implemented guest device; it does not
+allocate tokens or promise unimplemented syntax.
 
 **Maintenance contract:** update syntax, arguments, errors, examples, token
 ABI and validation status here in the same change that modifies BASIC. See
@@ -259,7 +262,12 @@ and the [Programmer's reference](PROGRAMMERS_REFERENCE.md).
 Affine blits are available via the hardware list record $07 and existing
 `POKE`, `VPOKE` and `REUSAVE`; there is no new BASIC keyword. The
 [affine reference](AFFINE.md) defines the byte record and includes the
-`GRAPHICS/affine.bas` example (scale, mirror, rotate, shear).
+`GRAPHICS/affine.bas` example (scale, mirror, rotate, shear). From the host,
+close the emulator/simulator and run `make -C emulator headless` followed by
+`python3 scripts/install_affine_demo.py` to safely add it to the existing
+shared persistent card; then BASIC `CHDIR "GRAPHICS"`, `LOAD "AFFINE.BAS"`,
+`RUN`. The installer refuses to overwrite a different program and backs up
+a modified card. No new BASIC keyword has been allocated.
 
 
 ## Autonomous sprites

@@ -300,15 +300,24 @@ template<class E> void affine_demo(E& e,Snapshot& result){
     std::ifstream program("GRAPHICS/affine.bas");
     require(bool(program),"missing affine BASIC demo");
     std::string line;
-    while(std::getline(program,line)){type(e,line);e.advance(20000);}
+    while(std::getline(program,line)){type(e,line);e.advance(100000);}
     type(e,"RUN");
+    // Interior samples of all four corner texels, computed from the
+    // independently specified panel geometry. The skew's extreme corners
+    // extend beyond the original square; the diamond has all four tips.
+    constexpr std::array<std::array<unsigned,3>,16> corners{{
+        {{33,29,2}},{{96,29,3}},{{33,92,5}},{{96,92,7}},
+        {{224,29,2}},{{161,29,3}},{{224,92,5}},{{161,92,7}},
+        {{64,131,2}},{{113,180,3}},{{15,180,5}},{{64,229,7}},
+        {{143,149,2}},{{206,149,3}},{{178,212,5}},{{241,212,7}}
+    }};
     wait(e,[&]{
-        return e.mode()==0&&e.gdc_status()==2&&e.reu(221)==255&&
-            e.vram(0x10000)==6&&e.vram(0x10000+16*256+16)==2&&
-            e.vram(0x10000+16*256+144)==15&&
-            e.vram(0x10000+132*256+64)==15&&
-            e.vram(0x10000+180*256+144)==15;
-    },"affine SCALE/MIRROR/ROTATE/SHEAR pixels",20000000,4096);
+        if(e.mode()!=0||e.gdc_status()!=2||e.reu(221)!=255||e.vram(0x10000)!=6)
+            return false;
+        for(const auto& p:corners)
+            if(e.vram(0x10000+p[1]*256+p[0])!=p[2])return false;
+        return true;
+    },"affine SCALE/MIRROR/ROTATE/SHEAR all 16 corner texels",20000000,4096);
     e.advance(200000);
     result["AFFINE indexed framebuffer"]=frame(e,1);
     result["AFFINE rendered RGB"]=rgb_bytes(e.display());

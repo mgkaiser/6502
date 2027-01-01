@@ -93,6 +93,22 @@ A persistent card preserves files rather than automatically being
 reseeded when the repository's preload changes. Select a new image
 filename or use --volatile-sd if you want the latest preload.
 
+To add the corrected affine demo to your **existing** persistent card,
+close both engines and run from the repository root:
+
+```sh
+make -C emulator headless
+python3 scripts/install_affine_demo.py
+./build/emulator/mgk1-emu
+```
+
+Then `CHDIR "GRAPHICS"`, `LOAD "AFFINE.BAS"`, `RUN` in BASIC.
+The installer uses the card's exclusive lock, a staged guest SAVE and
+independent LOAD/RUN framebuffer verification; an existing changed card
+gets a uniquely named backup. It never overwrites a conflicting file.
+Use `--sd-image /path/to/card.img` for another image.
+
+
 ## Tests and benchmarks
 
 ```sh

@@ -5,8 +5,10 @@ RTL used by both simulator and FPGA video backends. Opcode $07 is allocated
 for REU GDC **list records only**; direct opcode $07 remains invalid. No
 MMIO, ROM entry point or BASIC token was added. C++ device oracle (35 vectors)
 and a typed BASIC four-panel demo passed locally against the published ROM.
-RTL and guest differential qualification is required before treating parity
-as tested; physical timing/resource fit has not been measured. Phases 2
+User macOS RTL and all CI gates passed on e6c95ca (PR #12), including
+native/board guest differential. The corrected full-bounds demo and installer
+pass C++ testing; requalify the updated guest differential. Physical
+timing/resource fit has not been measured. Phases 2
 and 3 remain designs. See the [programmer reference](PROGRAMMERS_REFERENCE.md)
 and [project state](PROJECT_STATE.md).
 
@@ -112,11 +114,25 @@ Address mode encoding 0=DISCARD, 1=CLAMP, 2=WRAP, 3=invalid. Entire record fetch
   ./build/emulator/mgk1-emu --volatile-sd --script emulator/affine-workload.txt
   ```
   Top left scale, top right mirror, bottom left rotation, bottom right shear.
+  All four corners have distinct colors. The builder computes each forward
+  transformed corner, sizes the inverse-mapped destination rectangle to
+  the complete axis-aligned bounding box (one-pixel guard), and adjusts U0/V0
+  to that rectangle origin. Pixels outside the texture are discarded.
+  The guest differential asserts all 16 corner texels, including tips of
+  the diamond and parallelogram beyond the former fixed 96x96 rectangle.
   Press any key to return to text. The demo uses CPU RAM $9000, REU $000000,
   texture VRAM $30000 and bitmap $10000; run in a fresh session.
   On newly generated SD media it can also be loaded after
   `CHDIR "GRAPHICS"` with `LOAD "AFFINE.BAS"`, then `RUN`.
-  Existing shared persistent cards are not overwritten.
+  Add the demo to an existing shared card (close both engines first):
+  ```sh
+  make -C emulator headless
+  python3 scripts/install_affine_demo.py
+  ```
+  The installer holds the shared lock, uses guest SAVE on a staged copy,
+  independently LOADs/RUNs and compares the framebuffer, backs up existing
+  cards before changing them, and refuses to overwrite a different
+  AFFINE.BAS. It never reseeds existing user files.
 - Regression: `python3 tests/affine_vectors.py --check`,
   `make -C emulator test` and `bash native/rtl-test.sh`.
   The shared vectors compare all destination bytes including padding and
@@ -131,6 +147,41 @@ A separate scanout mode/layer, not repeated framebuffer blits. Source descriptor
 ## 6. Textured polygons and 3D integration (phase 3)
 
 Add separate typed GDC list record(s), IDs and ABI pending. Preserve solid polygon records 4/5 unchanged. Initial textured primitive: triangle with screen-space XY and per-vertex UV, or vertices plus precomputed affine screen gradients; choose representation after resource analysis. First milestone for textured geometry can compute gradients in software, using existing half-open raster coverage and top-left convention; later hardware setup computes gradients once per triangle (wide signed division, degenerate triangles draw nothing or documented error). Use inverse screen-space U/V plane with identical clipping/sample/key rules and source/destination protection. Evaluate concave polygons via triangulation with shared-edge coverage, don't infer arbitrary affine UVs on non-coplanar quads; preserve painter ordering. Optional convex planar polygons if gradients shared and UVs affine. Extend REU geometry records with UV attributes, interpolate through near-plane/viewport clipping consistently, emit triangles or verified affine planes and respect GDC vertex limits. Define split/clipping seam behavior, list capacity, resource use and saturation/error handling. Affine texture mapping is not perspective-correct: large depth-spanning triangles distort; subdivision is a valid software/hardware mitigation. True perspective correction, mipmaps, bilinear filtering and per-pixel depth buffer are separate research, not implied by this document.
+
+### 6.1 Four-corner texture mapping (owner priority)
+
+An affine transform maps a source rectangle to a **parallelogram**. A general
+convex quadrilateral (including a trapezoid) cannot be represented by a
+single affine record. Add a four-corner texture primitive to phase 3, after
+scanline affine backgrounds. Specify ordered clockwise/counterclockwise
+screen corners paired with the four source UV corners, clip the full bounds,
+and reject degenerate, crossed or concave quadrilaterals in the initial
+convex-quad API. Do not silently crop to the source rectangle or silently
+reorder UVs.
+
+- First implement textured triangles and a quad helper that splits at a
+  deterministic diagonal, uses half-open shared-edge coverage, and
+  interpolates UVs without cracks or double writes. This is piecewise affine:
+  coordinates agree along the diagonal, gradients can differ, and a
+  trapezoidal wall may exhibit visible perspective distortion.
+- For stronger pseudo-3D quality, plan a projective quad mapping mode:
+  U=(a*x+b*y+c)/(g*x+h*y+1), V=(d*x+e*y+f)/(g*x+h*y+1).
+  Software can construct the inverse homography; explore incremental
+  homogeneous coordinates with per-span reciprocal/subdivision or a hardware
+  divider only after bandwidth/resource analysis. Define denominator sign,
+  near-zero rejection, precision and clipping; do not imply exact perspective
+  from affine interpolation. Benchmark the approximate and projective modes
+  against an independent pixel oracle.
+- Vertical raycast walls do not need per-pixel projective division: each
+  column already knows its texture U and projected top/bottom, so use V1
+  width-one scaled strips, with independently computed V step. This is
+  useful now; the general quad primitive covers slanted walls, floors,
+  billboards and eventual 3D faces. Add an original trapezoid/checkerboard
+  and corridor test, including adjacent shared edges, clipped vertices,
+  negative origin and color-key behavior.
+- Include a first-class BASIC quad and texture API in the corresponding
+  integration batch. See [BASIC coverage plan](BASIC_EXTENSIONS_PLAN.md).
+  This is a design commitment, not yet an opcode, register or token ABI.
 
 ## 7. Raycasting and optional column-depth masking
 
