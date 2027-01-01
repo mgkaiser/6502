@@ -25,7 +25,7 @@
 "assembly","ASSY","Setup/stencil/SMT and through-hole assembly for one populated board","1","service","25","45","85","25.00","45.00","85.00","https://jlcpcb.com/help/article/pcb-assembly-faqs","Estimate not quotation; no component costs double counted."
 "external","PSU","Certified external regulated 5 V / 5 A supply and matching lead","1","each","15","22","35","15.00","22.00","35.00","","Connector/current rating and supply verified before ordering."
 "external","SD","16-32 GB microSD media","1","each","5","8","12","5.00","8.00","12.00","","FAT16 image/partition compatibility to validate."
-"external","CASE","Basic enclosure and carrier mounting hardware","1","set","10","20","40","10.00","20.00","40.00","","Prototype enclosure; no custom injection tooling."
+"external","CASE","Custom 3D-printed enclosure (base/lid) and carrier mounting hardware","1","set","10","20","40","10.00","20.00","40.00","","Planning allowance for filament/printing plus enclosure screws/inserts/standoffs; PETG candidate; outsourced printing may exceed allowance. CAD/STL/3MF pending final board geometry; no tooling."
 "external","CVIDEO","HDMI cable","1","each","4","7","12","4.00","7.00","12.00","","Display assumed already owned."
 "external","KBD","Standard USB keyboard","1","each","8","15","25","8.00","15.00","25.00","","Deduct if already owned."
 "external","MOUSE","Standard USB mouse","1","each","5","10","18","5.00","10.00","18.00","","Deduct if already owned."
