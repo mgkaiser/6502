@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y cc65 iverilog
       - run: git clone --depth 1 https://github.com/mist64/msbasic.git /tmp/msbasic
+      - run: python3 scripts/check_basic_reference.py
       - run: python3 build_basic.py /tmp/msbasic
       - run: python3 build_sd_tests.py basic_build/sd_tests_init.vh
       - name: Check BASIC ROM and compile both Verilog tops
