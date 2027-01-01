@@ -408,7 +408,7 @@ clip to visible rows. For list start, set $BF37–39 to REU address and
 $BF3A–3B to a nonzero byte budget; keep contents stable until complete.
 Records 0/1/2/6: opcode then X1,Y1,X2,Y2,color,base LMH. Polygon list
 records 4/5: opcode, count (3–16), three reserved bytes, color, base LMH,
-then count XY pairs. FF terminates. The list budget includes the terminator.
+then count XY pairs. Record 7 is the 53-byte affine blit described below. FF terminates. The list budget includes the terminator.
 Opcode 3 is a submission operation, not a nested list record. Invalid
 opcodes, truncated or unterminated lists, invalid vertex count/surface
 and REU out-of-range fetches terminate with error. Earlier completed
@@ -439,7 +439,57 @@ IRQ, budget and REU contention. The existing TESTS/LIST.BAS passes 5/5;
 KERNAL SUBMIT/WAIT/STATUS and GRAPHICS/GDCLIST.BAS are tested.
 Automatic scene submission uses the same list rasterizer, preserving
 manual GDC configuration and latching the existing GDC IRQ enable.
-Direct polygon opcodes 4/5 are invalid.
+Direct opcodes 4/5/7 are invalid.
+
+#### Affine indexed-texture blit (list opcode $07)
+
+The opcode is followed by 52 little-endian payload bytes. Total 53 bytes
+per record, plus at least a following FF list terminator. No new I/O
+register, fixed ROM stub, or BASIC keyword. The existing K_GDC_LIST submit,
+wait and status calls and IRQ source 4 remain unchanged.
+
+| Offset | Bytes | Field |
+|---:|---:|---|
+| 0 | 1 | Flags: bit0 key enable; bits2:1 U address mode; bits4:3 V mode; bits7:5 reserved zero |
+| 1 | 1 | Transparent palette index (ignored when disabled) |
+| 2 | 3 | Source VRAM base |
+| 5 | 2 | Source width |
+| 7 | 2 | Source height |
+| 9 | 2 | Source stride bytes |
+| 11 | 3 | Destination VRAM base |
+| 14 | 2 | Destination stride bytes |
+| 16 | 2 | Destination surface width |
+| 18 | 2 | Destination surface height |
+| 20 | 2 | Destination rectangle X, signed |
+| 22 | 2 | Destination rectangle Y, signed |
+| 24 | 2 | Rectangle width |
+| 26 | 2 | Rectangle height |
+| 28 | 4 | U0, signed Q16.16 |
+| 32 | 4 | V0, signed Q16.16 |
+| 36 | 4 | dUdx, signed Q16.16 |
+| 40 | 4 | dVdx, signed Q16.16 |
+| 44 | 4 | dUdy, signed Q16.16 |
+| 48 | 4 | dVdy, signed Q16.16 |
+
+U/V modes: 0 discard, 1 clamp, 2 wrap (power-of-two dimension on the
+wrapped axis), 3 invalid. Reserved flag bits must be zero. Source
+dimensions 1–1024, destination surface 1–256 by 1–240, rectangle
+dimensions 1–1024, each stride at least its surface width. The entire
+declared surface envelopes must be non-overlapping and below $3F900;
+high six base bits must be zero. Invalid fields stop the list before
+writing any pixel of that record, even if the rectangle is fully clipped.
+Prior records are not rolled back. A valid empty clipped rectangle succeeds.
+Sample coordinate = U0/V0 + local X times horizontal step + local Y times
+vertical step; local positions are relative to the **original unclipped**
+rectangle. Q16.16 floor, including negative fractions; 48-bit RTL
+accumulators. Row-major indexed byte output; key/discard leaves destination
+unchanged. Keep source texture and command bytes stable through completion.
+No in-place affine copy, filtering, alpha, textured polygon or scanline
+layer. CPU > REU DMA > legacy blitter > GDC; an accepted texture read is
+captured on the next master clock, then opaque writes wait for grant.
+The three-clock minimum opaque candidate path is not a physical-FPGA
+throughput guarantee. See [AFFINE.md](AFFINE.md) for the detailed contract,
+examples, interactive demo and remaining phases.
 
 Page flip: write $80|page (0–2) to $BFFF to queue bitmap base
 $00000/$10000/$20000; wait for complete rendering first. Read pending
@@ -968,6 +1018,7 @@ community preview release candidate.
 | REU + VRAM DMA | Implemented, 5 commands; BASIC 10/10, KERNAL and four-page slideshow tested; arbitration approximate | Implemented |
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons | Implemented; LIST.BAS 5/5, KERNAL and rectangle/triangle demo tested | Implemented |
+| GDC affine list $07 | Implemented; 35 oracle vectors and typed demo pass locally | Both actual video/REU backends passed 35 oracle vectors on user macOS e6c95ca; updated demo guest differential pending |
 | Math accelerator (integer, Q8.8, trig) | Implemented; all 8 commands, 256 trig phases, original BASIC hardware tests 6/6 and 5/5, KERNAL wrappers | Implemented |
 | REU geometry (including automatic scene submit/present) | Implemented; bulk, polygon, scene, object, lighting, sorted and auto modes; CAMERA.PRG tested; timing approximate | Implemented; sorted-object stride corrected, RTL CI aa73021 passed; physical board qualification pending |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
@@ -1058,6 +1109,7 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `6502_fpga.v` | `661f034d5fe856f6b8a52e448dd6d091d43005b8` |
 | `6502_simulator.v` | `18970c3f77df85697c964892a4527c633c753564` |
 | `ALU.v` | `8d05fc03b0f982a556e5fb8ef9b22d0b8de1ee5a` |
+| `affine_blitter.v` | `31ea4d3c83fd8fb34ee35462341df05a845e1ab7` |
 | `build_basic.py` | `70268e47db7c70a81b784cb46237063a90895f58` |
 | `build_rom.py` | `f14e61768723d78afa3022820f412704e5175251` |
 | `bus_arbiter.v` | `95ce79aea75df6568fbf2651272fa398b2286a9b` |
@@ -1067,8 +1119,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `emulator/cpu.cpp` | `8547977bb91d751c93f5e1b0ed72e77fe8d8543b` |
 | `emulator/cpu.hpp` | `b33c14a79da4e1b7598ab8c5f746b9e92458b760` |
 | `emulator/geometry.cpp` | `8efd43888f548e8efe48b1863d0a303bf9372a68` |
-| `emulator/machine.cpp` | `68740e86bc2019be855537daa111369e447f6e91` |
-| `emulator/machine.hpp` | `13d2f2f6653bd2b0f38ece410e5f30900ba13387` |
+| `emulator/machine.cpp` | `d043c141eb8c55737bc7b0d2d8875834918d588a` |
+| `emulator/machine.hpp` | `7985f2f08f03f5927dc474c4ea2efb0773fb5134` |
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |
@@ -1079,9 +1131,9 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `firmware/console.cfg` | `e2f27fe329afe50bb784c230bf56a160f2d91e51` |
 | `firmware/console.s` | `40a6df8e60a81443e5e3b7c5488c17b2893c9349` |
 | `firmware/geometry.inc` | `30999e5627ba6f2fa14ca0990e7e39d3a272bb09` |
-| `firmware/kernal.inc` | `20a4807ad459e6ad2aae74737b1f8df00dbcc0c4` |
+| `firmware/kernal.inc` | `f884e5edb220af19980fd7e22519f90f30f37d6a` |
 | `firmware/sd.s` | `f6181eff3cb9410c391d85d71e262e6178c6f68c` |
-| `gdc.v` | `6b0cd24b33821fdf4be9dfa78bcee0260f969288` |
+| `gdc.v` | `3d0c751f5afe9f155be3452a3bdb98a3908c8392` |
 | `geometry_accel.v` | `9794999abe3a84e2c3bbcfba8c1be3fa12faa639` |
 | `geometry_bulk.v` | `768f6d98e531aad94a97b44bc0deab57a5374c7d` |
 | `geometry_clip.v` | `d4df6dbea2999c847ff9875eb188ddcadb7e9f8d` |
@@ -1100,8 +1152,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `sd_card_sim.v` | `7968895f12f391c7320267416ab188514fa1f72f` |
 | `spi_controller.v` | `9326992c93c255fc41ca59ec18790351d86cc1ef` |
 | `timers.v` | `297c8f561637561c7a495b937b89d75ae8d15be6` |
-| `video_chip.v` | `c5d96ffcf6485d940ea6e46902e1b8985c9bae70` |
-| `video_chip_fpga.v` | `c9d558b0b25e5f9557c58d8b3f5ac9f453185626` |
+| `video_chip.v` | `79a277fbff8d60b5d666951ecb3d6287554c8f55` |
+| `video_chip_fpga.v` | `d83eabdfc2b1ac64beec6ba978bcb361debd10f7` |
 | `viewport_clip.v` | `155711abea032368003c85d22f6fde4e874d45b8` |
 | `viewport_edge.v` | `c5c2eb9e78e966f9f72479533bf28a1e224e9949` |
 | `vram.v` | `54e148c1f1ca4308efcb22d726e19e94950ac917` |

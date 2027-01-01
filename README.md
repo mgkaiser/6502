@@ -25,7 +25,8 @@ The MGK-1 is a custom 65C02 computer in Verilog, with banked firmware, independe
 - [Deferred community preview checklist](docs/RELEASE_PREVIEW.md) — future release gates; not the current milestone.
 - [MGK# language](docs/MGKSHARP.md) — proposed programming language and compiler.
 - [Floating-point coprocessor](docs/COPROCESSOR.md) — proposed hardware math and instruction interface.
-- [Affine engine](docs/AFFINE.md) — proposed affine graphics accelerator.
+- [Affine engine](docs/AFFINE.md) — implemented V1 affine blitter and staged scanout/textured quad design.
+- [BASIC hardware coverage plan](docs/BASIC_EXTENSIONS_PLAN.md) — first-class BASIC access to all implemented hardware.
 
 ### Physical hardware (design stage)
 - [Carrier Rev A feasibility](hardware/carrier-rev-a/FEASIBILITY.md) — provisional board, enclosure and cost.

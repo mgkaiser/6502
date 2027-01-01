@@ -102,6 +102,13 @@ jobs:
         run: |
           iverilog -g2012 -I. -s fpga_gdc_tb -o /tmp/fpga_gdc tests/fpga_gdc_tb.v
           vvp /tmp/fpga_gdc
+      - name: Affine GDC on both actual video backends
+        run: |
+          python3 tests/affine_vectors.py --check
+          iverilog -g2012 -I. -s affine_gdc_tb -o /tmp/affine tests/affine_gdc_tb.v
+          vvp /tmp/affine
+          iverilog -g2012 -I. -DAFFINE_FPGA -s affine_gdc_tb -o /tmp/affine_fpga tests/affine_gdc_tb.v
+          vvp /tmp/affine_fpga
       - name: FPGA extended video differential regression
         run: |
           iverilog -g2012 -I. -s fpga_video_tb -o /tmp/fpga_video tests/fpga_video_tb.v

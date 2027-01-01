@@ -13,6 +13,11 @@ mkdir -p build/rtl
         iverilog -g2012 -I. -s "${tb}_tb" -o "build/rtl/${tb}_tb" "tests/${tb}_tb.v"
         vvp "build/rtl/${tb}_tb"
     done
+    python3 tests/affine_vectors.py --check
+    iverilog -g2012 -I. -s affine_gdc_tb -o build/rtl/affine_shared tests/affine_gdc_tb.v
+    vvp build/rtl/affine_shared
+    iverilog -g2012 -I. -DAFFINE_FPGA -s affine_gdc_tb -o build/rtl/affine_fpga tests/affine_gdc_tb.v
+    vvp build/rtl/affine_fpga
     iverilog -g2012 -I. -s video_tb -o build/rtl/video_tb video_chip.v tests/video_tb.v
     vvp build/rtl/video_tb
     iverilog -g2012 -I. -s top -o build/rtl/browser 6502_simulator.v

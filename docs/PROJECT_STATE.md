@@ -11,7 +11,18 @@ Verify the current HEAD, branches, PRs and CI with Git/GitHub before acting.
 - Emulator is the primary interactive/programming environment; Verilator is the functional RTL reference. Further simulator performance tuning is backlog, not the current development goal. Native macOS is much faster than SSH/X11.
 - **Community preview is ON HOLD (owner decision, 2027-01-01).** Continue internal development. No preview preparation/publication, release tag, visibility change, external feedback solicitation or hardware commitment unless the owner explicitly resumes it. [Deferred release checklist](RELEASE_PREVIEW.md).
 - No physical FPGA board is required for current work. No synthesis, timing closure, board bring-up, physical SPI/USB/HDMI or resource-fit acceptance has been claimed.
-- Next development feature is to be selected with the owner. Do not infer that the project is frozen or ready for release. Affine engine, FPU, MGK#, expansion and hardware designs remain proposals unless implemented and validated.
+- Owner selected the affine engine. V1 list-only $07 affine blitter is
+  implemented across the C++ emulator and shared RTL; 35 oracle vectors
+  pass the user's macOS RTL run at e6c95ca (PR #12); all CI gates including
+  both [guest differential jobs](https://github.com/mgkaiser/6502/actions/runs/53177241243)
+  passed there. User observed clipped
+  rotation/shear: demo now derives full transformed bounds, verifies all 16
+  corner texels, and has a safe persistent-card installer. Headless emulator,
+  installer, full emulator-only guest workload and documentation gates pass. Requalify updated
+  guest differential before merge. Next: affine scanline background (phase 2),
+  convex textured quadrilaterals/triangles and 3D polygons (phase 3).
+  Owner requires [first-class BASIC access for all implemented hardware](BASIC_EXTENSIONS_PLAN.md),
+  in parallel with these stages. FPU, MGK#, expansion and hardware remain proposals.
 
 ## Qualification checkpoint
 
@@ -53,6 +64,8 @@ python3 scripts/check_basic_reference.py
 
 - Test output stays at **build/results.txt** (overwritten by successive test runs, allowing the same SCP command). Entire root build/ is ignored, including local SD data. Do not delete local build/ indiscriminately: it can contain the persistent card.
 - Normal interactive emulator and native simulator share `build/sdcard.img`, with exclusive writer lock; close one before opening the other. Use volatile/isolated cards for tests, never overwrite the user's persistent image.
+- Install affine demo to existing shared card (close both engines): `make -C emulator headless`, `python3 scripts/install_affine_demo.py`; then CHDIR "GRAPHICS", LOAD "AFFINE.BAS", RUN. Installer stages and verifies the file, retains a backup, refuses conflicting files.
+- Affine interactive demo (no card modification): `./build/emulator/mgk1-emu --volatile-sd --script emulator/affine-workload.txt`.
 - Guest demos: enter `CHDIR "GRAPHICS"` before loading/BRUNning; CAMERA.PRG is an established geometry demo. Tests directory contains ALL.BAS and other regressions. Use fresh seeded media when demo preloads are needed, not the user's existing card.
 - Create short-lived task branches and PRs; check CI/user evidence, merge when the owner authorizes. Keep emulator and FPGA guest behavior aligned. Do not hide regressions by changing test expectations or refreshing fingerprint tables without auditing sources.
 - For any ABI or BASIC change, update the corresponding canonical manual, tests and source fingerprints in the same commit. Update this snapshot for durable decisions/status and link to evidence; do not accumulate a diary. Never claim a toolchain test ran if unavailable.

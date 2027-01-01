@@ -293,6 +293,39 @@ Bytes rgb_bytes(const Screen& pixels){
     }
     return bytes;
 }
+// Type the same checked-in demo offered to interactive users. No SD
+// preload update is needed to exercise the new guest ABI before merge.
+template<class E> void affine_demo(E& e,Snapshot& result){
+    ok(e,"NEW");
+    std::ifstream program("GRAPHICS/affine.bas");
+    require(bool(program),"missing affine BASIC demo");
+    std::string line;
+    while(std::getline(program,line)){type(e,line);e.advance(100000);}
+    type(e,"RUN");
+    // Interior samples of all four corner texels, computed from the
+    // independently specified panel geometry. The skew's extreme corners
+    // extend beyond the original square; the diamond has all four tips.
+    constexpr std::array<std::array<unsigned,3>,16> corners{{
+        {{33,29,2}},{{96,29,3}},{{33,92,5}},{{96,92,7}},
+        {{224,29,2}},{{161,29,3}},{{224,92,5}},{{161,92,7}},
+        {{64,131,2}},{{113,180,3}},{{15,180,5}},{{64,229,7}},
+        {{143,149,2}},{{206,149,3}},{{178,212,5}},{{241,212,7}}
+    }};
+    wait(e,[&]{
+        if(e.mode()!=0||e.gdc_status()!=2||e.reu(221)!=255||e.vram(0x10000)!=6)
+            return false;
+        for(const auto& p:corners)
+            if(e.vram(0x10000+p[1]*256+p[0])!=p[2])return false;
+        return true;
+    },"affine SCALE/MIRROR/ROTATE/SHEAR all 16 corner texels",20000000,4096);
+    e.advance(200000);
+    result["AFFINE indexed framebuffer"]=frame(e,1);
+    result["AFFINE rendered RGB"]=rgb_bytes(e.display());
+    for(unsigned i=0;i<222;++i)result["AFFINE REU input"].push_back(e.reu(i));
+    e.key('X');wait(e,[&]{return e.mode()==1&&e.console().find("OK\n")!=std::string::npos;},"affine key exit");
+    e.advance(20000);
+    std::cout<<"AFFINE: four transforms, binary list, rendered frame and key exit PASS"<<std::endl;
+}
 template<class E> void sprite_demo(E& e,Snapshot& result){
     ok(e,"LOAD \"SPACE.BAS\"");type(e,"RUN");
     constexpr unsigned base=0x3f900;
@@ -405,6 +438,7 @@ template<class E> Snapshot workloads(const Path& image,bool boot_only){
     e.key('X');screen(e,"\nOK\n");e.advance(10000);
     std::cout<<"GDCLIST framebuffer captured"<<std::endl;
 
+    affine_demo(e,result);
     type(e,"BRUN \"CAMERA.PRG\"");
     wait(e,[&]{return e.mode()==0;},"CAMERA bitmap mode",12000000,512);
     require(!e.flip(),"first CAMERA frame already presented before pause");

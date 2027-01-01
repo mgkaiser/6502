@@ -16,6 +16,8 @@ mkdir -p build
         make -C emulator -j2 all test
     fi
     build/emulator/tests .
+    python3 GRAPHICS/build_affine_demo.py --check
+    python3 tests/test_affine_install.py
     build/emulator/mgk1-emu-headless --headless --benchmark --cycles 65000000 \
         --script emulator/disk-workload.txt --ppm build/emulator/screen.ppm
     build/emulator/mgk1-emu-headless --cycles 30000000 \
