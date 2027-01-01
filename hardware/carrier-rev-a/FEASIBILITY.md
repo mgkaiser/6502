@@ -59,14 +59,18 @@ Provisional 150 x 100 mm four-layer carrier (not enclosure commitment). Top laye
 | Firmware SPI NOR | 4 | Separate CS/clock/data |
 | UART | 2 | RX/TX |
 | Buttons/LEDs | 7 | Reset, RESTORE, recovery, status LEDs; optional direct power control |
-| Expansion allowance | 16 | Provisional GPIO reserve |
+| Expansion allowance | 16 | Provisional SPI budget: shared SCLK/MOSI/MISO/reset, 4 CS, 4 IRQ, 4 spare; power/ground extra |
 | **Total** | **59** | Excludes dedicated JTAG, supply/grounds, module internal DDR signals, clock resources; validate banks rather than just count pins |
+
+### Slot-aware expansion (proposed)
+
+Design in two internal card positions and four logical independently selected slots. Preferred FPGA-master 3.3 V SPI transport and indexed guest I/O window; no hot-plug or bus mastering. Evaluate a riser/stackable mezzanine with separate CS and IRQ routing, components/heatsink clearance, power limits and replaceable I/O blanks. See [expansion specification](EXPANSION.md) for the provisional mechanical envelope, interface, discovery, timing/error and acceptance requirements. The 16 GPIO allowance is not a finalized pinout.
 
 ### 3D-printed enclosure (required)
 
 Design a custom two-piece 3D-printable case after the board outline, connector positions, mounting holes and maximum module/heatsink heights are verified. Provide editable parametric CAD source and exported STL/3MF files (STEP where practical), printable without exotic tooling. Prefer ventilated PETG or suitable temperature-resistant material, a removable lid, nonconductive supports, standoffs/fasteners or heat-set inserts, accessible SD card, USB, video, audio, power, switches and LEDs; allow access for service and module replacement. Validate cable clearance, connector retention, airflow and temperature under sustained load, and fit a prototype before release. Do not assume printed material provides electrical shielding or safety certification; use the external regulated supply.
 
-BOM CASE allocation stays $10/$20/$40 low/base/high for printing material or local print service plus mounting hardware; actual print mass, material and outsourced pricing TBD. This replaces the generic enclosure line, not an additional duplicate charge. No case geometry or print files yet.
+BOM CASE allocation stays $10/$20/$40 low/base/high for printing material or local print service plus mounting hardware; actual print mass, material and outsourced pricing TBD. This replaces the generic enclosure line, not an additional duplicate charge. No case geometry or print files yet. Plan a removable lid and optional modular spacer/taller-lid sections for expansion cards; validate installed component envelopes, card underside clearance, mounting pitch, ventilation and cable access before selecting dimensions. Additional expansion riser/card and spacer costs are not yet quoted.
 
 ## 4. Estimated cost (USD, one working prototype)
 

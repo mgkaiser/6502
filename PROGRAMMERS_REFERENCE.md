@@ -211,6 +211,8 @@ RAM. Unmapped registers generally read $FF and ignore writes; the miscellaneous
 video backing registers can instead retain writes without a defined effect.
 High bytes of 18-bit addresses use bits 1:0 only.
 
+The proposed future [slot-aware expansion interface](hardware/carrier-rev-a/EXPANSION.md) preserves the roadmap reservation $BFD0–$BFDF and proposed PIC source 14. These remain reserved in the current implementation; do not use the proposed relative offsets as a live ABI until implemented and qualified.
+
 <!-- io-map:start -->
 | Address | Access | Function |
 |---|---|---|
