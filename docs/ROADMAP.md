@@ -32,6 +32,57 @@ See [BASIC reference](BASIC.md#affine-texture-blits) and
 [coverage backlog](BASIC_EXTENSIONS_PLAN.md). Native/board firmware parity
 must be requalified; no RTL changes or public preview.
 
+## Planned — banked BASIC extensions (2027-01-01)
+
+Owner-approved roadmap item; architecture/refactoring milestone, not an
+implemented ROM-map change. Complete before the next substantial batch of
+[BASIC hardware coverage](BASIC_EXTENSIONS_PLAN.md), so the interpreter and
+fixed KERNAL do not become the limiting factor.
+
+The affine BASIC build uses 7,747/8,192 bytes in bank 1 (445 free) and
+3,015/3,792 bytes in the fixed BASIC extension region (777 free).
+Existing banks 6–14 provide 72 KiB of reserved firmware capacity, without
+changing ROM size, the CPU memory map, or the bank-select register.
+
+Proposed logical allocation (subject to linker sizing and review):
+
+| ROM bank | Planned role |
+|---|---|
+| 0 | Existing boot and font, unchanged |
+| 1 | BASIC core: tokenizer, parser, evaluator, runtime and dispatch integration |
+| 2 | Existing SD/FAT16 driver, unchanged |
+| 3–5 | Existing diagnostics/demo payload, unchanged |
+| 6 | BASIC graphics: bitmap/tile/palette, blitter, affine |
+| 7 | BASIC sprites, animation and collisions |
+| 8 | BASIC hardware math and future FPU integration |
+| 9 | BASIC geometry/3D and presentation |
+| 10–14 | Unallocated expansion capacity |
+| Fixed $E000–$FFFF | Existing KERNAL/vectors and compact, always-visible BASIC dispatch/call gates |
+
+- Define and document a private banked extension ABI: stable token-to-bank
+  and entry dispatch, fixed-ROM call/return gates, bank-1 parser/evaluator
+  callbacks, register/flag and FAC/workspace ownership, nested call limits,
+  and interrupt-safe bank restoration. Audit the existing K_BANKCALL
+  trampoline and SD bank calls; preserve public KERNAL addresses and behavior.
+  All ROM bank switching must execute from fixed ROM or unbanked RAM.
+- Handle BASIC errors, STOP/break, warm restart and other nonlocal exits
+  explicitly: restore bank 1 and unwind the bank-call state before returning
+  to the interpreter; no stale bank or stack frame. IRQ/NMI handlers must
+  remain safe even during a bank switch; do not invoke BASIC from an ISR.
+- Keep existing BASIC source and saved tokenized programs compatible. Move
+  handlers incrementally (graphics first), retaining fixed-ROM code only
+  where necessary. Audit token exhaustion separately; bank capacity alone
+  does not solve it. Do not allocate new tokens or alter the public ABI
+  in this planning milestone.
+- Extend the ROM builder/linker to report used/free bytes per physical bank
+  and fixed region, enforce capacities, and regenerate a common ROM artifact
+  for all engines. Keep the generated ROM map and canonical references current.
+- Acceptance: clean reproducible ROM build; all existing BASIC tests and
+  native/KERNAL/disk paths unchanged; targeted cross-bank/nested calls,
+  parser callbacks, errors and recovery, interrupts, register/flag/FAC
+  preservation and tokenized LOAD/LIST/RUN. Requalify C++ emulator, native
+  Verilator and FPGA guest differential tests before integrating the refactor.
+
 ## Active development — native functional emulator (2026-12-31)
 
 **Owner priority — comprehensive BASIC access:** [hardware coverage plan](BASIC_EXTENSIONS_PLAN.md). Existing hardware and future affine stages get first-class BASIC wrappers; POKE-only access does not complete a feature.

@@ -30,6 +30,12 @@ Verify the current HEAD, branches, PRs and CI with Git/GitHub before acting.
   rebuilt; native/board guest qualification pending for the new firmware. FPU, MGK#,
   expansion and hardware remain proposals.
 
+- Owner added [banked BASIC extensions](ROADMAP.md#planned--banked-basic-extensions-2027-01-01)
+  to the roadmap as a prerequisite for substantial new BASIC coverage:
+  bank 1 core, fixed-ROM call gates, reserved banks 6–14 for extension
+  modules, initial graphics migration, token compatibility and per-bank
+  size reporting. Planning only; no ROM banking ABI change yet.
+
 ## Qualification checkpoint
 
 Tested integration before final merge: `e95472300ee64b9fecb981f0742deb8ea5daa8ea` (PR #11).

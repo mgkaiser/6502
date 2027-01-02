@@ -32,6 +32,13 @@ available but do not count as a convenient BASIC interface.
 
 ## Delivery sequence
 
+**Prerequisite for the next substantial extension batch:** implement the
+[banked BASIC extension architecture](ROADMAP.md#planned--banked-basic-extensions-2027-01-01).
+Move extension handlers into reserved 8 KiB ROM banks behind fixed-ROM
+call gates while preserving the bank-1 interpreter, token ABI and KERNAL.
+Track per-bank and fixed-region ROM utilization; bank assignments are
+provisional and token-space expansion is a separate design concern.
+
 1. Establish a BASIC-safe descriptor/list builder and common wait/status/error
    patterns. High-level functions must not overwrite program/array/string
    memory or reserved zero page; use allocated BASIC arrays or documented
