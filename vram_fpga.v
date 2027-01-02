@@ -1,9 +1,11 @@
+`include "affine_scanout.v"
 // FPGA backend. clk and fast_clk must be phase-related,
 // fast_clk >= 16*pixel rate (system clk / PIXEL_DIV).
 // Two synchronous VRAM ports: CPU/REU/blitter/GDC, and scheduled renderer.
 // Palette, descriptors and flags are separate from general block RAM.
 module VRAM_fpga(
  input clk, fast_clk, reset, input [1:0] display_mode,
+ input scan_active,input [119:0] scan_config,output reg scan_miss_toggle,
  input [17:0] bitmap_base,char_base,fg_base,bg_base,color2_base,color3_base,glyph_base,
  input [10:0] scroll_x,scroll_y, input [7:0] map_width,map_height,
  input [7:0] split_line, input [1:0] split_mode, input split_enable,
@@ -150,7 +152,18 @@ module VRAM_fpga(
  reg [5:0] state;
  localparam IDLE=0,CLEAR=1,BREQ=2,BWAIT=3,BGET=4,TREQ=5,TWAIT=6,TGET=7,
  GREQ=8,GWAIT=9,GGET=10,TDRAW=11,SLOAD=12,SCHECK=13,SWAIT=14,SGET=15,
- SDRAW=16,DONE=17,SETUP=18,ROW_SETUP=19;
+ SDRAW=16,DONE=17,SETUP=18,ROW_SETUP=19,
+ ACREQ=20,ACWAIT=21,ACGET=22,ALATCH=23,AREQ=24,AWAIT=25,AGET=26;
+ reg line_affine;
+ reg [3:0] scan_field;
+ reg [127:0] scan_row;
+ reg signed [47:0] scan_u,scan_v,scan_du,scan_dv;
+ wire scan_sample_valid;
+ wire [17:0] scan_addr;
+ mgk_texture_address scan_mapper(.u(scan_u),.v(scan_v),
+   .texture_base(scan_config[24+:24]),.width(scan_config[48+:16]),
+   .height(scan_config[64+:16]),.stride(scan_config[80+:16]),.flags(scan_config[0+:8]),
+   .valid(scan_sample_valid),.address(scan_addr));
  wire bank=target_y[0];
  wire [6:0] wi={bank,x[7:2]};
  wire [7:0] bitmap_x=line_scroll_x[7:0]+x;
@@ -177,9 +190,11 @@ module VRAM_fpga(
  always @(posedge fast_clk) begin
  if(reset) begin
    last_y<=511;state<=IDLE;ready<=0;fetch_addr<=0;
-   line_collisions<=0;collision_mailbox<=0;collision_toggle<=0;
+   line_collisions<=0;collision_mailbox<=0;collision_toggle<=0;scan_miss_toggle<=0;line_affine<=0;
  end else if(raster_y!=last_y) begin
-   last_y<=raster_y;target_y<=next_y;
+   if(target_y==raster_y&&target_y<240&&mode==3&&state!=IDLE)
+     scan_miss_toggle<=~scan_miss_toggle;
+   last_y<=raster_y;target_y<=next_y;line_affine<=scan_active;
    mode<=split_enable&&next_y>={1'b0,split_line}?split_mode:display_mode;
    line_bitmap<=bitmap_base;line_char<=char_base;line_fg<=fg_base;line_bg<=bg_base;
    line_c2<=color2_base;line_c3<=color3_base;line_glyph<=glyph_base;
@@ -201,7 +216,33 @@ module VRAM_fpga(
    0:sp0[wi]<=0;1:sp1[wi]<=0;2:sp2[wi]<=0;3:sp3[wi]<=0;
    endcase
    x<=x+1;
-   if(x==255) begin field<=0;state<=target_y>=240?DONE:(mode==1||mode==2?TREQ:BREQ);end
+   if(x==255) begin field<=0;scan_field<=0;state<=target_y>=240?DONE:(mode==3?(line_affine?ACREQ:AREQ):(mode==1||mode==2?TREQ:BREQ));end
+ end
+ // Read all sixteen row bytes on the renderer port, then step the
+ // signed coordinates by addition. No CPU/REU/GDC port contention.
+ ACREQ:begin fetch_addr<=scan_config[113:96]+{5'b0,target_y,4'b0}+{14'b0,scan_field};state<=ACWAIT;end
+ ACWAIT:state<=ACGET;
+ ACGET:begin
+   scan_row[{scan_field,3'b0}+:8]<=fetch_data;
+   if(scan_field==15)state<=ALATCH;else begin scan_field<=scan_field+1;state<=ACREQ;end
+ end
+ ALATCH:begin
+   scan_u<={{16{scan_row[31]}},scan_row[31:0]};scan_v<={{16{scan_row[63]}},scan_row[63:32]};
+   scan_du<={{16{scan_row[95]}},scan_row[95:64]};scan_dv<={{16{scan_row[127]}},scan_row[127:96]};
+   state<=AREQ;
+ end
+ AREQ:begin
+   if(!line_affine||!scan_sample_valid)begin
+     bg_write(scan_config[16+:8],1'b0);x<=x+1;scan_u<=scan_u+scan_du;scan_v<=scan_v+scan_dv;
+     if(x==255)begin sn<=63;state<=SLOAD;end
+   end else begin fetch_addr<=scan_addr;state<=AWAIT;end
+ end
+ AWAIT:state<=AGET;
+ AGET:begin
+   if(scan_config[0]&&fetch_data==scan_config[8+:8])bg_write(scan_config[16+:8],1'b0);
+   else bg_write(fetch_data,1'b1);
+   x<=x+1;scan_u<=scan_u+scan_du;scan_v<=scan_v+scan_dv;
+   if(x==255)begin sn<=63;state<=SLOAD;end else state<=AREQ;
  end
  BREQ:begin fetch_addr<=line_bitmap+{2'b0,bitmap_y,bitmap_x};state<=BWAIT;end
  BWAIT:state<=BGET;

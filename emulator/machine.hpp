@@ -33,6 +33,11 @@ struct Machine : Bus {
     u8 interval=1,phase=0,active_page=0,target_page=0;
     bool flip_pending=false,flip_done=false,flip_override=false;
     unsigned line=0,line_position=0;
+    struct AffineScan {
+        std::array<u8,15> shadow{},active_cfg{};
+        bool active=false,pending=false,disable_pending=false,error=false;
+    } scan;
+
     struct Blitter {
         bool busy=false,fill=false;
         u32 source=0,dest=0;
@@ -71,7 +76,9 @@ struct Machine : Bus {
         enum class Stage {Setup,Draw,Fetch,PolyFetch,PolyEdge,PolyTest,Divide,Scan,AffineFetch,AffineSetup,AffineAlign,AffineSample,AffineCapture,AffineWrite,AffineDone};
         std::array<u8,8> cfg{},args{};
         struct Affine {
-            std::array<u8,52> payload{};
+            std::array<u8,64> payload{};
+            std::array<std::int64_t,3> edge{},edge_row{},edge_dx{},edge_dy{};
+            std::array<bool,3> top_left{};
             u32 src=0,dest_row=0,dest_addr=0;
             unsigned sw=0,sh=0,ss=0,ds=0,left=0,right=0,bottom=0,x=0,y=0,skip_x=0,skip_y=0;
             u8 flags=0,key=0,texel=0;

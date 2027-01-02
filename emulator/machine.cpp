@@ -6,6 +6,21 @@
 #include <stdexcept>
 
 namespace mgk {
+// Shared nearest-neighbor axis mapping for affine draw and scanout.
+static int affine_axis(std::int64_t q,unsigned n,unsigned mode){
+    auto i=q>=0?q/65536:-((-q+65535)/65536);
+    if(i>=0&&i<n)return int(i);
+    if(mode==1)return i<0?0:int(n-1);
+    if(mode==2)return int(std::uint64_t(i)&(n-1));
+    return -1;
+}
+template<class Read> static u32 affine_le(Read read,unsigned offset,unsigned n){
+    u32 v=0;for(unsigned i=0;i<n;++i)v|=u32(read(offset+i))<<(8*i);return v;
+}
+static std::int64_t affine_signed32(u32 n){
+    return std::int64_t(n)-(n&0x80000000u?0x100000000LL:0);
+}
+
 static void load_init(const std::filesystem::path& file,std::array<u8,0x20000>& rom,
                       bool extra){
     std::ifstream in(file);
@@ -32,7 +47,7 @@ void Machine::mount_sd(const std::filesystem::path& root,const std::filesystem::
     spi.card.mount(root/"sd_tests_init.vh",image);
 }
 void Machine::reset(){
-    spi.reset();blit={};gdc={};reu={};geometry={};math={};
+    spi.reset();blit={};gdc={};reu={};geometry={};math={};scan={};
     sprite_enabled=sprite_collisions=0;sprite_owner.fill(0xff);
     ram.fill(0);vram.fill(0);video.fill(0);unsupported_reads.fill(0);unsupported_writes.fill(0);
     video[7]=4;video[10]=8;video[13]=12;video[16]=16;video[19]=24;video[25]=32;video[26]=30;
@@ -70,6 +85,9 @@ u8 Machine::read(u16 at){
     if(r>=0xe8&&r<=0xeb)return u8(bench_snapshot>>((r-0xe8)*8));
     if(r>=0x42&&r<=0x45)return u8(frame_snapshot>>((r-0x42)*8));
     if(r>=0x46&&r<=0x49)return u8(missed_snapshot>>((r-0x46)*8));
+    if(r==0x4a)return u8((scan.active?1:0)|(scan.pending?2:0)|(scan.error?4:0));
+    if(r>=0x4b&&r<=0x59)return scan.shadow[r-0x4b];
+
     switch(r){
     case 0x40:return interval;case 0x41:return phase;
     case 0xec:return 1;case 0xed:return speed;
@@ -90,6 +108,24 @@ void Machine::write(u16 at,u8 v){
     if(r==0x36){command_gdc(v);return;}
     if(r>=0x37&&r<=0x3e){gdc.cfg[r-0x37]=v;return;}
     if(r==0x3f){gdc.irq_enable=v&1;return;}
+    if(r==0x4a){
+        if(v&4)scan.error=false;
+        if((v&0xf0)||(v&3)==3)scan.error=true;
+        else if(v&3){
+            const auto& q=scan.shadow;
+            auto le=[&](unsigned at,unsigned n){return affine_le([&](unsigned i){return q[i];},at,n);};
+            auto flags=q[0];unsigned sw=le(6,2),sh=le(8,2),ss=le(10,2),um=(flags>>1)&3,vm=(flags>>3)&3;
+            auto pow2=[](unsigned n){return n&&!(n&(n-1));};
+            bool invalid=(flags&0xe0)||um==3||vm==3||!sw||sw>1024||!sh||sh>1024||ss<sw||
+                (um==2&&!pow2(sw))||(vm==2&&!pow2(sh))||
+                u64(le(3,3))+u64(sh-1)*ss+sw-1>=0x3f900||u64(le(12,3))+3839>=0x3f900;
+            if(scan.pending||((v&1)&&invalid))scan.error=true;
+            else{scan.pending=true;scan.disable_pending=v&2;}
+        }
+        return;
+    }
+    if(r>=0x4b&&r<=0x59){if(scan.pending)scan.error=true;else scan.shadow[r-0x4b]=v;return;}
+
     if(r>=0x84&&r<=0x87){unsigned shift=(r-0x84)*8;enabled=(enabled&~(u32(255)<<shift))|(u32(v)<<shift);return;}
     if(r>=0x88&&r<=0x8b){
         pending&=~(u32(v)<<((r-0x88)*8));
@@ -192,6 +228,12 @@ void Machine::advance_raster(unsigned elapsed){
 void Machine::on_line(){
     if(line==height){
         ++frames;pending|=1;
+        if(scan.pending){
+            scan.pending=false;
+            if(scan.disable_pending)scan.active=false;
+            else{scan.active=true;scan.active_cfg=scan.shadow;}
+        }
+
         legacy_arm&=~1;
         if(phase==0){
             phase=interval-1;
@@ -262,7 +304,7 @@ void Machine::gdc_fetch(bool list_available){
     auto byte=gdc.fetch_byte;gdc.fetch_latched=false;++gdc.pc;--gdc.remaining;
     if(gdc.stage==Stage::AffineFetch){
         gdc.affine.payload[gdc.field++]=byte;
-        if(gdc.field==gdc.affine.payload.size()){gdc.field=0;gdc.stage=Stage::AffineSetup;}
+        if(gdc.field==(gdc.op==8?64u:52u)){gdc.field=0;gdc.stage=Stage::AffineSetup;}
     }else if(gdc.stage==Stage::PolyFetch){
         if(!gdc.field){
             gdc.vx[gdc.vi]=byte;gdc.field=1;
@@ -274,9 +316,9 @@ void Machine::gdc_fetch(bool list_available){
         }
     }else if(!gdc.field){
         if(byte==0xff){finish_gdc(false);return;}
-        if(byte>7||byte==3){finish_gdc(true);return;}
+        if(byte>8||byte==3){finish_gdc(true);return;}
         gdc.op=byte;
-        if(byte==7){gdc.field=0;gdc.stage=Stage::AffineFetch;}else gdc.field=1;
+        if(byte==7||byte==8){gdc.field=0;gdc.stage=Stage::AffineFetch;}else gdc.field=1;
     }else{
         gdc.args[gdc.field-1]=byte;
         if(gdc.field==8){gdc.field=0;gdc.stage=Stage::Setup;}
@@ -333,8 +375,22 @@ void Machine::gdc_affine_setup(){
     u64 send=u64(a.src)+u64(a.sh-1)*a.ss+a.sw-1;
     u64 dend=u64(dest)+u64(dh-1)*a.ds+dw-1;
     if(send>=0x3f900||dend>=0x3f900||(a.src<=dend&&dest<=send))return;
-    a.error=false;
     int left=std::max(rx,0),top=std::max(ry,0),right=std::min(rx+rw,int(dw)),bottom=std::min(ry+rh,int(dh));
+    if(gdc.op==8){
+        std::array<int,3> x{},y{};
+        for(unsigned i=0;i<3;++i){x[i]=sign16(52+4*i);y[i]=sign16(54+4*i);}
+        auto cross=[](int ax,int ay,int bx,int by){return std::int64_t(ax)*by-std::int64_t(ay)*bx;};
+        auto area=cross(x[1]-x[0],y[1]-y[0],x[2]-x[0],y[2]-y[0]);
+        if(!area)return;
+        if(area<0){std::swap(x[1],x[2]);std::swap(y[1],y[2]);}
+        for(unsigned i=0;i<3;++i){
+            unsigned j=(i+1)%3;int dx=x[j]-x[i],dy=y[j]-y[i];
+            a.edge[i]=a.edge_row[i]=cross(dx,dy,left-x[i],top-y[i]);
+            a.edge_dx[i]=-dy;a.edge_dy[i]=dx;
+            a.top_left[i]=dy<0||(dy==0&&dx>0);
+        }
+    }
+    a.error=false;
     if(left>=right||top>=bottom)return;
     a.left=a.x=unsigned(left);a.y=unsigned(top);a.right=unsigned(right);a.bottom=unsigned(bottom);
     a.skip_x=unsigned(left-rx);a.skip_y=unsigned(top-ry);
@@ -350,20 +406,15 @@ void Machine::gdc_affine_next(){
         if(++a.y==a.bottom){gdc.stage=Stage::AffineDone;return;}
         a.x=a.left;a.row_u+=a.duy;a.row_v+=a.dvy;a.u=a.row_u;a.v=a.row_v;
         a.dest_row+=a.ds;a.dest_addr=a.dest_row;
-    }else{a.u+=a.dux;a.v+=a.dvx;++a.dest_addr;}
+        if(gdc.op==8)for(unsigned i=0;i<3;++i)a.edge[i]=(a.edge_row[i]+=a.edge_dy[i]);
+    }else{a.u+=a.dux;a.v+=a.dvx;++a.dest_addr;
+        if(gdc.op==8)for(unsigned i=0;i<3;++i)a.edge[i]+=a.edge_dx[i];
+    }
     gdc.stage=Stage::AffineSample;
 }
 void Machine::gdc_affine_cycle(bool grant){
     using Stage=Gdc::Stage;
     auto& a=gdc.affine;
-    auto map=[](std::int64_t q,unsigned n,unsigned mode){
-        // C++ signed division truncates: explicitly implement floor.
-        auto i=q>=0?q/65536:-((-q+65535)/65536);
-        if(i>=0&&i<n)return int(i);
-        if(mode==1)return i<0?0:int(n-1);
-        if(mode==2)return int(std::uint64_t(i)&(n-1));
-        return -1;
-    };
     switch(gdc.stage){
     case Stage::AffineSetup:gdc_affine_setup();break;
     case Stage::AffineAlign:
@@ -372,8 +423,10 @@ void Machine::gdc_affine_cycle(bool grant){
         else{a.u=a.row_u;a.v=a.row_v;gdc.stage=Stage::AffineSample;}
         break;
     case Stage::AffineSample:{
-        int sx=map(a.u,a.sw,(a.flags>>1)&3),sy=map(a.v,a.sh,(a.flags>>3)&3);
-        if(sx<0||sy<0)gdc_affine_next();
+        int sx=affine_axis(a.u,a.sw,(a.flags>>1)&3),sy=affine_axis(a.v,a.sh,(a.flags>>3)&3);
+        bool covered=true;
+        if(gdc.op==8)for(unsigned i=0;i<3;++i)if(a.edge[i]<0||(a.edge[i]==0&&!a.top_left[i]))covered=false;
+        if(sx<0||sy<0||!covered)gdc_affine_next();
         else if(grant){a.texel=vread(a.src+unsigned(sy)*a.ss+unsigned(sx));gdc.stage=Stage::AffineCapture;}
         break;
     }
@@ -685,6 +738,11 @@ std::array<u32,Machine::width*Machine::height> Machine::render()const{
     auto bitmap=flip_override?u32(active_page)*65536:base(0);
     auto cb=base(3),fg=base(6),bg=base(9),c2=base(12),c3=base(15),glyph=base(18);
     std::array<u16,width> overlay;
+    const auto& sc=scan.active_cfg;
+    auto cfg_le=[&](unsigned at,unsigned n){return affine_le([&](unsigned i){return sc[i];},at,n);};
+    unsigned tw=cfg_le(6,2),th=cfg_le(8,2),ts=cfg_le(10,2);
+    u32 texture=cfg_le(3,3),table=cfg_le(12,3);
+
     for(unsigned y=0;y<height;++y){
         if(sprite_enabled){
             overlay.fill(0);
@@ -695,6 +753,12 @@ std::array<u32,Machine::width*Machine::height> Machine::render()const{
         }
         auto lm=(video[28]&128)&&y>=video[27]?video[28]&3:mode;
         auto wy=y+scrolly;
+        std::int64_t su=0,sv=0,du=0,dv=0;
+        if(lm==3&&scan.active){
+            auto le=[&](unsigned at){return affine_signed32(affine_le([&](unsigned i){return vread(table+y*16+i);},at,4));};
+            su=le(0);sv=le(4);du=le(8);dv=le(12);
+        }
+
         for(unsigned x=0;x<width;++x){
             auto wx=x+scrollx;u8 color;bool opaque;
             if(lm==1||lm==2){
@@ -707,6 +771,16 @@ std::array<u32,Machine::width*Machine::height> Machine::render()const{
                     u32 maps[]={bg,fg,c2,c3};
                     unsigned code=(row>>(6-2*((wx&7)/2)))&3;
                     opaque=code!=0;color=vread(maps[code]+cell);
+                }
+            }else if(lm==3){
+                color=sc[2];opaque=false;
+                if(scan.active){
+                    int u=affine_axis(su,tw,(sc[0]>>1)&3),v=affine_axis(sv,th,(sc[0]>>3)&3);
+                    if(u>=0&&v>=0){
+                        u8 c=vread(texture+unsigned(v)*ts+unsigned(u));
+                        if(!(sc[0]&1)||c!=sc[1]){color=c;opaque=true;}
+                    }
+                    su+=du;sv+=dv;
                 }
             }else{
                 color=vread(bitmap+(wy%height)*width+(wx&255));opaque=color!=0;
