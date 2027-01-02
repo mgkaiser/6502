@@ -249,7 +249,16 @@ The proposed future [slot-aware expansion interface](../hardware/carrier-rev-a/E
 | $BF41 | R/W | Read phase; write snapshots frame/missed counters |
 | $BF42–$BF45 | R | Snapshot of VBLANK count, 32-bit |
 | $BF46–$BF49 | R | Snapshot of missed scheduled presentation slots, 32-bit |
-| $BF4A–$BF7F | — | Reserved |
+| $BF4A | R/W | Affine scanout active/pending/error/missed; publish/disable at VBlank; W1C error/missed |
+| $BF4B | R/W | Shadow affine texture flags (same encoding as record $07) |
+| $BF4C | R/W | Shadow texture key index |
+| $BF4D | R/W | Shadow fallback color |
+| $BF4E–$BF50 | R/W | Shadow texture VRAM base LMH |
+| $BF51–$BF52 | R/W | Shadow source width |
+| $BF53–$BF54 | R/W | Shadow source height |
+| $BF55–$BF56 | R/W | Shadow source stride |
+| $BF57–$BF59 | R/W | Shadow scanline table VRAM base LMH |
+| $BF5A–$BF7F | — | Reserved |
 | $BF80–$BF83 | R | IRQ pending bitmap |
 | $BF84–$BF87 | R/W | IRQ enable bitmap |
 | $BF88–$BF8B | W | IRQ acknowledge bitmap, W1C |
@@ -329,8 +338,9 @@ maps. Mode 2: 4×8 logical tile of 2bpp pixels displayed double width
 (8 screen pixels), 8 bytes/glyph, four separate color maps.
 Each map entry is a byte. Map dimensions and 11-bit scroll offsets are
 programmable; a zero map dimension denotes 256 tiles. Tile addresses wrap
-at the map dimensions; bitmap scroll wraps at 256×240. Mode 3 is not a supported
-programming mode. Split mode changes mode at the selected scanline.
+at the map dimensions; bitmap scroll wraps at 256×240. Mode 3 is affine scanout. Split mode changes mode at the selected scanline.
+BASIC MODE still accepts 0–2; set $BFF5 or the split register directly
+to select mode 3. See the affine scanout section below.
 Hardware reset defaults: bitmap/character base $00000; foreground
 $00400, background $00800, color 2 $00C00, color 3 $01000,
 glyph $01800; map 32×30, mode 0. Firmware BASIC sets its own maps and
@@ -409,7 +419,7 @@ clip to visible rows. For list start, set $BF37–39 to REU address and
 $BF3A–3B to a nonzero byte budget; keep contents stable until complete.
 Records 0/1/2/6: opcode then X1,Y1,X2,Y2,color,base LMH. Polygon list
 records 4/5: opcode, count (3–16), three reserved bytes, color, base LMH,
-then count XY pairs. Record 7 is the 53-byte affine blit described below. FF terminates. The list budget includes the terminator.
+then count XY pairs. Record 7 is the 53-byte affine blit; record 8 is the 65-byte textured triangle described below. FF terminates. The list budget includes the terminator.
 Opcode 3 is a submission operation, not a nested list record. Invalid
 opcodes, truncated or unterminated lists, invalid vertex count/surface
 and REU out-of-range fetches terminate with error. Earlier completed
@@ -489,12 +499,45 @@ vertical step; local positions are relative to the **original unclipped**
 rectangle. Q16.16 floor, including negative fractions; 48-bit RTL
 accumulators. Row-major indexed byte output; key/discard leaves destination
 unchanged. Keep source texture and command bytes stable through completion.
-No in-place affine copy, filtering, alpha, textured polygon or scanline
-layer. CPU > REU DMA > legacy blitter > GDC; an accepted texture read is
+No in-place affine copy, filtering or alpha. CPU > REU DMA > legacy blitter > GDC; an accepted texture read is
 captured on the next master clock, then opaque writes wait for grant.
 The three-clock minimum opaque candidate path is not a physical-FPGA
 throughput guarantee. See [AFFINE.md](AFFINE.md) for the detailed contract,
 examples, interactive demo and remaining phases.
+
+#### Affine textured triangle (list opcode $08)
+
+Payload 64 bytes; offsets 0–51 identical to $07. Offsets 52,54,56,58,60,62
+are X0,Y0,X1,Y1,X2,Y2 signed LE i16 screen coordinates. The original
+rectangle bounds the draw/defines U,V plane origin and is clipped to the
+destination. Normalized winding with exact integer edge functions at
+screen XY: include positive edges and zero on top/left edges (dy<0 or
+dy=0,dx>0). Degenerate zero-area triangles reject the record, even when
+clipped. Adjacent triangles cover shared edges once. Same status, IRQ,
+range checks, address modes and key as $07. A convex quad is two triangles
+with software-calculated gradients; piecewise affine, not projective.
+
+#### Scanline affine display (mode 3)
+
+$BF4A read active/pending/error/missed bits 0/1/2/3. Write $01 to publish
+the 15-byte shadow descriptor, $02 to disable, both at next VBlank;
+$04/$08 W1C error/missed. Simultaneous publish/disable, reserved high
+bits, invalid descriptor and writes to shadow while pending set error.
+Width/height 1–1024, stride >=width, flags/wrap constraints same as $07.
+Source envelope and 3840-byte table must fit below $3F900. Failed
+publication retains the active descriptor. The VRAM table has 240
+16-byte records in screen Y order: signed LE Q16.16 U0,V0,dUdx,dVdx.
+Screen X (not scroll) is used for sampling; the framebuffer base/page
+flip does not affect mode 3. A valid unkeyed texel (even index zero)
+is opaque; keyed or discarded samples show the fallback color and
+allow behind sprites through. Disable retains fallback, reset clears
+it. Mode 3 may be used with the existing split. It does not blend
+with another background on the same scanline. Board prefetch uses
+its independent renderer port; a missed deadline gives a black line
+and sticky bit3. C++ uses a functional frame snapshot (no deadline
+simulation); native RTL latches row data ahead of scanout. Keep data
+stable or double buffer and publish on VBlank. See [AFFINE.md](AFFINE.md).
+
 
 Page flip: write $80|page (0–2) to $BFFF to queue bitmap base
 $00000/$10000/$20000; wait for complete rendering first. Read pending
@@ -1024,6 +1067,8 @@ community preview release candidate.
 | GDC direct line/rectangle/fill/clear | Implemented; register, timing smoke and real BASIC radial demo passed | Implemented |
 | GDC REU lists/polygons | Implemented; LIST.BAS 5/5, KERNAL and rectangle/triangle demo tested | Implemented |
 | GDC affine list $07 | Implemented; 35 oracle vectors and typed demo pass locally | Both actual video/REU backends passed 35 oracle vectors on user macOS e6c95ca; updated demo guest differential pending |
+| GDC textured triangle $08 | 12 oracle vectors pass locally | Both actual RTL video/REU backends passed 12 oracle vectors in Linux/macOS CI at e3c0e04; physical qualification pending |
+| Affine scanout mode 3 | Functional frame, split, commit and address-mode tests pass locally | Linux/macOS CI at e3c0e04 passed full-line RGB comparison of actual board and native RTL, including sprite priority; physical timing/fit pending |
 | Math accelerator (integer, Q8.8, trig) | Implemented; all 8 commands, 256 trig phases, original BASIC hardware tests 6/6 and 5/5, KERNAL wrappers | Implemented |
 | REU geometry (including automatic scene submit/present) | Implemented; bulk, polygon, scene, object, lighting, sorted and auto modes; CAMERA.PRG tested; timing approximate | Implemented; sorted-object stride corrected, RTL CI aa73021 passed; physical board qualification pending |
 | 65CE02 extensions / future floating-point coprocessor / MGK# | Design work, not part of this ABI | Not implemented on this branch |
@@ -1111,10 +1156,11 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 
 | Source | Audited blob |
 |---|---|
-| `6502_fpga.v` | `661f034d5fe856f6b8a52e448dd6d091d43005b8` |
-| `6502_simulator.v` | `18970c3f77df85697c964892a4527c633c753564` |
+| `6502_fpga.v` | `8cf39ca8ee1e634f095ecb4851099c85946011a0` |
+| `6502_simulator.v` | `b2bff4194ff8064f56cb1dde5899663aa401eaf8` |
 | `ALU.v` | `8d05fc03b0f982a556e5fb8ef9b22d0b8de1ee5a` |
-| `affine_blitter.v` | `31ea4d3c83fd8fb34ee35462341df05a845e1ab7` |
+| `affine_blitter.v` | `27ea902325e2dd2bf1cf8d6671666247e1d1a4c8` |
+| `affine_scanout.v` | `067c766433fe1ec73395fac53be1ef2208d66e98` |
 | `build_basic.py` | `a4ef2a5220037cede2bf7ac65f48b8cdd422e4ed` |
 | `build_rom.py` | `f14e61768723d78afa3022820f412704e5175251` |
 | `bus_arbiter.v` | `95ce79aea75df6568fbf2651272fa398b2286a9b` |
@@ -1124,8 +1170,8 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `emulator/cpu.cpp` | `8547977bb91d751c93f5e1b0ed72e77fe8d8543b` |
 | `emulator/cpu.hpp` | `b33c14a79da4e1b7598ab8c5f746b9e92458b760` |
 | `emulator/geometry.cpp` | `8efd43888f548e8efe48b1863d0a303bf9372a68` |
-| `emulator/machine.cpp` | `d043c141eb8c55737bc7b0d2d8875834918d588a` |
-| `emulator/machine.hpp` | `7985f2f08f03f5927dc474c4ea2efb0773fb5134` |
+| `emulator/machine.cpp` | `26a5e73b4248d61208fb90dae7598baa3bbf20a6` |
+| `emulator/machine.hpp` | `31ae697dca0256468a7f1100534b1f061f3ef19a` |
 | `emulator/main.cpp` | `be1f7011a5811c6c3e83f7a873b86cffbd87282d` |
 | `emulator/sd.cpp` | `180a01022d69bc861cac5ab54301f12f1da0fd3a` |
 | `emulator/sd.hpp` | `77581d397dc538d8d21827075def3c28e5a7c1e1` |
@@ -1136,9 +1182,9 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `firmware/console.cfg` | `e2f27fe329afe50bb784c230bf56a160f2d91e51` |
 | `firmware/console.s` | `40a6df8e60a81443e5e3b7c5488c17b2893c9349` |
 | `firmware/geometry.inc` | `30999e5627ba6f2fa14ca0990e7e39d3a272bb09` |
-| `firmware/kernal.inc` | `f884e5edb220af19980fd7e22519f90f30f37d6a` |
+| `firmware/kernal.inc` | `325ab8e6e652c304516e7b5d293b37ef51f95a7d` |
 | `firmware/sd.s` | `f6181eff3cb9410c391d85d71e262e6178c6f68c` |
-| `gdc.v` | `3d0c751f5afe9f155be3452a3bdb98a3908c8392` |
+| `gdc.v` | `007d5f9194c63f1d17f0217ca784b0a6362f7fb8` |
 | `geometry_accel.v` | `9794999abe3a84e2c3bbcfba8c1be3fa12faa639` |
 | `geometry_bulk.v` | `768f6d98e531aad94a97b44bc0deab57a5374c7d` |
 | `geometry_clip.v` | `d4df6dbea2999c847ff9875eb188ddcadb7e9f8d` |
@@ -1157,10 +1203,10 @@ Audited implementation files (Git blob SHA-1; maintained by the checker):
 | `sd_card_sim.v` | `7968895f12f391c7320267416ab188514fa1f72f` |
 | `spi_controller.v` | `9326992c93c255fc41ca59ec18790351d86cc1ef` |
 | `timers.v` | `297c8f561637561c7a495b937b89d75ae8d15be6` |
-| `video_chip.v` | `79a277fbff8d60b5d666951ecb3d6287554c8f55` |
-| `video_chip_fpga.v` | `d83eabdfc2b1ac64beec6ba978bcb361debd10f7` |
+| `video_chip.v` | `75c63d5f359e395146d664d10248f5233f06beee` |
+| `video_chip_fpga.v` | `d592b9fa42f944e475a6fd40dbef85a00ce1df92` |
 | `viewport_clip.v` | `155711abea032368003c85d22f6fde4e874d45b8` |
 | `viewport_edge.v` | `c5c2eb9e78e966f9f72479533bf28a1e224e9949` |
-| `vram.v` | `54e148c1f1ca4308efcb22d726e19e94950ac917` |
-| `vram_fpga.v` | `60c94424051489d145aa9fa51ae12e0765e2a0f2` |
+| `vram.v` | `c84e46643de791f6fb6f08ee942bc69dd49ca7fa` |
+| `vram_fpga.v` | `61546441f6803279718a7e8312cbddd44cd6e6bb` |
 <!-- audited-sources:end -->

@@ -674,6 +674,37 @@ void spi_tests(const std::filesystem::path& root){
     CHECK(m.spi.card.sectors_written()==1);
     std::cout<<"SPI init, busy clocks, read/write, bounds, incomplete-block handling: PASS\n";
 }
+void triangle_tests(){
+    std::ifstream vectors("tests/affine_triangle_vectors.hex");
+    if(!vectors){vectors.clear();vectors.open("../tests/affine_triangle_vectors.hex");}
+    CHECK(vectors.good());
+    Machine m;m.reset();
+    constexpr u32 src=0x30000,dst=0x11000;
+    unsigned count=0,length,status,byte;
+    while(vectors>>std::hex>>length>>status){
+        for(unsigned y=0;y<4;++y)for(unsigned x=0;x<7;++x)m.vram[src+y*7+x]=x<4?u8(y*4+x):0xdd;
+        std::fill_n(m.vram.begin()+dst-1,68,u8(0xa5));
+        for(unsigned i=0;i<131;++i){CHECK(bool(vectors>>byte));m.reu_memory[i]=u8(byte);}
+        std::array<u8,66> expected{};
+        for(auto& v:expected){CHECK(bool(vectors>>byte));v=u8(byte);}
+        m.write(0xbf88,16);m.write(0xbf3f,1);
+        for(unsigned i=0;i<3;++i)m.write(0xbf37+i,0);
+        m.write(0xbf3a,u8(length));m.write(0xbf3b,0);m.write(0xbf36,25);
+        unsigned clocks=0;
+        while(m.gdc.busy&&clocks<20000){
+            // Interrupt reads/stores with unrelated CPU VRAM accesses.
+            if(clocks%7==0)m.read(0xbff3);
+            m.advance(1);++clocks;
+        }
+        CHECK(m.read(0xbf36)==status);
+        CHECK(m.pending&16);CHECK(std::equal(expected.begin(),expected.end(),m.vram.begin()+dst));
+        CHECK(m.vram[dst-1]==0xa5&&m.vram[dst+66]==0xa5);
+        for(unsigned y=0;y<4;++y)for(unsigned x=0;x<7;++x)CHECK(m.vram[src+y*7+x]==(x<4?y*4+x:0xdd));
+        m.write(0xbf88,16);m.advance(10);CHECK(!(m.pending&16));++count;
+    }
+    CHECK(count==12);
+    std::cout<<"GDC textured triangle: 12 pixel/status vectors: PASS\n";
+}
 void affine_tests(){
     std::ifstream vectors("tests/affine_vectors.hex");
     if(!vectors){vectors.clear();vectors.open("../tests/affine_vectors.hex");}
@@ -712,6 +743,40 @@ void affine_tests(){
     m.reset();m.vram[dst]=0xa5;m.advance(200);
     CHECK(!m.gdc.busy&&m.read(0xbf36)==0&&m.vram[dst]==0xa5);
     std::cout<<"GDC affine: 35 independent pixel/status vectors, CPU contention, IRQ and reset: PASS\n";
+}
+void scanout_tests(){
+    Machine m;m.reset();
+    constexpr u32 tex=0x30000,table=0x20000;
+    for(unsigned i=0;i<32;++i)for(unsigned b=0;b<3;++b)m.vram[0x3fd00+3*i+b]=u8(i);
+    for(unsigned y=0;y<4;++y)for(unsigned x=0;x<4;++x)m.vram[tex+y*7+x]=u8(y*4+x);
+    auto row=[&](unsigned y,std::array<std::int32_t,4> q){
+        for(unsigned i=0;i<4;++i)for(unsigned b=0;b<4;++b)m.vram[table+y*16+i*4+b]=u8(u32(q[i])>>(8*b));
+    };
+    row(4,{-16384,65536,32768,0});
+    row(5,{3*65536,6*65536,-65536,0});
+    std::array<u8,15> cfg{13,7,20,0,0,3,4,0,4,0,7,0,0,0,2};
+    for(unsigned i=0;i<cfg.size();++i)m.write(0xbf4b+i,cfg[i]);
+    m.write(0xbf4a,1);CHECK(m.read(0xbf4a)==2);
+    m.write(0xbf4c,99);CHECK(m.read(0xbf4a)==6&&m.read(0xbf4c)==7);
+    m.advance(Machine::line_cycles*Machine::height);CHECK(m.read(0xbf4a)==5);
+    m.write(0xbf4a,4);CHECK(m.read(0xbf4a)==1);
+    m.write(0xbff5,0);m.write(0xbf1b,4);m.write(0xbf1c,131);
+    m.vram[2*256]=9;
+    auto rgb=[](unsigned v){return 0xff000000u|v*0x010101u;};
+    auto image=m.render();CHECK(image[2*256]==rgb(9));
+    for(unsigned x=0;x<256;++x){
+        unsigned u=((x+7)/2)&3; // floor(-.25+x*.5) modulo 4
+        unsigned v=4+u;
+        CHECK(image[4*256+x]==rgb(v==7?20:v));
+    }
+    CHECK(image[5*256]==rgb(15)&&image[5*256+1]==rgb(14));
+    CHECK(image[6*256]==rgb(0)); // index zero is opaque when key is 7
+    m.write(0xbf4b,31);m.write(0xbf4a,1);CHECK(m.read(0xbf4a)==5);
+    CHECK(m.render()==image); // invalid commit preserves the active configuration
+    m.write(0xbf4a,6);CHECK(m.read(0xbf4a)==3);
+    m.advance(Machine::line_cycles*Machine::lines);
+    CHECK(m.read(0xbf4a)==0&&m.render()[4*256]==rgb(20));
+    std::cout<<"Affine scanout: VBlank commit, shadow lock, signed sampling, wrap/clamp, split, key and disable: PASS\n";
 }
 void math_tests(){
     Machine m;m.reset();
@@ -787,8 +852,14 @@ static void command(Machine& m,const std::string& text,u64 settle=3000000){
     }
     m.run_until(m.cycles+settle);
 }
-static void command_ok(Machine& m,const std::string& text,u64 settle=3000000){
-    command(m,text,settle);auto screen=m.console();
+static void command_ok(Machine& m,const std::string& text){
+    command(m,text);auto screen=m.console();
+    // FAT allocation scans more clusters as the committed SD seed grows.
+    // Poll for the actual guest prompt instead of assuming three million
+    // cycles suffices; preserve a bounded failure deadline.
+    for(unsigned i=0;i<70&&screen.find(text+"\n\nOK\n")==std::string::npos;++i){
+        m.run_until(m.cycles+100000);screen=m.console();
+    }
     if(screen.find(text+"\n\nOK\n")==std::string::npos)
         throw std::runtime_error("BASIC command did not complete: "+text+"\n"+screen);
 }
@@ -1102,8 +1173,8 @@ void firmware_disk_tests(const std::filesystem::path& root){
         Machine writer;boot(writer,root,image);
         // FAT allocator scans every occupied cluster; the extra seeded BASIC
         // regression grows the scan. Keep the success check, allow 6M cycles.
-        command_ok(writer,"MKDIR \"NATIVE\"",6000000);command_ok(writer,"CHDIR \"NATIVE\"");
-        command(writer,"10 PRINT \"PERSISTENCE OK\"");command_ok(writer,"SAVE \"CHECK.BAS\"",6000000);
+        command_ok(writer,"MKDIR \"NATIVE\"");command_ok(writer,"CHDIR \"NATIVE\"");
+        command(writer,"10 PRINT \"PERSISTENCE OK\"");command_ok(writer,"SAVE \"CHECK.BAS\"");
         CHECK(writer.spi.card.sectors_written()>0);writer.spi.card.flush();
     }
     {
@@ -1150,7 +1221,7 @@ int main(int argc,char** argv){
         status_tests();
         cpu_tests();std::cout<<"CPU smoke: PASS\n";
         machine_tests();std::cout<<"Machine/MMIO/render smoke: PASS\n";
-        blitter_tests();sprite_tests();reu_tests();geometry_tests();gdc_tests();gdc_list_tests();affine_tests();math_tests();
+        blitter_tests();sprite_tests();reu_tests();geometry_tests();gdc_tests();gdc_list_tests();affine_tests();triangle_tests();scanout_tests();math_tests();
         if(argc>1){
             Machine m;m.load_rom(argv[1]);m.reset();m.run_until(1000000);
             auto screen=m.console();CHECK(screen.find("MGK BASIC")!=std::string::npos);CHECK(screen.find("OK")!=std::string::npos);

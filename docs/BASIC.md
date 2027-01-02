@@ -319,6 +319,16 @@ record definition and the existing persistent-card installer.
 The new TESTS/AFFINE.BAS covers identity, fractional/mirrored transforms,
 negative destination clipping, transparency and a custom destination stride.
 
+Textured triangles (list $08) and convex quads (two $08 records) use
+the same REU list interface. Scanline affine mode 3 is configured by
+POKE to $BF4A–$BF59 and selected through the hardware mode/split registers;
+BASIC MODE currently supports only 0–2. Run the new ROAD.BAS and QUAD.BAS
+examples in GRAPHICS. Install onto the shared card with
+`python3 scripts/install_affine_demo.py --demo road` and
+`python3 scripts/install_affine_demo.py --demo quad`. The first-class
+BASIC commands for these and the other hardware features remain tracked
+in [BASIC_EXTENSIONS_PLAN.md](BASIC_EXTENSIONS_PLAN.md).
+
 
 ## Autonomous sprites
 

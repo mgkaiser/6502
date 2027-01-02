@@ -25,12 +25,13 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
  reg [7:0] args[0:7];
  localparam DRAW=4'd0,FETCH=4'd1,SETUP=4'd2,POLYFETCH=4'd3,POLYTEST=4'd4,POLYEDGE=4'd5,SCAN=4'd6,DIVIDE=4'd7,AFFETCH=4'd8,AFSTART=4'd9,AFRUN=4'd10;
  reg [5:0] affine_index;
- reg [415:0] affine_payload;
+ reg [511:0] affine_payload;
+ reg affine_triangle;
  wire affine_request,affine_we,affine_done,affine_error;
  wire [17:0] affine_addr;
  wire [7:0] affine_data;
  mgk_affine_blitter affine(.clk(clk),.reset(reset),.start(busy && state==AFSTART),
-   .payload(affine_payload),.grant(grant && busy && state==AFRUN),.read_data(vram_din),
+   .payload(affine_payload),.triangle(affine_triangle),.grant(grant && busy && state==AFRUN),.read_data(vram_din),
    .request(affine_request),.write(affine_we),.addr(affine_addr),.data(affine_data),
    .done(affine_done),.error(affine_error));
  reg [7:0] vx[0:15],vy[0:15];
@@ -96,8 +97,8 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
          pc<=pc+24'd1;remaining<=remaining-16'd1;
          if(field==0) begin
            if(list_data==8'hff) begin busy<=0;done<=1;event_irq<=active_irq;end
-           else if(list_data>8'd7 || list_data==8'd3) begin busy<=0;error<=1;event_irq<=active_irq;end
-           else if(list_data==8'd7) begin op<=3'd7;affine_index<=0;state<=AFFETCH;end
+           else if(list_data>8'd8 || list_data==8'd3) begin busy<=0;error<=1;event_irq<=active_irq;end
+           else if(list_data==8'd7 || list_data==8'd8) begin op<=3'd7;affine_triangle<=list_data==8'd8;affine_index<=0;state<=AFFETCH;end
            else begin op<=list_data[2:0];field<=1;end
          end else begin
            args[field-4'd1]<=list_data;
@@ -111,7 +112,7 @@ module mgk_gdc(input clk,reset,cs,we,input [3:0] reg_addr,input [7:0] din,
        else if(list_valid) begin
          pc<=pc+24'd1;remaining<=remaining-16'd1;
          affine_payload[{affine_index,3'b000}+:8]<=list_data;
-         if(affine_index==6'd51) state<=AFSTART;
+         if(affine_index==(affine_triangle?6'd63:6'd51)) state<=AFSTART;
          else affine_index<=affine_index+6'd1;
        end
      end

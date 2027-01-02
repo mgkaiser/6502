@@ -28,7 +28,7 @@ available but do not count as a convenient BASIC interface.
 | 3D / geometry / presentation | Native geometry demos and raw REU descriptors | Vector/matrix/transform/project/clip, bulk polygon, material/light/object/scene building, sorted lists, asynchronous geometry, camera control, double-buffer/auto-render/flip and status. Provide high-level objects and REU-backed data rather than requiring hundreds of POKEs per frame. |
 | Interrupts and timers | WAIT/PEEK/POKE and native IRQ API | Four timer configuration/query, raster/VBlank and completion/collision event polling or deferred BASIC event dispatch; safe acknowledge, mask and priority handling. Never run the interpreter from a hardware ISR or steal BASIC sprite-service IRQ0. |
 | Persistent filesystem / native files | CATALOG, SAVE/LOAD/DELETE, MKDIR/CHDIR/RMDIR, BLOAD/BSAVE/BRUN | Complete wrappers for actually implemented KERNAL file/directory operations, useful status/errors and native binary/asset loading. OPEN/CLOSE/streaming, rename/overwrite and new storage features require actual firmware support before being advertised. |
-| Future affine stages | Not implemented | Affine scanout line-table construction/selection, textured quads/triangles and UV-aware 3D scenes must ship with corresponding BASIC access, documentation and tests. |
+| Scanline affine and textured triangles/quads | Raw $BF4A–59 and $08 implemented in main (PR #13); ROAD.BAS and QUAD.BAS | Affine scanout line-table construction/selection, textured quads/triangles and UV-aware 3D scenes must ship with corresponding BASIC access, documentation and tests. |
 
 ## Delivery sequence
 
@@ -54,7 +54,7 @@ provisional and token-space expansion is a separate design concern.
    coverage when future devices (scanline affine, textured geometry,
    input, FPU, Copper or expansion) become implemented, not before.
 
-These batches can run alongside affine phases 2/3; a feature is not closed
+These batches can run alongside remaining affine phase 3 work; a feature is not closed
 until it has a practical documented BASIC path or an explicit recorded
 exception (e.g. internal ROM banking or privileged ISR implementation).
 

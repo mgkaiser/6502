@@ -3,6 +3,7 @@
 `include "hvsync_generator.v"
 `include "vram.v"
 `include "gdc.v"
+`include "affine_scanout.v"
 
 // CPU-facing video peripheral; register addresses are local offsets.
 module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nmi, irq, irq_ack, vblank_event, raster_event, collision_event, dma_request,dma_we,dma_addr,dma_din,dma_dout,dma_grant,gdc_event,list_request,list_addr,list_data,list_valid,list_error,auto_start,auto_addr,auto_length,auto_ready,auto_done,auto_error,auto_present,auto_page);
@@ -124,12 +125,19 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
       (vram_advance == 8'h00) ? 18'd256 : {10'b0, vram_advance};
 
   wire [7:0] gdc_data,gdc_dout;
+  wire [7:0] scan_dout;
+  wire scan_active,scan_miss_toggle;
+  wire [119:0] scan_config;
+  mgk_affine_scan_config affine_scan(.clk(clk),.reset(reset),.cs(cs),.we(we),
+    .reg_addr(reg_addr),.din(din),.vblank(vblank_event),.miss_toggle(scan_miss_toggle),
+    .dout(scan_dout),.active(scan_active),.active_cfg(scan_config));
   // Undefined registers read as $FF; writes are ignored.
   assign dout =
       (reg_addr == 8'h40) ? {5'b0,present_interval} :
       (reg_addr == 8'h41) ? {5'b0,present_phase} :
       (reg_addr >= 8'h42 && reg_addr <= 8'h45) ? frame_snapshot[(reg_addr-8'h42)*8 +: 8] :
       (reg_addr >= 8'h46 && reg_addr <= 8'h49) ? missed_snapshot[(reg_addr-8'h46)*8 +: 8] :
+      (reg_addr >= 8'h4A && reg_addr <= 8'h59) ? scan_dout :
       (reg_addr == 8'hFF) ? {flip_pending,flip_done,flip_override,3'b0,active_page} :
       (reg_addr == 8'hF0) ? vram_address[7:0] :
       (reg_addr == 8'hF1) ? vram_address[15:8] :
@@ -237,6 +245,7 @@ module video_chip(clk, reset, cs, reg_addr, we, din, dout, hsync, vsync, rgb, nm
     .clk(clk),
     .reset(reset),
     .display_mode(display_mode),
+    .scan_active(scan_active),.scan_config(scan_config),.scan_miss_toggle(scan_miss_toggle),
     .bitmap_base(flip_override ? {active_page,16'b0} : bitmap_base),
     .char_base(char_base),
     .fg_base(fg_base),

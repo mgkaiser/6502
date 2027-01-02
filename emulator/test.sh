@@ -17,6 +17,9 @@ mkdir -p build
     fi
     build/emulator/tests .
     python3 GRAPHICS/build_affine_demo.py --check
+    python3 GRAPHICS/build_affine_scene_demo.py --check
+    python3 tests/affine_triangle_vectors.py --check
+    python3 tests/test_affine_scenes.py
     python3 tests/test_affine_install.py
     build/emulator/mgk1-emu-headless --headless --benchmark --cycles 65000000 \
         --script emulator/disk-workload.txt --ppm build/emulator/screen.ppm
