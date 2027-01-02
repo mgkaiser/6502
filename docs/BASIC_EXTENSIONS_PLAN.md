@@ -22,15 +22,22 @@ available but do not count as a convenient BASIC interface.
 | Hardware blitter | BLIT basic bitmap copy (blocking) | Arbitrary VRAM surfaces/stride, fill, async submit/busy/wait/status, bounds and safe overlap guidance. |
 | 64 hardware sprites | SPRITE, SPRMOVE, SPRANIM, SPRSTOP, SPRBUSY for the eight firmware-managed slots | All 64 descriptors, image address, colors, 1/2bpp, enable/hide, expand, flip, priority, collision bitmap/query/clear, optional collision events; retain legacy eight-slot animation contracts, evaluate expanding service separately. |
 | GDC | LINE; raw list submission via POKE | Direct outline/fill/clear, polygon point arrays, list builder and REU submission, asynchronous completion/error/query, palette-index and drawing-surface control. |
-| Affine blitter | Raw $07 lists; AFFINE.BAS example | Texture/surface objects or descriptors, color key/address modes, signed transforms, calculate full transformed bounds, scale/rotate/skew/reflect with pivot, optional user clip rectangle; append to GDC list or run/wait. |
+| Affine blitter | AFFSRC, AFFDST, AFFMAT, AFFBLIT (synchronous); raw $07 lists | Automatic full transformed bounds, named scale/rotate/skew/reflect with pivot, optional user clip rectangle; append to GDC list or async run/wait. |
 | Expansion RAM | REUSAVE, REULOAD, REUVSAVE, REUVLOAD, REUFILL, REUWAIT, REUBUSY(), REUSTATUS(), REUSIZE() | Safer descriptor/list builders, synchronous and asynchronous modes, status/error clearing, block/asset helpers and explicit ownership of scratch memory. Avoid duplicating existing working commands. |
 | Math accelerator | Software BASIC arithmetic/trig; hardware access via native wrappers/POKE | Hardware signed/unsigned 16-bit multiply, Q8.8 multiply/divide/reciprocal, 32/16 divide and remainder, hardware sine/cosine, explicit fractional/overflow/divide-by-zero behavior. Keep floating-point BASIC semantics unless explicitly documented. |
 | 3D / geometry / presentation | Native geometry demos and raw REU descriptors | Vector/matrix/transform/project/clip, bulk polygon, material/light/object/scene building, sorted lists, asynchronous geometry, camera control, double-buffer/auto-render/flip and status. Provide high-level objects and REU-backed data rather than requiring hundreds of POKEs per frame. |
 | Interrupts and timers | WAIT/PEEK/POKE and native IRQ API | Four timer configuration/query, raster/VBlank and completion/collision event polling or deferred BASIC event dispatch; safe acknowledge, mask and priority handling. Never run the interpreter from a hardware ISR or steal BASIC sprite-service IRQ0. |
 | Persistent filesystem / native files | CATALOG, SAVE/LOAD/DELETE, MKDIR/CHDIR/RMDIR, BLOAD/BSAVE/BRUN | Complete wrappers for actually implemented KERNAL file/directory operations, useful status/errors and native binary/asset loading. OPEN/CLOSE/streaming, rename/overwrite and new storage features require actual firmware support before being advertised. |
-| Scanline affine and textured triangles/quads | Raw $BF4A–59 and $08 implemented in candidate; ROAD.BAS and QUAD.BAS | Affine scanout line-table construction/selection, textured quads/triangles and UV-aware 3D scenes must ship with corresponding BASIC access, documentation and tests. |
+| Scanline affine and textured triangles/quads | Raw $BF4A–59 and $08 implemented in main (PR #13); ROAD.BAS and QUAD.BAS | Affine scanout line-table construction/selection, textured quads/triangles and UV-aware 3D scenes must ship with corresponding BASIC access, documentation and tests. |
 
 ## Delivery sequence
+
+**Prerequisite for the next substantial extension batch:** implement the
+[banked BASIC extension architecture](ROADMAP.md#planned--banked-basic-extensions-2027-01-01).
+Move extension handlers into reserved 8 KiB ROM banks behind fixed-ROM
+call gates while preserving the bank-1 interpreter, token ABI and KERNAL.
+Track per-bank and fixed-region ROM utilization; bank assignments are
+provisional and token-space expansion is a separate design concern.
 
 1. Establish a BASIC-safe descriptor/list builder and common wait/status/error
    patterns. High-level functions must not overwrite program/array/string
@@ -47,13 +54,13 @@ available but do not count as a convenient BASIC interface.
    coverage when future devices (scanline affine, textured geometry,
    input, FPU, Copper or expansion) become implemented, not before.
 
-These batches can run alongside affine phases 2/3; a feature is not closed
+These batches can run alongside remaining affine phase 3 work; a feature is not closed
 until it has a practical documented BASIC path or an explicit recorded
 exception (e.g. internal ROM banking or privileged ISR implementation).
 
 ## ABI and qualification
 
-- Audit the existing 104 token assignments and reserved values, parser
+- Audit the existing 108 token assignments and reserved values, parser
   dispatch, ROM bank space, interpreter workspace and linker map. Do not
   renumber or silently activate reserved tokens. Consider an extensible
   subcommand grammar if the token space or ROM budget makes one token per

@@ -22,6 +22,67 @@ this roadmap preserves detailed development history and future designs.
 
 Owner-approved backlog item only; implementation deferred. Allocate sprite descriptor byte 5 bit 7 ($80) to optional right-edge clipping. When set, suppress that sprite's pixels at screen X=248–255, leaving X=0–247 available; when clear, preserve current behavior. Keep eight-bit unsigned X/Y coordinates, existing wraparound, and full-width background/character/bitmap rendering. No global border or coordinate bias. Sprites positioned at X=248–255 are fully hidden, including expanded sprites. Apply clipping before sprite priority composition; explicitly define collision behavior before implementation. Maintain emulator, native RTL and FPGA parity, document the flag and BASIC access, and test boundaries, expansion, priority and mixed clipped/unclipped sprites. No implementation or preview release authorized by this entry.
 
+## BASIC affine access (2027-01-01)
+
+First-class affine texture operations: AFFSRC, AFFDST, AFFMAT and AFFBLIT
+(tokens $E8–$EB), preserving existing synchronous BLIT syntax. Uses existing
+GDC list opcode $07, caller-owned 54-byte REU scratch and a private page-2
+record. Ordinary BASIC numbers convert to signed Q16.16 without manual POKEs.
+See [BASIC reference](BASIC.md#affine-texture-blits) and
+[coverage backlog](BASIC_EXTENSIONS_PLAN.md). Native/board firmware parity
+must be requalified; no RTL changes or public preview.
+
+## Planned — banked BASIC extensions (2027-01-01)
+
+Owner-approved roadmap item; architecture/refactoring milestone, not an
+implemented ROM-map change. Complete before the next substantial batch of
+[BASIC hardware coverage](BASIC_EXTENSIONS_PLAN.md), so the interpreter and
+fixed KERNAL do not become the limiting factor.
+
+The affine BASIC build uses 7,747/8,192 bytes in bank 1 (445 free) and
+3,015/3,792 bytes in the fixed BASIC extension region (777 free).
+Existing banks 6–14 provide 72 KiB of reserved firmware capacity, without
+changing ROM size, the CPU memory map, or the bank-select register.
+
+Proposed logical allocation (subject to linker sizing and review):
+
+| ROM bank | Planned role |
+|---|---|
+| 0 | Existing boot and font, unchanged |
+| 1 | BASIC core: tokenizer, parser, evaluator, runtime and dispatch integration |
+| 2 | Existing SD/FAT16 driver, unchanged |
+| 3–5 | Existing diagnostics/demo payload, unchanged |
+| 6 | BASIC graphics: bitmap/tile/palette, blitter, affine |
+| 7 | BASIC sprites, animation and collisions |
+| 8 | BASIC hardware math and future FPU integration |
+| 9 | BASIC geometry/3D and presentation |
+| 10–14 | Unallocated expansion capacity |
+| Fixed $E000–$FFFF | Existing KERNAL/vectors and compact, always-visible BASIC dispatch/call gates |
+
+- Define and document a private banked extension ABI: stable token-to-bank
+  and entry dispatch, fixed-ROM call/return gates, bank-1 parser/evaluator
+  callbacks, register/flag and FAC/workspace ownership, nested call limits,
+  and interrupt-safe bank restoration. Audit the existing K_BANKCALL
+  trampoline and SD bank calls; preserve public KERNAL addresses and behavior.
+  All ROM bank switching must execute from fixed ROM or unbanked RAM.
+- Handle BASIC errors, STOP/break, warm restart and other nonlocal exits
+  explicitly: restore bank 1 and unwind the bank-call state before returning
+  to the interpreter; no stale bank or stack frame. IRQ/NMI handlers must
+  remain safe even during a bank switch; do not invoke BASIC from an ISR.
+- Keep existing BASIC source and saved tokenized programs compatible. Move
+  handlers incrementally (graphics first), retaining fixed-ROM code only
+  where necessary. Audit token exhaustion separately; bank capacity alone
+  does not solve it. Do not allocate new tokens or alter the public ABI
+  in this planning milestone.
+- Extend the ROM builder/linker to report used/free bytes per physical bank
+  and fixed region, enforce capacities, and regenerate a common ROM artifact
+  for all engines. Keep the generated ROM map and canonical references current.
+- Acceptance: clean reproducible ROM build; all existing BASIC tests and
+  native/KERNAL/disk paths unchanged; targeted cross-bank/nested calls,
+  parser callbacks, errors and recovery, interrupts, register/flag/FAC
+  preservation and tokenized LOAD/LIST/RUN. Requalify C++ emulator, native
+  Verilator and FPGA guest differential tests before integrating the refactor.
+
 ## Active development — native functional emulator (2026-12-31)
 
 **Owner priority — comprehensive BASIC access:** [hardware coverage plan](BASIC_EXTENSIONS_PLAN.md). Existing hardware and future affine stages get first-class BASIC wrappers; POKE-only access does not complete a feature.
@@ -483,7 +544,7 @@ Fixed entries $F012 START (A=0 RAM→REU, 1 REU→RAM, 2 fill, 3 VRAM→REU, 4 R
 
 - Owner selected affine V1 following the emulator/FPGA workload checkpoint. List-only $07 implemented in C++ and both shared RTL video backends, with shared 35-case pixel/status oracle and original BASIC demo. Local C++ tests and typed demo pass. User macOS Icarus 13.0 / Verilator 5.054 at e6c95ca passed both 35-vector backends and the full shared RTL regression, and all CI gates including both guest differential jobs passed on that commit; differential qualification remains required for the updated demo. No physical board acceptance. See [affine engine specification](AFFINE.md).
 - Milestone 1: asynchronous GDC affine blitter for large indexed bitmap objects and full-screen rotozoom, scaling/reflection/rotation/shear, programmable color key (no destination read), clipped destination and independent discard/clamp/wrap source modes, Q16.16 inverse mapping with incremental U/V and scanline origins. Start with VRAM-resident nearest-neighbor sampling; allocated GDC list record $07, existing command-list/IRQ/presentation API unchanged.
-- Milestones 2 and initial 3 candidate: mode 3 scanline affine with VRAM table, atomic VBlank publication, split, sprite priority and independent board fetch port. GDC $08 textured triangles with signed XY, software gradients and single-owner shared edges; quad helper and ROAD.BAS/QUAD.BAS original demos, safe persistent installer. Local emulator tests and rendered demos pass; Linux/macOS RTL CI at e3c0e04 passes both actual video backends and scanline RGB comparison. Physical timing/resource fit remains unmeasured; BOM unchanged. Next: UV-aware 3D scene commands, first-class BASIC device wrappers, projective mapping or subdivision, raycaster benchmark. No release/hardware commitment.
+- Milestones 2 and initial 3 merged in PR #13: mode 3 scanline affine with VRAM table, atomic VBlank publication, split, sprite priority and independent board fetch port. GDC $08 textured triangles with signed XY, software gradients and single-owner shared edges; quad helper and ROAD.BAS/QUAD.BAS original demos, safe persistent installer. All four CI workflows passed at 3f178f6 before merge, including Linux/macOS RTL on both actual video backends. Combined PR #14 headless tests passed for V1 BASIC wrappers, all new device vectors and rendered demos. Physical timing/resource fit remains unmeasured; BOM unchanged. Next: UV-aware 3D scene commands, first-class BASIC device wrappers, projective mapping or subdivision, raycaster benchmark. No release/hardware commitment.
 - Milestone 2: affine scanout background with per-line origins/horizontal steps for perspective-like road/floor effects and sprite layering; explicit prefetch, priority and renderer deadline handling. Milestone 3: affine textured triangles, a four-corner convex quadrilateral helper (piecewise affine first, projective homography/reciprocal or adaptive subdivision as a follow-on), textured polygons and UV-aware integration into existing autonomous 3D scene pipeline. True perspective-correct interpolation and per-pixel depth are not in V1.
 - User demo review: fixed rectangle clipped rotated/sheared textures. Demo builder now derives complete bounds and verifies four unique corners of each panel. Existing persistent cards get an explicit locked staged guest SAVE/LOAD/RUN installer; new seed generation includes the BASIC file.
 - Support an original grid-based first-person raycasting benchmark: CPU ray traversal and distance math, GDC textured vertical strips, transparent scaled billboards, software visibility clipping initially; optional 256-column wall-depth mask for billboard occlusion. Dedicated hardware raycasting is exploratory only. Include scaled roadside-object and rotating-object demos.

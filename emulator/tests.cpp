@@ -977,6 +977,37 @@ void firmware_bitmap_tests(const std::filesystem::path& root){
     CHECK(m.mode==1&&m.console().find("OK")!=std::string::npos);
     std::cout<<"Unmodified GRAPHICS/GDC.BAS radial-line render and key exit: PASS ("<<lit<<" nonblack pixels)\n";
 }
+void firmware_affine_basic_tests(const std::filesystem::path& root){
+    Machine m;boot(m,root);
+    command_ok(m,"CHDIR \"TESTS\"");
+    command_ok(m,"LOAD \"AFFINE.BAS\"");command(m,"RUN");
+    CHECK(m.console().find("AFFINE PASS 8  FAIL 0")!=std::string::npos);
+    // Tokenizer and LIST round trip through actual firmware, not host tokenization.
+    command_ok(m,"NEW");
+    command(m,"10 AFFSRC 196608,2,2,2");
+    command(m,"20 AFFMAT -32768,32767,-.25,.25,0,1");
+    command(m,"30 AFFBLIT 8192,0,0,1,1,0,0");
+    command(m,"LIST");
+    auto listing=m.console();
+    CHECK(listing.find("10 AFFSRC 196608,2,2,2")!=std::string::npos);
+    CHECK(listing.find("20 AFFMAT -32768,32767,-.25,.25\n,0,1")!=std::string::npos);
+    CHECK(listing.find("30 AFFBLIT 8192,0,0,1,1,0,0")!=std::string::npos);
+    m.reu_memory[8191]=0x56;m.reu_memory[8246]=0x78;
+    command_ok(m,"RUN");
+    const std::array<u32,6> coeff{0x80000000u,0x7fff0000u,0xffffc000u,0x4000u,0,0x10000u};
+    for(unsigned i=0;i<coeff.size();++i)
+        for(unsigned j=0;j<4;++j)CHECK(m.reu_memory[8192+29+i*4+j]==u8(coeff[i]>>(8*j)));
+    CHECK(m.reu_memory[8191]==0x56&&m.reu_memory[8245]==0xff&&m.reu_memory[8246]==0x78);
+    auto reject=[&](const std::string& statement){
+        command(m,"CLS");command(m,statement);
+        CHECK(m.console().find("?FC ERROR")!=std::string::npos);
+    };
+    reject("AFFMAT 32768,0,1,0,0,1");
+    reject("AFFBLIT 262120,0,0,1,1,0,0");
+    command_ok(m,"AFFSRC 196608,2,2,1");
+    reject("AFFBLIT 8192,0,0,1,1,0,0");
+    std::cout<<"BASIC affine: 8 pixel assertions, typed tokens/LIST, Q16.16 limits, scratch bounds and invalid arguments: PASS\n";
+}
 void firmware_gdc_list_tests(const std::filesystem::path& root){
     Machine m;boot(m,root);
     command_ok(m,"CHDIR \"TESTS\"");command_ok(m,"LOAD \"LIST.BAS\"");command(m,"RUN",5000000);
@@ -1140,6 +1171,8 @@ void firmware_disk_tests(const std::filesystem::path& root){
     auto image=tmp/"test.img";
     {
         Machine writer;boot(writer,root,image);
+        // FAT allocator scans every occupied cluster; the extra seeded BASIC
+        // regression grows the scan. Keep the success check, allow 6M cycles.
         command_ok(writer,"MKDIR \"NATIVE\"");command_ok(writer,"CHDIR \"NATIVE\"");
         command(writer,"10 PRINT \"PERSISTENCE OK\"");command_ok(writer,"SAVE \"CHECK.BAS\"");
         CHECK(writer.spi.card.sectors_written()>0);writer.spi.card.flush();
@@ -1197,7 +1230,7 @@ int main(int argc,char** argv){
             for(char ch:std::string("FOR I=1 TO 3:PRINT I:NEXT\r")){CHECK(m.key(ch));m.run_until(m.cycles+10000);}
             m.run_until(3000000);screen=m.console();CHECK(screen.find(" 1\n 2\n 3\n")!=std::string::npos);
             std::cout<<"Published firmware BASIC boot, arithmetic and FOR/NEXT: PASS\n";
-            firmware_math_tests(argv[1]);firmware_camera_tests(argv[1]);firmware_bitmap_tests(argv[1]);firmware_gdc_list_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
+            firmware_math_tests(argv[1]);firmware_camera_tests(argv[1]);firmware_bitmap_tests(argv[1]);firmware_gdc_list_tests(argv[1]);firmware_affine_basic_tests(argv[1]);firmware_sprite_tests(argv[1]);firmware_reu_tests(argv[1]);firmware_dma_slideshow_tests(argv[1]);spi_tests(argv[1]);firmware_disk_tests(argv[1]);
         }
         return 0;
     }catch(const std::exception& e){std::cerr<<"FAIL: "<<e.what()<<'\n';return 1;}

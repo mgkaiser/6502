@@ -156,6 +156,10 @@ Keywords marked as reserved in the ABI are not callable.
 | `LINE` | `LINE x1,y1,x2,y2,color` | Draw inclusive line using GDC; waits for completion. |
 | `SCROLL` | `SCROLL x,y` | Set absolute pixel scroll. |
 | `BLIT` | `BLIT sx,sy,dx,dy,w,h` | Forward rectangular bitmap copy; waits for completion. |
+| `AFFSRC` | `AFFSRC base,w,h,stride` | Initialize an affine texture and reset destination and matrix defaults. |
+| `AFFDST` | `AFFDST base,w,h,stride` | Select an affine destination surface. |
+| `AFFMAT` | `AFFMAT u,v,ux,vx,uy,vy` | Set the inverse affine transform with ordinary signed BASIC numbers. |
+| `AFFBLIT` | `AFFBLIT reu,x,y,w,h,flags,key` | Draw a clipped affine rectangle using 54 caller-owned REU bytes; wait for completion. |
 | `SPRITE` | `SPRITE n,x,y` | Position managed sprite; cancel movement, arm service. |
 | `SPRMOVE` | `SPRMOVE n,x,y,t` | Move managed sprite to target in t VBLANK frames. |
 | `SPRANIM` | `SPRANIM n,first,last,t` | Cycle inclusive frames; t VBLANK frames between changes. |
@@ -254,20 +258,66 @@ semantics. These helpers are not generic arbitrary-page graphics routines.
 ```
 
 Direct hardware page flips, collision status, additional GDC operations
-(rectangles, fills, command lists, polygons and affine blits), geometry and the integer
+(rectangles, fills, command lists and polygons), geometry and the integer
 math accelerator are available through documented MMIO and KERNAL services,
 not separate BASIC keywords. See [hardware access](#hardware-access-and-memory)
 and the [Programmer's reference](PROGRAMMERS_REFERENCE.md).
 
-Affine blits are available via the hardware list record $07 and existing
-`POKE`, `VPOKE` and `REUSAVE`; there is no new BASIC keyword. The
-[affine reference](AFFINE.md) defines the byte record and includes the
-`GRAPHICS/affine.bas` example (scale, mirror, rotate, shear). From the host,
-close the emulator/simulator and run `make -C emulator headless` followed by
-`python3 scripts/install_affine_demo.py` to safely add it to the existing
-shared persistent card; then BASIC `CHDIR "GRAPHICS"`, `LOAD "AFFINE.BAS"`,
-`RUN`. The installer refuses to overwrite a different program and backs up
-a modified card. No new BASIC keyword has been allocated.
+### Affine texture blits
+
+Use ordinary BASIC numeric expressions, not register POKEs or manually
+serialized fixed-point bytes. Start each texture setup with `AFFSRC`.
+It resets the destination to the BASIC bitmap ($10000, 256×240, stride
+256) and the transform to identity. `AFFDST` optionally selects another
+8bpp destination, and `AFFMAT` optionally sets the inverse transform. Both
+settings persist for subsequent draws until the next AFFSRC. Configure the
+source again after a reset or failed setup; this is firmware scratch, not
+a saved BASIC variable.
+
+- Source dimensions 1–1024; destination surface width 1–256 and height
+  1–240; strides are bytes per row, at least the width, at most 65535.
+  Base addresses are 18-bit VRAM offsets. The two full surface envelopes
+  must be disjoint and below $3F900.
+- AFFMAT describes source coordinates relative to the original destination
+  rectangle: U=u+i*ux+j*uy, V=v+i*vx+j*vy. Coefficients must be in
+  [-32768,32768); firmware converts the BASIC 24-bit mantissa to signed
+  Q16.16, truncating toward zero, with ordinary BASIC precision. Hardware
+  floors sample coordinates, even negative ones. Identity is 0,0,1,0,0,1.
+- AFFBLIT destination x/y are signed -32768..32767; width/height 1–1024.
+  Draws clip to the destination surface. Integer arguments truncate toward
+  zero for signed coordinates and follow existing unsigned BASIC integer
+  conversion elsewhere. Flags: bit 0 enables transparent palette index
+  key; bits 2:1 select U mode and bits 4:3 select V mode (0 discard,
+  1 clamp, 2 wrap; wrap requires power-of-two texture dimension).
+  Reserved bits and mode 3 are invalid. Supply key=0 if disabled.
+- The first argument is the start of **54 disposable bytes in REU**, owned
+  by the caller (e.g. 4096 if free). The firmware writes one record and
+  FF terminator there, then submits GDC list opcode 3 and waits. No
+  hidden REU allocation. REU and GDC must be idle; IRQ-driven clients must
+  not simultaneously reconfigure them. Out-of-range arguments,
+  incompatible surfaces, busy DMA/GDC, or hardware errors report illegal
+  quantity; the scratch record may already have been written. A failed
+  setup can partially change the configuration; reissue AFFSRC.
+- This is a synchronous convenience API through the existing engine.
+  Explicit list construction remains available for batches/asynchronous
+  submission. Automatic transformed bounds, named scale/rotate helpers
+  and textured polygons remain future work.
+
+Example: after filling a tightly packed 8×8 texture at VRAM $30000,
+draw it at twice its original size using color 0 as transparent:
+
+```basic
+10 MODE 0
+20 AFFSRC 196608,8,8,8
+30 AFFMAT 0,0,.5,0,0,.5
+40 AFFBLIT 4096,80,60,16,16,1,0
+```
+
+The original [low-level affine demo](../GRAPHICS/affine.bas) remains
+available for byte-record examples. See [AFFINE.md](AFFINE.md) for the
+record definition and the existing persistent-card installer.
+The new TESTS/AFFINE.BAS covers identity, fractional/mirrored transforms,
+negative destination clipping, transparency and a custom destination stride.
 
 Textured triangles (list $08) and convex quads (two $08 records) use
 the same REU list interface. Scanline affine mode 3 is configured by
@@ -525,7 +575,7 @@ DEMO exits BASIC to standalone diagnostics; save first and reset afterwards.
 Do not assume later dialect commands (ELSE, WHILE, OPEN, PRINT#, etc.).
 Sound, standalone destructive native execution, direct SD-to-REU,
 and proposed FPU/MGK# functionality have no active BASIC keywords in this
-revision. Affine blits use GDC REU lists instead of a BASIC keyword. The token ABI is MGK-specific, so saved files are not
+revision. The affine BASIC wrappers submit GDC REU lists internally. The token ABI is MGK-specific, so saved files are not
 guaranteed interoperable with other dialects. Standard optional forms
 listed above are source-derived inherited syntax, not individually tested
 in every case.
@@ -692,6 +742,10 @@ old ones; audit saved program compatibility.
 | $E5 | `BLOAD` | MGK |
 | $E6 | `BSAVE` | MGK |
 | $E7 | `BRUN` | MGK |
+| $E8 | `AFFSRC` | MGK |
+| $E9 | `AFFDST` | MGK |
+| $EA | `AFFMAT` | MGK |
+| $EB | `AFFBLIT` | MGK |
 <!-- basic-tokens:end -->
 
 ### Implementation audit
@@ -705,8 +759,8 @@ a substitute for reviewing behavior or testing.
 <!-- basic-sources:start -->
 | Source | Audited blob |
 |---|---|
-| `build_basic.py` | `70268e47db7c70a81b784cb46237063a90895f58` |
-| `firmware/basic/extensions.s` | `6f5135e020cb4bf63477df4cda7574ef0ba349b5` |
+| `build_basic.py` | `a4ef2a5220037cede2bf7ac65f48b8cdd422e4ed` |
+| `firmware/basic/extensions.s` | `1240fa1d750864bc690c96734c347c2b959a27d9` |
 | `firmware/console.s` | `40a6df8e60a81443e5e3b7c5488c17b2893c9349` |
 | `firmware/sd.s` | `f6181eff3cb9410c391d85d71e262e6178c6f68c` |
 <!-- basic-sources:end -->

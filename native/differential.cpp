@@ -422,6 +422,7 @@ template<class E> Snapshot workloads(const Path& image,bool boot_only){
     regression("ALL.BAS","PASS 17  FAIL 0");
     regression("REU.BAS","PASS 10  FAIL 0");
     regression("LIST.BAS","LIST PASS 5  FAIL 0");
+    regression("AFFINE.BAS","AFFINE PASS 8  FAIL 0");
     ok(e,"CHDIR \"..\"");ok(e,"CHDIR \"GRAPHICS\"");
     regression("MATHHW.BAS","MATH HW PASS 6  FAIL 0");
     regression("DIVHW.BAS","DIV PASS 5  FAIL 0");

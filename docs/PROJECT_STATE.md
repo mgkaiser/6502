@@ -12,23 +12,26 @@ Verify the current HEAD, branches, PRs and CI with Git/GitHub before acting.
 - **Community preview is ON HOLD (owner decision, 2027-01-01).** Continue internal development. No preview preparation/publication, release tag, visibility change, external feedback solicitation or hardware commitment unless the owner explicitly resumes it. [Deferred release checklist](RELEASE_PREVIEW.md).
 - Provisional FPGA sizing target: Tang Mega 138K non-Pro ($120 module; $448.70 complete prototype planning estimate). Track utilization/timing and BOM deltas at hardware milestones; warn at 80%, escalate at 90% or failed fit/timing, report upgrade cost before owner approval. See [roadmap](ROADMAP.md#fpga-capacity-and-cost-tracking-owner-requirement-2027-01-01). Utilization unmeasured.
 - No physical FPGA board is required for current work. No synthesis, timing closure, board bring-up, physical SPI/USB/HDMI or resource-fit acceptance has been claimed.
-- Owner selected the affine engine. V1 list-only $07 affine blitter is
-  implemented across the C++ emulator and shared RTL; 35 oracle vectors
-  pass the user's macOS RTL run at e6c95ca (PR #12); all CI gates including
-  both [guest differential jobs](https://github.com/mgkaiser/6502/actions/runs/53177241243)
-  passed there. User observed clipped
-  rotation/shear: demo now derives full transformed bounds, verifies all 16
-  corner texels, and has a safe persistent-card installer. Headless emulator,
-  installer, full emulator-only guest workload and documentation gates passed.
-  PR #12 merged. Current branch feature/affine-scanout-triangles adds mode 3
-  per-line VRAM texture scanout ($BF4A–59), GDC $08 textured triangles,
-  convex-quad helper and ROAD/QUAD demos. Local emulator oracle and scanout
-  regressions pass; both Linux and macOS [RTL jobs](https://github.com/mgkaiser/6502/actions/runs/53206479574) and firmware
-  build passed e3c0e04. Full guest differential pending. Physical hardware
-  remains unqualified; capacity unmeasured, prototype BOM unchanged. Next: UV-aware 3D, BASIC wrappers, projective/strip
-  mapping, and a raycast benchmark.
-  Owner requires [first-class BASIC access for all implemented hardware](BASIC_EXTENSIONS_PLAN.md),
-  in parallel with these stages. FPU, MGK#, expansion and hardware remain proposals.
+- Affine V1 list $07 merged in PR #12, including 35 oracle vectors and
+  full-bounds demo/installer. PR #13 merged as `ffb3a52`: mode 3 per-line
+  VRAM texture scanout ($BF4A–59), GDC $08 textured triangles, convex-quad
+  helper and ROAD/QUAD demos. All four CI workflows passed independently
+  at `3f178f6` (PR #13) and `a876d3c` (PR #14, BASIC affine wrappers
+  $E8–$EB and rebuilt ROM/SD seed). PR #14 integrates both feature sets;
+  combined firmware rebuild, documentation gates and full headless emulator
+  regression passed (51 BASIC assertions, 35 affine and 12 triangle vectors,
+  scanout and both demos, disk/installer persistence). Combined CI required. See [syntax](BASIC.md#affine-texture-blits)
+  and [affine engine](AFFINE.md). Next: banked BASIC, first-class scanout
+  and textured polygon wrappers, UV-aware 3D, projective/strip mapping
+  and a raycast benchmark. Owner requires [first-class BASIC access for
+  all implemented hardware](BASIC_EXTENSIONS_PLAN.md). FPU, MGK#,
+  expansion and physical hardware remain proposals.
+
+- Owner added [banked BASIC extensions](ROADMAP.md#planned--banked-basic-extensions-2027-01-01)
+  to the roadmap as a prerequisite for substantial new BASIC coverage:
+  bank 1 core, fixed-ROM call gates, reserved banks 6–14 for extension
+  modules, initial graphics migration, token compatibility and per-bank
+  size reporting. Planning only; no ROM banking ABI change yet.
 
 ## Qualification checkpoint
 

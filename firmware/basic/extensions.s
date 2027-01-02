@@ -447,6 +447,26 @@ gfx_fixed: .byte $29,1,$2c,1,$2e,0,$30,0,$31,0,$32,1,$33,0,$34,1
 
 ; Out-of-line dispatch keeps upstream relative branches in range.
 MGK_DISPATCH:
+ cmp #TOKEN_MGK_AFFSRC
+ bne :+
+ jsr CHRGET
+ jmp MGK_AFFSRC
+:
+ cmp #TOKEN_MGK_AFFDST
+ bne :+
+ jsr CHRGET
+ jmp MGK_AFFDST
+:
+ cmp #TOKEN_MGK_AFFMAT
+ bne :+
+ jsr CHRGET
+ jmp MGK_AFFMAT
+:
+ cmp #TOKEN_MGK_AFFBLIT
+ bne :+
+ jsr CHRGET
+ jmp MGK_AFFBLIT
+:
  cmp #TOKEN_MGK_BLOAD
  bne :+
  jsr CHRGET
@@ -915,3 +935,297 @@ MGK_BSAVE:
 MGK_BRUN:
  jsr MGK_BLOAD
  jmp (bin_entry)
+
+; BASIC affine record builder: 53-byte GDC record + terminator.
+; Page 2 private scratch, no hidden REU allocation.
+affbuf=$022a
+affidx=$0260
+affreu=$0261
+affval=$0264
+affbias=$0268
+
+aff_bad:
+ jmp IQERR
+aff_ready:
+ lda affbuf
+ cmp #7
+ jne aff_bad
+ rts
+
+; AFFSRC base,width,height,stride. Start fresh with BASIC bitmap and identity.
+MGK_AFFSRC:
+ ldx #53
+ lda #0
+@clear:
+ sta affbuf,x
+ dex
+ bpl @clear
+ lda #3
+ sta affidx
+ jsr aff_base
+ jsr aff_word
+ jsr aff_word
+ jsr aff_word
+ lda #1
+ sta affbuf+14 ; default destination $10000
+ sta affbuf+16 ; stride 256
+ sta affbuf+18 ; width 256
+ sta affbuf+39 ; dUdx = 1.0
+ sta affbuf+51 ; dVdy = 1.0
+ lda #240
+ sta affbuf+19
+ lda #$ff
+ sta affbuf+53
+ lda #7
+ sta affbuf
+ rts
+
+; AFFDST base,width,height,stride. The record orders stride before width.
+MGK_AFFDST:
+ jsr aff_ready
+ lda #12
+ sta affidx
+ jsr aff_base
+ lda #17
+ sta affidx
+ jsr aff_word
+ jsr aff_word
+ lda #15
+ sta affidx
+ jmp aff_word
+
+; Unsigned base and word expression parsing, using the REU numeric helper.
+aff_base:
+ jsr reu_num
+ lda FAC_LAST-2
+ cmp #4
+ jcs aff_bad
+ ldy affidx
+ lda FAC_LAST
+ sta affbuf,y
+ lda FAC_LAST-1
+ sta affbuf+1,y
+ lda FAC_LAST-2
+ sta affbuf+2,y
+ iny
+ iny
+ iny
+ sty affidx
+ rts
+aff_word:
+ jsr reu_comnum
+ lda FAC_LAST-2
+ jne aff_bad
+ ldy affidx
+ lda FAC_LAST
+ sta affbuf,y
+ lda FAC_LAST-1
+ sta affbuf+1,y
+ iny
+ iny
+ sty affidx
+ rts
+
+; AFFMAT u0,v0,dudx,dvdx,dudy,dvdy (ordinary BASIC numeric expressions).
+; The OSI FAC has a 24-bit mantissa. Do NOT use its 24-bit QINT
+; for Q16.16: explicitly shift the mantissa into a 32-bit magnitude.
+MGK_AFFMAT:
+ jsr aff_ready
+ lda #29
+ sta affidx
+ lda #$88
+ sta affbias
+ jsr FRMNUM
+@next:
+ jsr aff_convert
+ ldx #4
+ jsr aff_store
+ lda affidx
+ cmp #53
+ beq @done
+ jsr CHKCOM
+ jsr FRMNUM
+ jmp @next
+@done:
+ rts
+
+; Convert signed BASIC value in FAC to integer (bias $98) or Q16.16
+; (bias $88), truncating toward zero. Range [-32768,32768).
+; A normalized FAC exponent $81 means magnitude 1..just below 2.
+aff_convert:
+ lda FAC
+ jeq @zero
+ cmp #$90
+ bcc @rangeok
+ jne @bad
+ lda FACSIGN
+ jpl @bad
+ lda FAC+1
+ cmp #$80
+ jne @bad
+ lda FAC+2
+ ora FAC+3
+ jne @bad
+@rangeok:
+ lda FAC+3
+ sta affval
+ lda FAC+2
+ sta affval+1
+ lda FAC+1
+ sta affval+2
+ lda #0
+ sta affval+3
+ lda FAC
+ sec
+ sbc affbias
+ beq @sign
+ bcc @right
+ tax
+@leftloop:
+ asl affval
+ rol affval+1
+ rol affval+2
+ rol affval+3
+ dex
+ bne @leftloop
+ beq @sign
+@right:
+ eor #$ff
+ clc
+ adc #1
+ cmp #24
+ bcs @zero
+ tax
+@rightloop:
+ lsr affval+2
+ ror affval+1
+ ror affval
+ dex
+ bne @rightloop
+@sign:
+ lda FACSIGN
+ bpl @done
+ sec
+ lda #0
+ sbc affval
+ sta affval
+ lda #0
+ sbc affval+1
+ sta affval+1
+ lda #0
+ sbc affval+2
+ sta affval+2
+ lda #0
+ sbc affval+3
+ sta affval+3
+@done:
+ rts
+@zero:
+ lda #0
+ sta affval
+ sta affval+1
+ sta affval+2
+ sta affval+3
+ rts
+@bad:
+ jmp IQERR
+
+aff_store:
+ ldy affidx
+ lda affval
+ sta affbuf,y
+ lda affval+1
+ sta affbuf+1,y
+ iny
+ iny
+ cpx #2
+ beq :+
+ lda affval+2
+ sta affbuf,y
+ lda affval+3
+ sta affbuf+1,y
+ iny
+ iny
+:
+ sty affidx
+ rts
+aff_coord:
+ jsr CHKCOM
+ jsr FRMNUM
+ lda #$98
+ sta affbias
+ jsr aff_convert
+ ldx #2
+ jmp aff_store
+
+; AFFBLIT reu,x,y,width,height,flags,key.
+; Caller supplies a 54-byte disposable REU range. Wait synchronously;
+; reject a busy DMA/GDC instead of taking over another owner's work.
+MGK_AFFBLIT:
+ jsr aff_ready
+ jsr reu_num
+ lda FAC_LAST
+ sta affreu
+ lda FAC_LAST-1
+ sta affreu+1
+ lda FAC_LAST-2
+ sta affreu+2
+ lda #21
+ sta affidx
+ jsr aff_coord
+ jsr aff_coord
+ jsr aff_word
+ jsr aff_word
+ jsr COMBYTE
+ stx affbuf+1
+ jsr COMBYTE
+ stx affbuf+2
+ jsr CHRGOT
+ beq :+
+ cmp #':'
+ beq :+
+ jmp IQERR
+:
+ lda $bfc0
+ ora $bf36
+ and #1
+ beq :+
+ jmp IQERR
+:
+ lda #<affbuf
+ sta $bfc2
+ lda #>affbuf
+ sta $bfc3
+ lda #54
+ sta $bfc7
+ lda #0
+ sta $bfc8
+ sta $bfc9
+ sta $bfca
+ ldx #2
+@reu:
+ lda affreu,x
+ sta $bfc4,x
+ dex
+ bpl @reu
+ lda #$80
+ sta $bfc1
+ jsr reu_wait_basic
+ ldx #2
+@list:
+ lda affreu,x
+ sta $bf37,x
+ dex
+ bpl @list
+ lda #54
+ sta $bf3a
+ lda #0
+ sta $bf3b
+ sta $bf3f
+ lda #$19
+ sta $bf36
+ jsr $f021
+ bcc :+
+ jmp IQERR
+:
+ rts
